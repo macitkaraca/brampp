@@ -771,18 +771,41 @@ class DomainManager: BaseManager {
             if [Platform.nodejs, .python, .dotnet].contains(domain.platform) {
                 await NativeProcessManager.stop(domain: domain)
             }
-            FileHelper.remove(domain.vhostConfigPath)
+            // SONUÇLAR YOK SAYILMAZ. İkisi de `Bool` döndürüyor ve ikisi de atılıyordu:
+            // vhost silinemediyse site YAYINDA KALIYOR ama kayıt "devre dışı" yazılıyor
+            // ve arayüz kapalı gösteriyordu. Kullanıcı bir alan adını kapatıyorsa niyeti
+            // "artık sunulmasın"dır; kapanmadığını söylememek en kötü sessizlik.
+            var teardownOK = FileHelper.remove(domain.vhostConfigPath)
             if domain.webServer == .nginx {
-                FileHelper.remove(apacheCompanionPath(for: domain.name))
+                teardownOK = FileHelper.remove(apacheCompanionPath(for: domain.name)) && teardownOK
             }
-            await removeFromHosts(domain.name)
-            // Yazımdan hemen önce indeksi yeniden çöz (yukarıdaki gerekçe)
+            guard teardownOK else {
+                log(key: "log.dom.disableVHostRemoveFailed", args: [domain.name], type: .error)
+                isLoading = false
+                return
+            }
+
+            // hosts girişi AYRI ele alınır: kalması siteyi yayında bırakmaz, yalnızca ad
+            // 127.0.0.1'e çözülmeye devam eder. Bu yüzden devre dışı bırakmayı ENGELLEMEZ
+            // ama sessiz de geçilmez — kayıt silindikten sonra o satırı kimse aramaz.
+            let hostsOK = await removeFromHosts(domain.name)
+
+            // KAYIT EN SONDA — `addDomain`in TERSİ, ve bilerek.
+            //
+            // Oradaki tehlike "dosyaları olan ama kaydı olmayan alan adı"ydı. Burada yönler
+            // asimetrik: kayıt "etkin" derken vhost yoksa kullanıcı açık sanır ve site 404
+            // verir (kafa karıştırıcı); kayıt "devre dışı" derken vhost DURUYORSA kullanıcı
+            // kapalı sanır ama site HÂLÂ YAYINDADIR — kapatma sebebi bir şeyi gizlemekse
+            // bu çok daha kötüdür. Bu yüzden yıkım gerçekten bitmeden kayıt "kapalı" demez.
             guard let idx = domains.firstIndex(where: { $0.id == domain.id }) else {
                 isLoading = false
                 return
             }
             domains[idx] = updated
             saveDomains()
+            if !hostsOK {
+                log(key: "log.dom.disabledHostsLeft", args: [domain.name], type: .warning)
+            }
             // Kaldırılan vhost için web sunucusunu yenile (durmuş sunucuyu ayağa kaldırma)
             await reloadWebServer(for: domain)
             log(key: "log.dom.disabled", args: [domain.name], type: .success)

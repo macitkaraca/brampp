@@ -3628,6 +3628,50 @@ final class BRAMPPTests: XCTestCase {
                                   + "yeniden adlandırıldıysa test güncellensin")
     }
 
+    /// **Devre dışı bırakma, vhost gerçekten silinmeden "kapalı" diyemez.**
+    ///
+    /// Silme sonucu atılıyordu: vhost kaldırılamadığında site YAYINDA kalıyor ama kayıt
+    /// "devre dışı" yazılıp arayüz kapalı gösteriyordu. Bir alan adını kapatan kullanıcının
+    /// niyeti "artık sunulmasın"dır; kapanmadığını söylememek en kötü sessizlik.
+    ///
+    /// Sıra bilerek `addDomain`in TERSİ ve test bunu da sabitler: kayıt yıkımdan SONRA
+    /// yazılır. Ters çevirmek "kayıt kapalı ama site yayında" durumunu üretirdi.
+    func testDisableDomain_DoesNotClaimOffUntilTheVHostIsGone() throws {
+        let files = try appSourceFiles()
+        guard let (_, text) = files.first(where: { $0.path.hasSuffix("DomainManager.swift") }) else {
+            throw XCTSkip("DomainManager.swift okunamadı")
+        }
+        guard let start = text.range(of: "func setDomainEnabled") else {
+            throw XCTSkip("setDomainEnabled bulunamadı")
+        }
+        let rest = String(text[start.upperBound...])
+        let whole = rest.range(of: "\n    }\n").map { String(rest[..<$0.lowerBound]) } ?? rest
+
+        // YALNIZCA devre dışı bırakma dalı. Fonksiyonun tamamına bakmak yanıltır:
+        // etkinleştirme dalı önce gelir ve kendi `saveDomains()`ini taşır, dolayısıyla
+        // "kayıt silmeden sonra mı yazılıyor" sorusu yanlış eşleşmeyle hep hayır çıkardı.
+        guard let disableAt = whole.range(of: "log.dom.disabling")?.lowerBound else {
+            throw XCTSkip("devre dışı bırakma dalı bulunamadı — test güncellensin")
+        }
+        let body = String(whole[disableAt...])
+
+        // Silme sonucu bir yere bağlanmalı — çıplak çağrı sonucu atar.
+        XCTAssertFalse(body.contains("\n            FileHelper.remove(domain.vhostConfigPath)\n"),
+                       "vhost silme sonucu atılıyor — silinemezse site yayında kalır "
+                     + "ama kayıt 'devre dışı' yazılır")
+        XCTAssertTrue(body.contains("teardownOK"),
+                      "yıkımın başarısı izlenmiyor")
+
+        // Kayıt, yıkımdan SONRA yazılmalı (addDomain'in tersi — gerekçesi kodda).
+        guard let removeAt = body.range(of: "FileHelper.remove(domain.vhostConfigPath)")?.lowerBound,
+              let saveAt = body.range(of: "saveDomains()")?.lowerBound else {
+            return XCTFail("beklenen çağrılar bulunamadı — test güncellensin")
+        }
+        XCTAssertLessThan(removeAt, saveAt,
+                          "devre dışı bırakmada kayıt yıkımdan SONRA yazılmalı: tersi, "
+                        + "kullanıcının kapalı sandığı bir sitenin yayında kalması demek")
+    }
+
     // MARK: - Geri yükleme temizleyicisi
 
     /// **Geri yükleme, silmeden önce canlı bir şey olup olmadığına danışmalı.**

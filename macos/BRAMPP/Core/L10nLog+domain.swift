@@ -15,6 +15,12 @@ extension L10n {
     static let logCatalog_domain: [String: [String: String]] = [
 
         // ── Bağımlılık servisleri ───────────────────────────────────────────
+        "log.dom.disableVHostRemoveFailed":
+            ["tr": "❌ '%@' devre dışı bırakılamadı: vhost dosyası silinemedi, site YAYINDA kalıyor. Kayıt bilerek değiştirilmedi — arayüzün kapalı göstermesi siteyi kapatmaz.",
+             "en": "❌ '%@' could not be disabled: its vhost file could not be removed, so the site is STILL SERVED. The record was deliberately left alone — showing it as off would not make it off."],
+        "log.dom.disabledHostsLeft":
+            ["tr": "⚠️ '%@' devre dışı bırakıldı ama /etc/hosts satırı kaldırılamadı — ad hâlâ 127.0.0.1'e çözülüyor, elle silmeniz gerekebilir",
+             "en": "⚠️ '%@' was disabled but its /etc/hosts line could not be removed — the name still resolves to 127.0.0.1 and you may need to delete it by hand"],
         "log.dom.vhostWriteAborted":
             ["tr": "'%@' vhost yazımı iptal edildi — doğrulama sürerken alan adı silinmiş. Silinen bir alan adının vhost'unu geri yazmak, olmayan bir sertifikayı gösteren öksüz bir dosya bırakır ve web sunucusu hiç başlamaz.",
              "en": "The vhost write for '%@' was abandoned — the domain was deleted while validation ran. Rewriting it would leave an orphan pointing at a certificate that no longer exists, and the web server would not start at all."],
