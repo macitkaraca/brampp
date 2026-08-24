@@ -141,10 +141,12 @@ extension L10n {
         "log.svc.startedPortActive":
             ["tr": "%@ — başlatıldı (:%@ aktif)",
              "en": "%@ — started (:%@ is listening)"],
-        // %@ = servis adı
+        // %@1 = servis adı, %@2 = beklenen saniye. Mesaj BEKLEME SÜRESİNİ söyler:
+        // "yanıt vermiyor" tek başına kalıcı bir arıza gibi okunuyordu, oysa çoğu zaman
+        // yalnızca doğrulama penceresinin dar olduğu anlamına geliyordu.
         "log.svc.startedPortSilent":
-            ["tr": "%@ — brew başarılı ancak port yanıt vermiyor",
-             "en": "%@ — brew succeeded but the port is not responding"],
+            ["tr": "%@ — brew başarılı ama port %@ saniyede açılmadı. Servis hâlâ açılıyor olabilir; birazdan Yenile deyin.",
+             "en": "%@ — brew succeeded but the port did not open within %@s. The service may still be starting; refresh in a moment."],
         "log.svc.started":
             ["tr": "%@ başlatıldı",
              "en": "%@ started"],

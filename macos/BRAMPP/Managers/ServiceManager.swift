@@ -398,6 +398,12 @@ class ServiceManager: BaseManager {
         }
     }
 
+    /// Başlatma sonrası portun açılması için beklenecek ÜST SINIR.
+    ///
+    /// Döngü port açılır açılmaz çıktığından bu değer hızlı servisleri yavaşlatmaz;
+    /// yalnızca gerçekten bağlanamayan bir serviste beklenen süreyi belirler.
+    private static let portVerifyTimeout: TimeInterval = 20
+
     private func controlService(_ service: Service, action: String, expectedStatus: ServiceStatus) {
         // Fiil çekimi TR/EN'de farklı kurulur — ARGÜMAN olarak geçirilemez.
         // Her eylemin KENDİ anahtarı vardır: begin/done/failed + Start|Stop|Restart.
@@ -503,13 +509,22 @@ class ServiceManager: BaseManager {
                 // Apache/Nginx: HTTP veya HTTPS portlarından biri açıksa çalışıyor sayılır
                 let confirmedPort = service.port.flatMap { $0 > 0 ? $0 : nil }
                 if let port = confirmedPort, (action == "start" || action == "restart"), !alreadyRunning {
-                    // Brew OK döndükten hemen sonra servis henüz porta bağlanmamış olabilir.
-                    // 500ms aralıklarla 5 kez dene — max ~2.5 sn bekle.
+                    // Brew OK döndükten sonra servis henüz porta bağlanmamış olabilir.
+                    //
+                    // TAVAN 2,5 SANİYEYDİ VE MariaDB İÇİN YETMİYORDU: brew "Successfully ran"
+                    // dedikten sonra InnoDB kurtarma ve tablo açma saniyeler sürüyor, doğrulama
+                    // o bitmeden pes ediyor ve kullanıcı SAĞLIKLI bir servis için "brew başarılı
+                    // ancak port yanıt vermiyor" görüyordu. Ölçüldü: Apache ve PHP-FPM pencereye
+                    // sığıyor, MariaDB sığmıyor.
+                    //
+                    // Tavanı yükseltmek HIZLI servisler için bedelsiz — döngü port açılır açılmaz
+                    // çıkar. Bedel yalnızca gerçekten bağlanamayan bir serviste ödenir ve orada
+                    // 20 saniyede doğru yanıt, 2,5 saniyede yanlış yanıttan iyidir.
+                    let deadline = Date().addingTimeInterval(Self.portVerifyTimeout)
                     var portOpen = false
-                    for attempt in 1...5 {
+                    while Date() < deadline {
                         try? await Task.sleep(nanoseconds: 500_000_000)   // 500ms
                         if await Shell.isPortInUseAsync(port) { portOpen = true; break }
-                        if attempt == 5 { break }
                     }
                     if portOpen {
                         services[i].status = .running
@@ -519,7 +534,8 @@ class ServiceManager: BaseManager {
                         // 2.5 sn sonra hâlâ port yok → brew başardı ama servis ayağa kalkmadı
                         services[i].status = .stopped
                         previousStatuses[service.id] = .stopped
-                        log(key: "log.svc.startedPortSilent", args: [service.name], type: .warning)
+                        log(key: "log.svc.startedPortSilent",
+                            args: [service.name, "\(Int(Self.portVerifyTimeout))"], type: .warning)
                     }
                 } else {
                     // Port bilgisi yok veya zaten çalışıyordu → brew sonucuna güven
