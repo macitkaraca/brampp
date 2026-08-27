@@ -1512,6 +1512,26 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertFalse(UpdateChecker.isNewer("1.2.0", than: "1.2"))
     }
 
+    /// **Yedek yol yalnızca BU platformun yayınlarını okumalı.**
+    ///
+    /// GitHub'ın "en son yayın" kavramı depo geneli ve ürün körü: taslak olmayan, ön
+    /// sürüm olmayan, en yeni tarihli. Depo tek ürün taşıdığı sürece doğru yanıttı.
+    /// Windows aynı depodan yayınlandığı an `windows/1.0` dönmeye başlar ve macOS
+    /// istemcisi manifest okunamadığında BAŞKA BİR PLATFORMUN sürümünü okur — uygulama
+    /// içi indirme kapanır, kullanıcı `.msi` gösteren bir sayfaya gider.
+    ///
+    /// Ön ek şeması: macOS çıplak `v2.05`, Windows `windows/1.0`, Linux `linux/1.0`.
+    func testUpdateChecker_IgnoresOtherPlatformsReleases() {
+        for tag in ["v1.1", "v2.05", "v2.10", "v3.0.0"] {
+            XCTAssertTrue(UpdateChecker.isThisPlatformTag(tag), "\(tag) macOS etiketi")
+        }
+        for tag in ["windows/1.0", "windows-v1.0", "linux/1.0", "v", "vNext", "1.0", ""] {
+            XCTAssertFalse(UpdateChecker.isThisPlatformTag(tag),
+                           "\(tag) macOS etiketi DEĞİL — okunursa yanlış platformun "
+                         + "sürümü macOS kullanıcısına gösterilir")
+        }
+    }
+
     /// **2.0'dan sonra iki haneli merdiven: 2.01 … 2.09, 2.10, 2.11.**
     ///
     /// Sürüm 1.9'dan 2.0'a geçti ve sonrası iki haneli sayaç olarak sürüyor. Bu

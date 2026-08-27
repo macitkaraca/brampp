@@ -38,7 +38,24 @@ import Foundation
 enum UpdateChecker {
 
     static let releasesURL = URL(string: "https://github.com/macitkaraca/brampp/releases/latest")!
-    private static let apiURL = URL(string: "https://api.github.com/repos/macitkaraca/brampp/releases/latest")!
+    /// **`/releases/latest` KULLANILMAZ — o uç nokta DEPO GENELİ ve ÜRÜN KÖRÜdür.**
+    ///
+    /// "En son yayın" = taslak/ön sürüm olmayan, `created_at`e göre en yenisi. Depo tek
+    /// ürün taşıdığı sürece bu doğru yanıttı. Windows sürümü aynı depodan yayınlandığı
+    /// an `windows/1.0` dönmeye başlar ve macOS istemcisi yedek yolda KENDİ ürünü yerine
+    /// başka bir platformun sürümünü okur: uygulama içi indirme kapanır ve kullanıcı
+    /// `.msi` gösteren bir sayfaya yönlendirilir.
+    ///
+    /// Bunun yerine liste uç noktası okunur ve YALNIZCA macOS etiketleri (`v` + rakam)
+    /// alınır. Windows `windows/…`, Linux `linux/…` önekiyle etiketlenir; ön ek şeması
+    /// spec/README.md'de yazılı.
+    private static let apiURL = URL(string: "https://api.github.com/repos/macitkaraca/brampp/releases?per_page=15")!
+
+    /// Bu yapının okuyabileceği bir etiket mi? macOS için çıplak `v2.05` biçimi.
+    /// Saf — testten çağrılabilir.
+    static func isThisPlatformTag(_ tag: String) -> Bool {
+        tag.range(of: "^v[0-9]", options: .regularExpression) != nil
+    }
 
     // MARK: - Sonuç tipleri
 
@@ -287,12 +304,17 @@ enum UpdateChecker {
 
         guard let (data, response) = try? await URLSession.shared.data(for: req),
               let http = response as? HTTPURLResponse, http.statusCode == 200,
-              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let tag = json["tag_name"] as? String
+              let all = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]
         else { return nil }
 
-        // Taslak/ön sürüm güncelleme sayılmaz
-        if (json["draft"] as? Bool) == true || (json["prerelease"] as? Bool) == true { return nil }
+        // Liste uç noktası `latest`in aksine taslak ve ön sürümleri DE içerir; ikisi de
+        // elenir. Ardından bu platformun etiket biçimine uyan İLK kayıt alınır — liste
+        // zaten yeniden eskiye sıralı gelir.
+        guard let json = all.first(where: { r in
+            (r["draft"] as? Bool) != true
+                && (r["prerelease"] as? Bool) != true
+                && (r["tag_name"] as? String).map(isThisPlatformTag) == true
+        }), let tag = json["tag_name"] as? String else { return nil }
 
         let page = (json["html_url"] as? String).flatMap(URL.init(string:)) ?? releasesURL
         let published = (json["published_at"] as? String).flatMap(iso8601.date(from:))
