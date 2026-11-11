@@ -413,8 +413,16 @@ extension L10n {
              "en": "/etc/hosts was not updated — administrator permission was not given"],
         // %@ = dosya yolu
         "log.dom.hostsUnreadable":
-            ["tr": "%@ okunamadı ya da UTF-8 değil — dosyaya dokunulmadı",
-             "en": "Could not read %@ or it is not UTF-8 — the file was left alone"],
+            ["tr": "%@ okunamadı — dosyaya dokunulmadı",
+             "en": "Could not read %@ — the file was left alone"],
+        // %@ = dosya yolu
+        "log.dom.hostsUnsafeDir":
+            ["tr": "%@ yazılmadı: dosya root'a ait olmayan ya da başkalarının yazabildiği bir dizinde (büyük olasılıkla /etc/hosts bir sembolik bağla oraya yönlendirilmiş). Yönetici yetkisiyle orada geçici dosya açmak, aynı kullanıcıyla çalışan bir sürecin yazımı başka bir dosyaya yönlendirmesine izin verirdi. Bağı kaldırıp /etc/hosts'u düz bir dosya yapın ya da satırları elle ekleyin.",
+             "en": "%@ was not written: the file is in a directory that is not owned by root or is writable by others (most likely /etc/hosts is a symbolic link into it). Opening a temporary file there with administrator rights would let a process running as the same user redirect the write to another file. Replace the link with a regular /etc/hosts or add the lines by hand."],
+        // %@1 = deneme no, %@2 = toplam deneme
+        "log.dom.hostsChangedGaveUp":
+            ["tr": "/etc/hosts son denemede de başka bir uygulama tarafından değiştirildi — onun değişikliğini ezmemek için yazılmadı (deneme %@/%@)",
+             "en": "/etc/hosts was changed by another application on the last attempt too — not written, so that change is not overwritten (attempt %@ of %@)"],
         "log.dom.hostsUnchanged":
             ["tr": "/etc/hosts zaten istenen hâlde (127.0.0.1 ve ::1) — değişiklik gerekmedi, parola sorulmadı",
              "en": "/etc/hosts is already as required (127.0.0.1 and ::1) — no change needed, no password asked"],

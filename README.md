@@ -394,12 +394,12 @@ Two other honest possibilities: a leftover `Listen 8080` line in `httpd.conf` (t
 <details>
 <summary><b>The admin (password) prompt when creating a domain</b></summary>
 
-Only `/etc/hosts` needs root — that's the file that maps `myproject.test` to `127.0.0.1`. BRAMPP asks per operation (Touch ID works), shows the command first, and never keeps a privileged helper running in the background.
+Only `/etc/hosts` needs root — that's the file that maps `myproject.test` to `127.0.0.1` and `::1`. Both lines matter: macOS asks for the IPv4 and IPv6 address together, and with only the IPv4 line the IPv6 lookup leaves the file and stalls for seconds. BRAMPP asks per operation (Touch ID works), shows the command first, and never keeps a privileged helper running in the background.
 
-If you cancel the prompt, the domain is **still created** — vhost, folder, certificate, all of it — it just won't resolve in the browser. Two ways out:
+The hosts entry is written **first**, before anything else. If it can't be written — for example you cancel the prompt three times — BRAMPP asks: **Skip and continue** creates the domain without it (it won't resolve in the browser until the entry exists), **Cancel** creates nothing at all. To add a missing entry later:
 
-- add the line yourself: `127.0.0.1  myproject.test`
-- or let the app do it: when entries are missing, an orange repair banner appears above the Domains tab; **Repair** re-adds all of them in one prompt.
+- add the lines yourself: `127.0.0.1  myproject.test` and `::1  myproject.test`
+- or let the app do it: when entries are missing (or only the IPv4 line exists), an orange repair banner appears above the Domains tab; **Repair** adds all of them in one prompt.
 </details>
 
 <details>
@@ -435,7 +435,7 @@ No — it *is* your Homebrew setup. BRAMPP reads and manages the formulas you al
 Yes. Releases carry a Developer ID Application signature and an Apple notarization ticket, stapled to both the DMG and the app. Verify with `spctl -a -vvv -t exec /Applications/BRAMPP.app` — it should report `source=Notarized Developer ID`. You can still audit the code and build it yourself.
 
 **Why do some things ask for my password?**
-Only `/etc/hosts` edits (adding `127.0.0.1 myproject.test`) require admin rights. Everything else runs as your user.
+Only `/etc/hosts` edits (adding `127.0.0.1 myproject.test` and `::1 myproject.test`) require admin rights. Everything else runs as your user.
 
 **Is the MCP server safe to leave on?**
 It listens on loopback only, validates `Origin`/`Host`, holds no privileges of its own and can be narrowed per scope — but it is still a door into your dev environment. It's off by default on purpose; turn it on when you're using it.

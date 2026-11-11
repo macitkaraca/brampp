@@ -396,12 +396,12 @@ Sonra ya o süreci durdurun ya da BRAMPP'i 80'den çekin: **Servisler → Apache
 <details>
 <summary><b>Alan adı oluştururken çıkan yönetici (şifre) istemi</b></summary>
 
-Yalnızca `/etc/hosts` root ister — `projem.test` adını `127.0.0.1`e bağlayan dosya odur. BRAMPP izni işlem başına sorar, çalıştırılacak komutu önce gösterir ve arka planda yetkili bir yardımcı süreç tutmaz.
+Yalnızca `/etc/hosts` root ister — `projem.test` adını `127.0.0.1` ve `::1` adreslerine bağlayan dosya odur. İki satır da gerekli: macOS IPv4 ve IPv6 adresini birlikte sorar; yalnızca IPv4 satırı varken IPv6 sorgusu dosyadan çıkıp saniyelerce bekler. BRAMPP izni işlem başına sorar, çalıştırılacak komutu önce gösterir ve arka planda yetkili bir yardımcı süreç tutmaz.
 
-İstemi iptal ederseniz alan adı **yine de oluşur** — vhost, klasör, sertifika, hepsi — sadece tarayıcıda çözümlenmez. İki çıkış yolu:
+hosts girişi **her şeyden önce** yazılır. Yazılamazsa — örneğin istemi üç kez iptal ederseniz — BRAMPP sorar: **Atla ve devam et** alan adını girişsiz oluşturur (giriş eklenene kadar tarayıcıda çözümlenmez), **İptal et** hiçbir şey oluşturmaz. Eksik girişi sonradan eklemek için:
 
-- satırı kendiniz ekleyin: `127.0.0.1  projem.test`
-- ya da uygulamaya bırakın: girişler eksikken Alan Adları sekmesinin üstünde turuncu bir onarım şeridi çıkar; **Onar** hepsini tek istemde geri ekler.
+- satırları kendiniz ekleyin: `127.0.0.1  projem.test` ve `::1  projem.test`
+- ya da uygulamaya bırakın: girişler eksikken (ya da yalnızca IPv4 satırı varken) Alan Adları sekmesinin üstünde turuncu bir onarım şeridi çıkar; **Onar** hepsini tek istemde ekler.
 </details>
 
 <details>
@@ -437,7 +437,7 @@ Hayır — o kurulumun *kendisi* zaten. BRAMPP hâlihazırdaki formüllerinizi o
 Evet. Yayın sürümleri Developer ID Application imzası ve Apple noter bileti taşır; bilet hem DMG'ye hem uygulamaya zımbalıdır. `spctl -a -vvv -t exec /Applications/BRAMPP.app` komutu `source=Notarized Developer ID` demeli. Kodu yine de inceleyip kendiniz derleyebilirsiniz.
 
 **Neden bazı işlemler şifre soruyor?**
-Yalnızca `/etc/hosts` düzenlemeleri (`127.0.0.1 projem.test` satırı) yönetici hakkı ister. Geri kalan her şey sizin kullanıcınızla çalışır.
+Yalnızca `/etc/hosts` düzenlemeleri (`127.0.0.1 projem.test` ve `::1 projem.test` satırları) yönetici hakkı ister. Geri kalan her şey sizin kullanıcınızla çalışır.
 
 **MCP sunucusunu açık bırakmak güvenli mi?**
 Yalnızca loopback dinler, `Origin`/`Host` doğrular, kendine ait bir yetkisi yoktur ve alan bazında kısılabilir — ama yine de geliştirme ortamınıza açılan bir kapıdır. Varsayılan olarak kapalı olması tesadüf değil: kullanacağınız zaman açın.

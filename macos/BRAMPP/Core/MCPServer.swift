@@ -936,6 +936,35 @@ final class MCPServer: ObservableObject {
         return .text(Self.jsonText(list))
     }
 
+    /// `create_domain` başarısızlığının istemciye söylenecek GERÇEK sebebi.
+    ///
+    /// Eskiden her başarısızlık "yönetici izni verilmemiş olabilir" diye raporlanıyordu;
+    /// ajan da kullanıcıya parolayı yeniden girmesini söylüyordu — sorun ayrılmış bir ad
+    /// ya da bozuk bir vhost olsa bile. Yönetici izni YALNIZCA hosts adımına özgüdür.
+    static func createDomainFailureMessage(_ failure: AddDomainFailure, name: String) -> String {
+        let detail = "Ayrıntılar BRAMPP konsolunda (read_log)."
+        switch failure {
+        case .brewMissing:
+            return "'\(name)' oluşturulamadı — Homebrew bulunamadı. \(detail)"
+        case .invalidName:
+            return "'\(name)' geçerli bir alan adı değil — yalnızca harf, rakam, nokta ve tire kullanın."
+        case .reservedName:
+            return "'\(name)' sistem tarafından ayrılmış bir addır (localhost, broadcasthost, IP adresleri…) — farklı bir ad seçin."
+        case .duplicateName:
+            return "'\(name)' adında bir alan adı zaten var ya da şu an oluşturuluyor."
+        case .invalidDocumentRoot:
+            return "'\(name)' oluşturulamadı — site klasörü yolu geçersiz. \(detail)"
+        case .noFreePort:
+            return "'\(name)' oluşturulamadı — bu platform için boş port kalmadı. \(detail)"
+        case .hostsNotWritten:
+            return "'\(name)' oluşturulmadı — /etc/hosts kaydı yapılamadı (BRAMPP'ın istediği yönetici izni verilmedi ya da dosya yazılamadı). Hiçbir dosya veya kayıt oluşturulmadı; kullanıcı izni verdikten sonra yeniden deneyin. \(detail)"
+        case .siteFolder:
+            return "'\(name)' oluşturulamadı — site klasörü oluşturulamadı; kayıt geri alındı. \(detail)"
+        case .vhost:
+            return "'\(name)' oluşturulamadı — web sunucusu yapılandırması (vhost) yazılamadı ya da doğrulanamadı; kayıt geri alındı (site klasörü yerinde bırakıldı). \(detail)"
+        }
+    }
+
     private func toolCreateDomain(_ arguments: [String: Any]) async -> ToolOutcome {
         guard let manager = domainManager else { return .failure("DomainManager hazır değil") }
 
@@ -1024,11 +1053,10 @@ final class MCPServer: ObservableObject {
 
         log(key: "log.mcp.domainCreating",
             args: [name, platform.displayName, webServer.displayName], type: .command)
-        guard await manager.addDomain(domain) else {
-            // MCP yolunda "atla ve devam et" yok: hosts girişi yazılamadıysa hiçbir şey
-            // oluşturulmaz. En olası sebep, BRAMPP'ın açtığı yönetici parolası penceresinin
-            // reddedilmesi ya da yanıtsız kalması.
-            return .failure("'\(name)' oluşturulamadı — /etc/hosts kaydı için BRAMPP'ın istediği yönetici izni verilmemiş olabilir (bu durumda hiçbir dosya oluşturulmaz). Ayrıntılar BRAMPP konsolunda (read_log)")
+        // MCP yolunda "atla ve devam et" yok: hosts girişi yazılamadıysa hiçbir şey
+        // oluşturulmaz (kanca verilmez).
+        if let failure = await manager.addDomainDetailed(domain) {
+            return .failure(Self.createDomainFailureMessage(failure, name: name))
         }
 
         // SSL üretilemediyse addDomain HTTP'ye düşmüş olabilir — KAYDEDİLEN hali raporla

@@ -246,7 +246,7 @@ final class Shell {
 
     /// Bir string'i bash için tek-tırnak içine güvenle sarar (içteki ' → '\'' ).
     /// Kullanıcı seçtiği document root gibi apostrof içerebilen yolları komutlara gömerken kullanılır.
-    static func quote(_ s: String) -> String {
+    nonisolated static func quote(_ s: String) -> String {
         "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }
     

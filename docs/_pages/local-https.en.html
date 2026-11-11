@@ -73,7 +73,8 @@ ssl_certificate_key     /path/myapp.test-key.pem;</code></pre>
 <pre><code>brew install mkcert
 mkcert -install                    # asks for your password, once
 mkcert myapp.test "*.myapp.test"   # writes the .pem pair here
-sudo sh -c 'echo "127.0.0.1 myapp.test" >> /etc/hosts'</code></pre>
+printf '127.0.0.1\tmyapp.test\n::1\tmyapp.test\n' | sudo tee -a /etc/hosts</code></pre>
+<p>Both hosts lines matter. macOS asks for the IPv4 and IPv6 address together; with only the <code>127.0.0.1</code> line the IPv6 question leaves the file — on a <code>.local</code> name it waits out the five-second mDNS timeout before the page even starts loading.</p>
 <p>Then point the vhost at the two files and reload the server. The friction is not in doing it once — it is in doing it for the eleventh project, remembering which certificate belongs to which vhost, and keeping the hosts file honest when projects come and go.</p>
 
 <h2>How BRAMPP handles it</h2>

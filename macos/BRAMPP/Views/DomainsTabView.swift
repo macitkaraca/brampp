@@ -3,6 +3,13 @@ import Combine
 import AppKit
 import UniformTypeIdentifiers
 
+/// Onarım şeridinin ne zaman yeniden hesaplanacağı — bkz. `.task(id:)`.
+private struct HostsBannerKey: Equatable {
+    let names: [String]
+    let revision: Int
+    let activations: Int
+}
+
 // MARK: - Domains Tab
 
 struct DomainsTabView: View {
@@ -19,6 +26,9 @@ struct DomainsTabView: View {
     @State private var searchText: String = ""
     @State private var missingHosts: [String] = []
     @State private var isRepairingHosts: Bool = false
+    /// Uygulama her öne geldiğinde artar — kullanıcı hosts'u elle düzenleyip döndüyse
+    /// şerit yeniden hesaplansın.
+    @State private var appActivations: Int = 0
 
     private var filteredDomains: [Domain] {
         guard !searchText.isEmpty else { return domainManager.domains }
@@ -34,8 +44,18 @@ struct DomainsTabView: View {
             Divider()
             domainList
         }
-        .onAppear { missingHosts = domainManager.missingHostsEntries() }
-        .onChange(of: domainManager.domains) { missingHosts = domainManager.missingHostsEntries() }
+        // Yeniden hesaplanır: etkin ad listesi değiştiğinde, BRAMPP hosts'u her yazdığında
+        // (`hostsRevision`) ve uygulama öne geldiğinde (elle düzenleme). Durum yoklamasının
+        // her `isRunning` değişiminde DEĞİL. Hesap ana iş parçacığı dışında; SwiftUI eski
+        // görevi iptal edip yenisini başlatır.
+        .task(id: HostsBannerKey(names: domainManager.domains.filter(\.isEnabled).map(\.name),
+                                 revision: domainManager.hostsRevision,
+                                 activations: appActivations)) {
+            missingHosts = await domainManager.missingHostsEntries()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            appActivations &+= 1
+        }
         .sheet(isPresented: $showPortShare) {
             SharePortSheetView()
         }
@@ -90,7 +110,7 @@ struct DomainsTabView: View {
                 isRepairingHosts = true
                 Task {
                     await domainManager.repairHosts()
-                    missingHosts = domainManager.missingHostsEntries()
+                    missingHosts = await domainManager.missingHostsEntries()
                     isRepairingHosts = false
                 }
             }
@@ -1688,6 +1708,8 @@ struct AddDomainSheet: View {
         let t = customPort.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty else { return nil }
         guard let p = Int(t), (1...65535).contains(p) else { return loc.t("dom.portRange") }
+        // Oluşturma sürerken port bu formun KENDİ ayırdığı porttur (bkz. nameIssue).
+        guard !isCreating else { return nil }
         if domainManager.isPortInUse(p) { return loc.t("dom.portInUse") }
         if reservedWebServerPorts.contains(p) { return loc.t("dom.portReserved") }
         return nil
@@ -2199,7 +2221,8 @@ struct AddDomainSheet: View {
         }
     }
 
-    /// /etc/hosts kaydı 3 denemede de yapılamadığında sorulur. `true` = atla ve devam et.
+    /// /etc/hosts kaydı yapılamadığında sorulur (geçici sebeplerde 3 denemeden sonra,
+    /// kalıcı sebeplerde hemen — bkz. `addDomainDetailed`). `true` = atla ve devam et.
     ///
     /// Varsayılan (Return) "İptal et": hosts girişi olmayan alan adı tarayıcıda açılmaz,
     /// yani aceleyle basılan tuş eksik bir site üretmemeli.

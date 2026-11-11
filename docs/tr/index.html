@@ -120,7 +120,7 @@
       "name": "Şifremi ne için soruyor?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yalnızca /etc/hosts düzenlemeleri için (127.0.0.1 projem.test satırını eklemek gibi). Her işlem ayrı ayrı sorar ve çalıştırılacak komutu önce gösterir."
+        "text": "Yalnızca /etc/hosts düzenlemeleri için (127.0.0.1 projem.test ve ::1 projem.test satırlarını eklemek gibi). Her işlem ayrı ayrı sorar ve çalıştırılacak komutu önce gösterir."
       }
     },
     {
@@ -864,7 +864,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       <p style="margin-top:22px"><a href="guides/local-https/" style="color:var(--amber-hi)">Yerel HTTPS nasıl çalışır →</a></p>
       <details><summary>Mevcut Homebrew kurulumumla kavga eder mi?</summary><p>Hayır — zaten <i>o</i> sizin Homebrew kurulumunuz. BRAMPP hiçbir şeyin ikinci bir kopyasını kurmaz.</p></details>
       <details><summary>Uygulama imzalı ve noter onaylı mı?</summary><p>Evet. Yayın sürümleri Developer ID Application sertifikasıyla imzalanır ve Apple noter onayından geçer; bilet hem DMG'ye hem uygulamaya zımbalanır, böylece ilk açılışta internet olmasa bile doğrulanır. <code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code> komutu <code>source=Notarized Developer ID</code> demeli. Proje tümüyle açık kaynaktır; dilerseniz kendiniz derleyin.</p></details>
-      <details><summary>Şifremi ne için soruyor?</summary><p>Yalnızca <code>/etc/hosts</code> düzenlemeleri için (<code>127.0.0.1 projem.test</code> satırını eklemek gibi). Her işlem ayrı ayrı sorar ve çalıştırılacak komutu önce gösterir.</p></details>
+      <details><summary>Şifremi ne için soruyor?</summary><p>Yalnızca <code>/etc/hosts</code> düzenlemeleri için (<code>127.0.0.1 projem.test</code> ve <code>::1 projem.test</code> satırlarını eklemek gibi). Her işlem ayrı ayrı sorar ve çalıştırılacak komutu önce gösterir.</p></details>
       <details><summary>BRAMPP Node.js / Python / ASP.NET uygulamamı çalıştırabilir mi?</summary><p>Evet — her uygulama, bağımlılığı olmayan bir süpervizör altında otomatik yeniden başlatma ve birleşik günlüklerle çalışır; önünde ters vekil (reverse proxy) olarak Apache ya da Nginx durur (WebSocket, SSE, HTTP/2 ve gRPC seçenekleri dahil). Uygulamanızdan önce otomatik başlayacak servis bağımlılıkları da tanımlayabilirsiniz (örneğin MariaDB + Redis).</p></details>
       <details><summary>Hangi PHP sürümleri destekleniyor?</summary><p>PHP 8.1, 8.2, 8.3, 8.4 ve 8.5 yan yana — her alan adı kendi sürümünü sabitleyebilir; eklenti yöneticisi de sürüm başına çalışır.</p></details>
       <details><summary>Hangi Mac'lerde çalışır?</summary><p>Yalnızca Apple Silicon. Dağıtılan sürüm yerel bir <code>arm64</code> ikilisidir ve macOS 14 (Sonoma) veya üstünü gerektirir — Intel Mac'ler desteklenmez. Homebrew prefix'i (<code>/opt/homebrew</code>) otomatik algılanır.</p></details>

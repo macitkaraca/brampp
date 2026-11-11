@@ -3483,6 +3483,22 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertTrue(HostsFile.hasEntry(s, name: "b.test", address: "127.0.0.1"))
         XCTAssertTrue(HostsFile.hasEntry(s, name: "c.test", address: "127.0.0.1"))
         XCTAssertFalse(HostsFile.hasEntry(s, name: "c.test", address: "::1"))
+
+        // Tamamı CRLF bir dosya: her satır ayrı okunmalı, ekleme ve silme çalışmalı.
+        let crlf = "127.0.0.1\tlocalhost\r\n127.0.0.1\td.test\r\n::1\td.test\r\n# not\r\n"
+        XCTAssertEqual(HostsFile.missingAddresses(crlf, name: "d.test"), [])
+        XCTAssertEqual(HostsFile.missingAddresses(crlf, name: "localhost"), ["::1"])
+        let removed = HostsFile.updating(crlf, adding: [], removing: ["d.test"])
+        XCTAssertEqual(removed, "127.0.0.1\tlocalhost\r\n# not\r\n")
+        XCTAssertEqual(HostsFile.updating(crlf, adding: ["d.test"], removing: []), crlf)
+
+        // Tek başına CR satır sonu DEĞİLDİR: macOS'un okuyucuları satırı "\n"e kadar okur
+        // ve bu dosyayı tek bir yorum satırı görür. Model de öyle görmeli — yoksa ad hiç
+        // çözülmezken "var" sayılır ve hiçbir şey yazılmazdı.
+        let bareCR = "#\r127.0.0.1 a.test\r::1 a.test\r"
+        XCTAssertEqual(HostsFile.missingAddresses(bareCR, name: "a.test"), HostsFile.loopbacks)
+        XCTAssertEqual(HostsFile.updating(bareCR, adding: ["a.test"], removing: []),
+                       bareCR + "\n127.0.0.1\ta.test\n::1\ta.test\n")
     }
 
     /// **Kök yetkiyle çalışan betik, kök OLMADAN gerçekten çalıştırılır.** Kabuk betiğini
@@ -3533,6 +3549,129 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertTrue(bad.error.contains(HostsFile.corruptMarker), bad.error)
         XCTAssertEqual(fm.contents(atPath: target), new)
         XCTAssertEqual(try leftovers(), [])
+    }
+
+    /// **Her hosts dosyası okunup bayt bayt geri yazılabilmeli.** UTF-8 ile okunduğunda
+    /// yorumunda tek bir Latin-1 harfi olan dosya hiç yazılamıyor, onarım şeridi ise
+    /// "eksik" demeye devam ediyordu — düzeltilemeyen bir uyarı. Eski `>>` yolu baytlarla
+    /// çalıştığı için bu bir gerilemeydi.
+    func testHostsFile_NonUTF8AndUTF8CommentsRoundTripByteForByte() throws {
+        var latin1 = Data("127.0.0.1\tlocalhost\n# caf".utf8); latin1.append(0xE9); latin1.append(contentsOf: Array("\n".utf8))
+        let utf8 = Data("# Türkçe yorum — ünlü ✓\n127.0.0.1\tlocalhost\n".utf8)
+        for original in [latin1, utf8] {
+            let text = HostsFile.decode(original)
+            XCTAssertEqual(HostsFile.encode(text), original, "değiştirilmeden geri yazım bayt bayt aynı olmalı")
+            let updated = try XCTUnwrap(HostsFile.encode(HostsFile.updating(text, adding: ["a.test"], removing: [])))
+            XCTAssertEqual(updated.prefix(original.count), original, "mevcut baytlar korunmalı")
+            XCTAssertEqual(String(decoding: updated.dropFirst(original.count), as: UTF8.self),
+                           "127.0.0.1\ta.test\n::1\ta.test\n")
+            // Ekle → sil, taze bir ad için özgün dosyayı geri vermeli.
+            let back = HostsFile.updating(HostsFile.decode(updated), adding: [], removing: ["a.test"])
+            XCTAssertEqual(HostsFile.encode(back), original)
+        }
+    }
+
+    /// **Plan, parola istemeden ÖNCE verilen karar.** Değişiklik yoksa parola sorulmaz;
+    /// okunamayan dosyada hiçbir şey yazılmaz; yazılacaksa özetler doğru baytlara aittir.
+    func testHostsFile_PlanDecidesBeforeAskingForAPassword() throws {
+        let fm = FileManager.default
+        let file = fm.temporaryDirectory.appendingPathComponent("brampp-plan-\(UUID().uuidString)").path
+        defer { try? fm.removeItem(atPath: file) }
+
+        // Geçici dizin kullanıcıya ait: dizin denetimi burada kapatılır, aşağıda ayrıca sınanır.
+        func plan(_ add: [String], _ rm: [String]) -> HostsFile.Plan {
+            HostsFile.plan(path: file, adding: add, removing: rm, requireRootOwnedDir: false)
+        }
+        XCTAssertEqual(plan(["a.test"], []), .unreadable)
+
+        let complete = Data("127.0.0.1\ta.test\n::1\ta.test\n".utf8)
+        XCTAssertTrue(fm.createFile(atPath: file, contents: complete))
+        XCTAssertEqual(plan(["A.test"], []), .unchanged)
+        XCTAssertEqual(plan([], ["b.test"]), .unchanged)
+
+        // Kullanıcının yazabildiği dizindeki hedef için parola HİÇ sorulmamalı — kök betiği
+        // zaten reddederdi. /etc (kök'e ait bağ) ve /private/etc geçer.
+        XCTAssertEqual(HostsFile.plan(path: file, adding: ["b.test"], removing: []), .unsafeDir)
+        XCTAssertTrue(HostsFile.isRootOwnedPrivateDir("/etc"))
+        XCTAssertTrue(HostsFile.isRootOwnedPrivateDir("/private/etc"))
+        XCTAssertFalse(HostsFile.isRootOwnedPrivateDir(fm.temporaryDirectory.path))
+        XCTAssertFalse(HostsFile.isRootOwnedPrivateDir("/private/tmp"), "herkese yazılabilir")
+        // Varsayılan kurulumda gerçek hedef ve dizini geçmeli — yoksa kimse hosts yazamazdı.
+        let real = HostsFile.resolvedTarget()
+        XCTAssertEqual(real, "/private/etc/hosts", "/private öneki korunmalı")
+        XCTAssertTrue(HostsFile.isRootOwnedPrivateDir((real as NSString).deletingLastPathComponent), real)
+
+        // `/tmp` root'a ait bir BAĞ, gerçek dizin herkese yazılabilir `/private/tmp`.
+        // Foundation'ın çözümlemesi `/private`ı silip denetimi bağa baktırıyordu.
+        let inTmp = "/tmp/brampp-plan-\(UUID().uuidString)"
+        XCTAssertTrue(fm.createFile(atPath: inTmp, contents: complete))
+        defer { try? fm.removeItem(atPath: inTmp) }
+        let tmpTarget = HostsFile.resolvedTarget(inTmp)
+        XCTAssertTrue(tmpTarget.hasPrefix("/private/tmp/"), tmpTarget)
+        XCTAssertEqual(HostsFile.plan(path: tmpTarget, adding: ["b.test"], removing: []), .unsafeDir)
+
+        guard case let .write(oldHash, newData, newHash) = plan(["b.test"], ["a.test"]) else {
+            return XCTFail("yazılacak bir değişiklik bekleniyordu")
+        }
+        XCTAssertEqual(oldHash, HostsFile.sha256(complete))
+        XCTAssertEqual(newHash, HostsFile.sha256(newData))
+        XCTAssertEqual(String(decoding: newData, as: UTF8.self), "127.0.0.1\tb.test\n::1\tb.test\n")
+    }
+
+    /// **Büyük hosts dosyası arayüzü kilitlememeli.** Reklam engelleyici listeleri 100 binlerce
+    /// satırdır. Eskiden her ad × her adres için dosyanın tamamı yeniden bölünüyordu:
+    /// 150 bin satır ve 20 alan adında 8 saniye (Release). Dosya artık bir kez ayrıştırılıyor.
+    func testHostsFile_LargeAdBlockFileIsParsedOnce() {
+        var lines = ["127.0.0.1\tlocalhost", "::1\tlocalhost"]
+        lines.reserveCapacity(150_010)
+        for i in 0..<150_000 { lines.append("0.0.0.0 ads\(i).tracker.example") }
+        let names = (0..<20).map { "site\($0).test" }
+        for n in names { lines.append("127.0.0.1\t\(n)") }
+        let content = lines.joined(separator: "\n") + "\n"
+
+        let start = Date()
+        XCTAssertEqual(HostsFile.namesMissingAnyAddress(content, names: names).count, 20)
+        let out = HostsFile.updating(content, adding: names, removing: [])
+        let elapsed = Date().timeIntervalSince(start)
+
+        XCTAssertTrue(out.hasPrefix(content))
+        XCTAssertEqual(HostsFile.namesMissingAnyAddress(out, names: names), [])
+        // Hata ayıklama derlemesinde bile rahat sığmalı; eski yol bunun katlarıydı.
+        XCTAssertLessThan(elapsed, 5, "150 bin satır + 20 ad \(elapsed) sn sürdü")
+    }
+
+    /// **Dizin denetimi, kök yetkisiyle HİÇBİR şeye dokunmadan önce.** Hedef dizin root'a ait
+    /// değilse geçici dosyaya yol adıyla dokunmak, aynı kullanıcıyla çalışan bir sürecin
+    /// root yazımını başka bir dosyaya yönlendirmesine izin verirdi. Denetim yalnızca root
+    /// olarak çalışırken anlamlı (testte atlanır), o yüzden sırası metinde sabitlenir.
+    func testHostsReplaceScript_ChecksTheDirectoryBeforeCreatingAnything() {
+        let script = HostsFile.replaceScript(oldHash: "a", newHash: "b", source: "/tmp/src")
+        guard let guardAt = script.range(of: HostsFile.unsafeDirMarker)?.lowerBound,
+              let mktempAt = script.range(of: "mktemp")?.lowerBound,
+              let catAt = script.range(of: "/bin/cat")?.lowerBound else {
+            return XCTFail("betikte dizin denetimi, mktemp ya da cat yok")
+        }
+        XCTAssertLessThan(guardAt, mktempAt)
+        XCTAssertLessThan(guardAt, catAt)
+        XCTAssertTrue(script.contains("-user 0 ! -perm +022"),
+                      "dizin root'a ait ve grup/diğerlerine yazılamaz olmalı")
+    }
+
+    /// **MCP gerçek sebebi söylemeli.** Eskiden her başarısızlık "yönetici izni verilmemiş
+    /// olabilir" diye raporlanıyordu; ajan kullanıcıya parolayı yeniden girmesini
+    /// söylüyordu — ayrılmış bir ad ya da bozuk bir vhost için bile.
+    func testMCPCreateDomainFailure_OnlyBlamesThePasswordForTheHostsStep() {
+        let all: [AddDomainFailure] = [.brewMissing, .invalidName, .reservedName, .duplicateName,
+                                       .invalidDocumentRoot, .noFreePort, .hostsNotWritten,
+                                       .siteFolder, .vhost]
+        for f in all {
+            let msg = MCPServer.createDomainFailureMessage(f, name: "a.test")
+            XCTAssertTrue(msg.contains("a.test"), "\(f): ad mesajda yok")
+            XCTAssertEqual(msg.contains("yönetici izni"), f == .hostsNotWritten,
+                           "\(f): yönetici izni yalnızca hosts adımında suçlanmalı — \(msg)")
+        }
+        XCTAssertTrue(MCPServer.createDomainFailureMessage(.hostsNotWritten, name: "a.test")
+                        .contains("Hiçbir dosya veya kayıt oluşturulmadı"))
     }
 
     /// CryptoKit özeti, betiğin `shasum -a 256` ile hesapladığıyla AYNI biçimde olmalı —
@@ -3918,8 +4057,16 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertLessThan(hostsAt, appendAt, """
                           addDomain hosts girişini kayıttan SONRA yazıyor. Kullanıcı hosts                           kaydı olmadan oluşturmayı onaylamadıkça hiçbir şey oluşmamalı.
                           """)
-        XCTAssertTrue(body.contains("onHostsFailure?()"),
-                      "hosts yazılamadığında karar çağırana (arayüz: atla/iptal) sorulmuyor")
+        XCTAssertTrue(body.contains("await ask()") && body.contains("return .hostsNotWritten"),
+                      "hosts yazılamadığında karar çağırana (arayüz: atla/iptal) sorulmuyor "
+                    + "ya da vazgeçmede gerçek sebep döndürülmüyor")
+
+        // Port, hosts beklemesinden ÖNCE ayrılmalı: o bekleme süresiz ve bu arada ikinci
+        // bir oluşturma aynı boş portu alıp iki uygulamayı aynı porta bağlardı.
+        guard let reserveAt = body.range(of: "creatingPorts[domainID] = p")?.lowerBound else {
+            return XCTFail("oluşturma sırasında port ayrılmıyor")
+        }
+        XCTAssertLessThan(reserveAt, hostsAt, "port, hosts beklemesinden SONRA ayrılıyor")
 
         // Yarıda kalan oluşturma kaydı geride bırakmamalı.
         XCTAssertTrue(body.contains("func abandon()"),

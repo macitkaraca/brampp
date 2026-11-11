@@ -73,7 +73,8 @@ ssl_certificate_key     /yol/uygulamam.test-key.pem;</code></pre>
 <pre><code>brew install mkcert
 mkcert -install                          # parolayı bir kez sorar
 mkcert uygulamam.test "*.uygulamam.test" # .pem çiftini buraya yazar
-sudo sh -c 'echo "127.0.0.1 uygulamam.test" >> /etc/hosts'</code></pre>
+printf '127.0.0.1\tuygulamam.test\n::1\tuygulamam.test\n' | sudo tee -a /etc/hosts</code></pre>
+<p>İki hosts satırı da gerekli. macOS IPv4 ve IPv6 adresini birlikte sorar; yalnızca <code>127.0.0.1</code> satırı varken IPv6 sorusu dosyadan çıkar — <code>.local</code> bir adda sayfa yüklenmeye başlamadan mDNS'in beş saniyelik zaman aşımı beklenir.</p>
 <p>Sonra sanal sunucuyu bu iki dosyaya yönlendirip sunucuyu yeniden yüklersiniz. Zorluk bunu bir kez yapmakta değil — on birinci projede yapmakta, hangi sertifikanın hangi vhost'a ait olduğunu hatırlamakta ve projeler gelip giderken hosts dosyasını dürüst tutmakta.</p>
 
 <h2>BRAMPP bunu nasıl yapıyor</h2>
