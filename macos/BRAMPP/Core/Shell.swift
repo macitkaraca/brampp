@@ -257,9 +257,18 @@ final class Shell {
     
     // MARK: - Sudo
     
-    static func sudo(_ command: String, completion: @escaping (Result) -> Void) {
+    /// Kabuk komutunu çalıştıran AppleScript satırı — `sudo` bunu osascript'e verir.
+    ///
+    /// Ayrı ve SAF, çünkü kaçışın doğruluğu ancak gerçekten çalıştırılarak sınanabilir:
+    /// testler aynı satırı `admin: false` ile (parola sormadan) koşturup kabuğa ulaşan
+    /// komutun bozulmadığını doğrular.
+    static func appleScriptShellCommand(_ command: String, admin: Bool = true) -> String {
         let escaped = command.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
-        let script = "do shell script \"\(escaped)\" with administrator privileges"
+        return "do shell script \"\(escaped)\"" + (admin ? " with administrator privileges" : "")
+    }
+
+    static func sudo(_ command: String, completion: @escaping (Result) -> Void) {
+        let script = appleScriptShellCommand(command)
         DispatchQueue.global(qos: .userInitiated).async {
             let task = Process()
             let outPipe = Pipe()

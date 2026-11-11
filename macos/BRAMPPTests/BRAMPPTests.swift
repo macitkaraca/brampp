@@ -3402,20 +3402,148 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(ids, ["httpd"])
     }
 
-    // MARK: - /etc/hosts sonundaki newline
+    // MARK: - /etc/hosts modeli (HostsFile)
 
-    /// `echo … >>` yalnızca SONA newline koyar. Dosya newline'sız bitiyorsa yeni girdi
-    /// son satırın kuyruğuna yapışır: hem yeni ad çözülmez hem de yapıştığı satır
-    /// kalıcı olarak bozulur. Garanti, ekleme zincirinden ÖNCE gelmeli.
-    func testHostsCommand_PutsTheNewlineGuardBeforeTheAppend() {
-        let cmd = DomainManager.hostsCommand(appending: "echo x >> /etc/hosts")
-        XCTAssertTrue(cmd.hasPrefix(DomainManager.hostsEnsureTrailingNewline),
-                      "garanti zincirin BAŞINDA olmalı")
-        XCTAssertTrue(cmd.hasSuffix("echo x >> /etc/hosts"), "zincir korunmalı")
-        XCTAssertTrue(DomainManager.hostsEnsureTrailingNewline.contains("tail -c 1"),
-                      "son bayt denetlenmeli")
-        // Boş dosyada newline EKLENMEMELİ: `-s` koruması bunun için var.
-        XCTAssertTrue(DomainManager.hostsEnsureTrailingNewline.contains("-s /etc/hosts"))
+    /// **Her alan adı İKİ loopback alır.** Yalnızca `127.0.0.1` varken macOS'un AAAA
+    /// sorgusu dosyadan yanıtlanamaz ve dışarı çıkar: `.local` adlarında mDNS'in 5 sn
+    /// zaman aşımı, `/etc/resolver/test` olan makinelerde `.test` için 30 sn'ye kadar.
+    func testHostsFile_AddsBothLoopbacks() {
+        let base = "##\n# Host Database\n##\n127.0.0.1\tlocalhost\n255.255.255.255\tbroadcasthost\n::1             localhost\n"
+        let out = HostsFile.updating(base, adding: ["shop.test"], removing: [])
+        XCTAssertTrue(out.hasPrefix(base), "mevcut içerik bayt bayt korunmalı")
+        XCTAssertTrue(HostsFile.hasEntry(out, name: "shop.test", address: "127.0.0.1"))
+        XCTAssertTrue(HostsFile.hasEntry(out, name: "shop.test", address: "::1"))
+        XCTAssertEqual(HostsFile.missingAddresses(out, name: "shop.test"), [])
+        XCTAssertEqual(HostsFile.updating(out, adding: ["shop.test"], removing: []), out,
+                       "zaten eşlenmiş ad için hiçbir şey değişmemeli — değişiklik yoksa parola da sorulmaz")
+        XCTAssertEqual(HostsFile.updating(out, adding: ["Shop.Test"], removing: []), out,
+                       "host adları harf duyarsızdır")
+    }
+
+    /// Eski sürümlerin yazdığı yalnızca-IPv4 satırları EKSİK sayılmalı ve onarımda
+    /// yalnızca eksik satır eklenmeli.
+    func testHostsFile_IPv4OnlyEntryIsReportedAndCompleted() {
+        let legacy = "127.0.0.1\tlocalhost\n127.0.0.1\tblog.local\n"
+        XCTAssertEqual(HostsFile.missingAddresses(legacy, name: "blog.local"), ["::1"])
+        XCTAssertEqual(HostsFile.updating(legacy, adding: ["blog.local"], removing: []),
+                       legacy + "::1\tblog.local\n")
+    }
+
+    /// Dosya yeni satırla bitmiyorsa eklenen satır son satırın kuyruğuna yapışırdı:
+    /// hem yeni ad çözülmez hem de yapıştığı satır kalıcı olarak bozulur.
+    func testHostsFile_NoTrailingNewlineDoesNotGlue() {
+        let s = "127.0.0.1\tlocalhost\n255.255.255.255\tbroadcasthost"
+        XCTAssertEqual(HostsFile.updating(s, adding: ["a.test"], removing: []),
+                       s + "\n127.0.0.1\ta.test\n::1\ta.test\n")
+        XCTAssertEqual(HostsFile.updating("", adding: ["a.test"], removing: []),
+                       "127.0.0.1\ta.test\n::1\ta.test\n", "boş dosyanın başına boş satır eklenmemeli")
+    }
+
+    /// **Ekleme, kontrol ve silme AYNI ölçütü kullanmalı.** Eskiden silme (`sed`) yalnızca
+    /// adın satırın son ve tek alanı olduğu satırı siliyordu: çok adlı satırda hiçbir şey
+    /// silinmiyor, kontrol ise "var" demeye devam ediyordu.
+    func testHostsFile_RemoveHandlesBothLoopbacksAndSharedLines() {
+        let s = """
+        127.0.0.1\tlocalhost
+        127.0.0.1\ta.test
+        ::1\ta.test
+        127.0.0.1 a.test b.test # elle
+        192.168.1.5\ta.test
+        # 127.0.0.1 a.test
+        ::1\tselfcontrol.example.local
+
+        """
+        let out = HostsFile.updating(s, adding: [], removing: ["A.test"])
+        XCTAssertEqual(out, """
+        127.0.0.1\tlocalhost
+        127.0.0.1\tb.test # elle
+        192.168.1.5\ta.test
+        # 127.0.0.1 a.test
+        ::1\tselfcontrol.example.local
+
+        """, """
+        yalnızca loopback satırlarından ad düşmeli; başka adı olan satır kalmalı (yorumu \
+        dahil), başka IP'ye yazılmış satıra, yoruma ve kullanıcının kendi satırlarına \
+        dokunulmamalı
+        """)
+        XCTAssertEqual(HostsFile.missingAddresses(out, name: "a.test"), HostsFile.loopbacks)
+    }
+
+    /// Sistem adları hiçbir yoldan silinemez — `localhost` satırının gitmesi sistem
+    /// genelinde localhost çözümlemesini bozar.
+    func testHostsFile_NeverRemovesSystemNames() {
+        let s = "127.0.0.1\tlocalhost\n::1\tlocalhost\n255.255.255.255\tbroadcasthost\n"
+        XCTAssertEqual(HostsFile.updating(s, adding: [], removing: ["localhost", "LOCALHOST", "broadcasthost"]), s)
+    }
+
+    /// Ad, alanın TAMAMI olarak eşleşmeli; yorumdaki ad sayılmaz; CRLF satırları okunur.
+    func testHostsFile_HasEntryMatchesWholeActiveFieldsOnly() {
+        let s = "127.0.0.1\txa.test\n#127.0.0.1 a.test\n127.0.0.1 b.test#a.test\n127.0.0.1\tc.test\r\n"
+        XCTAssertFalse(HostsFile.hasEntry(s, name: "a.test", address: "127.0.0.1"))
+        XCTAssertTrue(HostsFile.hasEntry(s, name: "b.test", address: "127.0.0.1"))
+        XCTAssertTrue(HostsFile.hasEntry(s, name: "c.test", address: "127.0.0.1"))
+        XCTAssertFalse(HostsFile.hasEntry(s, name: "c.test", address: "::1"))
+    }
+
+    /// **Kök yetkiyle çalışan betik, kök OLMADAN gerçekten çalıştırılır.** Kabuk betiğini
+    /// metin olarak denetlemek tırnak hatasını yakalamaz; burada AYNI betik, uygulamanın
+    /// kullandığı AppleScript sarmalayıcısından geçirilip (`admin: false` — parola
+    /// sorulmaz) geçici bir dosya üzerinde koşturulur.
+    func testHostsReplaceScript_RunsThroughAppleScriptAndGuardsTheFile() throws {
+        let fm = FileManager.default
+        let dir = fm.temporaryDirectory.appendingPathComponent("brampp hosts \(UUID().uuidString)")
+        try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: dir) }
+        let target = dir.appendingPathComponent("hosts").path
+        let source = dir.appendingPathComponent("new").path
+
+        let old = Data("127.0.0.1\tlocalhost\n".utf8)
+        let new = Data(HostsFile.updating("127.0.0.1\tlocalhost\n", adding: ["a.test"], removing: []).utf8)
+        XCTAssertTrue(fm.createFile(atPath: target, contents: old))
+        XCTAssertTrue(fm.createFile(atPath: source, contents: new))
+
+        func run(_ script: String) -> Shell.Result {
+            Shell.run("/usr/bin/osascript", arguments: ["-e", Shell.appleScriptShellCommand(script, admin: false)])
+        }
+        func leftovers() throws -> [String] {
+            try fm.contentsOfDirectory(atPath: dir.path).filter { $0.hasPrefix(".hosts.brampp.") }
+        }
+
+        // 1) Başarı: içerik tam olarak hesaplanan, izinler 644, geride geçici dosya yok.
+        let ok = run(HostsFile.replaceScript(oldHash: HostsFile.sha256(old), newHash: HostsFile.sha256(new),
+                                             source: source, path: target))
+        XCTAssertTrue(ok.isSuccess, ok.error)
+        XCTAssertEqual(fm.contents(atPath: target), new)
+        XCTAssertEqual(try fm.attributesOfItem(atPath: target)[.posixPermissions] as? Int, 0o644)
+        XCTAssertEqual(try leftovers(), [])
+
+        // 2) Parola beklenirken dosya değişti: eski özet tutmuyor → DOKUNULMAZ.
+        let stale = run(HostsFile.replaceScript(oldHash: HostsFile.sha256(old), newHash: HostsFile.sha256(new),
+                                                source: source, path: target))
+        XCTAssertFalse(stale.isSuccess)
+        XCTAssertTrue(stale.error.contains(HostsFile.changedMarker), stale.error)
+        XCTAssertEqual(fm.contents(atPath: target), new)
+
+        // 3) Kaynak hesaplanandan farklı (arada değiştirildi) → DOKUNULMAZ, geçici dosya silinir.
+        XCTAssertTrue(fm.createFile(atPath: source, contents: Data("0.0.0.0 bank.example\n".utf8)))
+        let bad = run(HostsFile.replaceScript(oldHash: HostsFile.sha256(new),
+                                              newHash: HostsFile.sha256(Data("hesaplanan\n".utf8)),
+                                              source: source, path: target))
+        XCTAssertFalse(bad.isSuccess)
+        XCTAssertTrue(bad.error.contains(HostsFile.corruptMarker), bad.error)
+        XCTAssertEqual(fm.contents(atPath: target), new)
+        XCTAssertEqual(try leftovers(), [])
+    }
+
+    /// CryptoKit özeti, betiğin `shasum -a 256` ile hesapladığıyla AYNI biçimde olmalı —
+    /// küçük harf onaltılık, 64 karakter. Aksi halde her yazım "değişti" diye reddedilirdi.
+    func testHostsFile_HashMatchesShasum() throws {
+        let data = Data("127.0.0.1\tlocalhost\n::1\tlocalhost\n".utf8)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("brampp-hash-\(UUID().uuidString)").path
+        XCTAssertTrue(FileManager.default.createFile(atPath: file, contents: data))
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        let r = Shell.run("/bin/sh", arguments: ["-c", "/usr/bin/shasum -a 256 < \(Shell.quote(file)) | /usr/bin/cut -d' ' -f1"])
+        XCTAssertEqual(r.output, HostsFile.sha256(data))
     }
 
     // MARK: - ps çıktısı ayrıştırma
@@ -3743,8 +3871,8 @@ final class BRAMPPTests: XCTestCase {
     /// İki ayrı gerekçe aynı sırayı dayatıyor ve ikisi de sessizce kırılabilir:
     ///
     /// 1. Kayıt sonda yazılırsa arada makine, BRAMPP'ın hiç bilmediği bir alan adını
-    ///    sunmaya hazır hâle gelir — dosyalar var, kayıt yok. `addToHosts` yönetici
-    ///    parolası isteyip süresiz beklediğinden bu pencere dakikalar sürer.
+    ///    sunmaya hazır hâle gelir — dosyalar var, kayıt yok. (Süresiz bekleyebilen hosts
+    ///    adımı bu yüzden HER ŞEYDEN önce: o beklerken diskte bu ada ait hiçbir şey yok.)
     /// 2. `createVHostConfigLocked` yazımdan hemen önce "bu kayıt hâlâ duruyor mu" diye
     ///    bakıyor (silinen alan adının vhost'unun geri yazılmasını engellemek için).
     ///    Kayıt sonda eklenirse OLUŞTURMANIN KENDİ yazımı da iptal edilir.
@@ -3761,8 +3889,12 @@ final class BRAMPPTests: XCTestCase {
             throw XCTSkip("addDomain bulunamadı — yeniden adlandırıldıysa test güncellensin")
         }
         let rest = String(text[start.upperBound...])
-        // Gövde: fonksiyonun kendi kapanışına kadar (tür düzeyi girinti).
-        let body = rest.range(of: "\n    }\n").map { String(rest[..<$0.lowerBound]) } ?? rest
+        // Gövde: fonksiyonun kendi kapanışına kadar (tür düzeyi girinti). Açıklama
+        // satırları atılır — sıralamayı anlatan bir yorum, kodun kendisi sanılmasın.
+        let raw = rest.range(of: "\n    }\n").map { String(rest[..<$0.lowerBound]) } ?? rest
+        let body = raw.components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+            .joined(separator: "\n")
 
         guard let appendAt = body.range(of: "domains.append(domain)")?.lowerBound else {
             return XCTFail("addDomain kaydı hiç eklemiyor?")
@@ -3776,6 +3908,18 @@ final class BRAMPPTests: XCTestCase {
                           kendi yazımını iptal eder ve alan adı oluşturma tamamen bozulur; \
                           ayrıca arada dosyaları olan ama kaydı olmayan bir pencere kalır.
                           """)
+
+        // **Hosts, kayıttan ve dosyalardan ÖNCE.** Kayıt parola penceresinden önce
+        // yazıldığında form kendi kaydını görüp "bu ad zaten mevcut" diyordu; hosts en
+        // sondayken de parola iptal edilse bile alan adı "oluşturulmuş" sayılıyordu.
+        guard let hostsAt = body.range(of: "await addToHosts(domain.name)")?.lowerBound else {
+            return XCTFail("addDomain hosts girişini yazmıyor?")
+        }
+        XCTAssertLessThan(hostsAt, appendAt, """
+                          addDomain hosts girişini kayıttan SONRA yazıyor. Kullanıcı hosts                           kaydı olmadan oluşturmayı onaylamadıkça hiçbir şey oluşmamalı.
+                          """)
+        XCTAssertTrue(body.contains("onHostsFailure?()"),
+                      "hosts yazılamadığında karar çağırana (arayüz: atla/iptal) sorulmuyor")
 
         // Yarıda kalan oluşturma kaydı geride bırakmamalı.
         XCTAssertTrue(body.contains("func abandon()"),

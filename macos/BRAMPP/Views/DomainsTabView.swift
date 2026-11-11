@@ -1666,6 +1666,9 @@ struct AddDomainSheet: View {
         let t = domainName.trimmingCharacters(in: .whitespaces).lowercased()
         guard !t.isEmpty else { return nil }
         if !DomainManager.isValidDomainName(t) { return loc.t("dom.nameInvalid") }
+        // Oluşturma sürerken denetlenmez: kayıt oluşturmanın ortasında listeye girer ve
+        // form, açık dururken KENDİ kaydını görüp "bu ad zaten mevcut" derdi.
+        guard !isCreating else { return nil }
         // addDomain ile aynı ölçüt: harf duyarsız — domains.json dışarıdan (izleyici yolu)
         // karışık harfli bir adla doldurulmuş olabilir.
         if domainManager.domains.contains(where: { $0.name.lowercased() == t }) { return loc.t("dom.nameTaken") }
@@ -2190,10 +2193,27 @@ struct AddDomainSheet: View {
         let bodyTrimmed = maxBodySizeText.trimmingCharacters(in: .whitespaces)
         domain.maxBodySize = bodyTrimmed.isEmpty ? nil : bodyTrimmed
         Task {
-            let ok = await domainManager.addDomain(domain)
+            let ok = await domainManager.addDomain(domain, onHostsFailure: { askSkipHosts(domain.name) })
             isCreating = false
             if ok { dismiss() }
         }
+    }
+
+    /// /etc/hosts kaydı 3 denemede de yapılamadığında sorulur. `true` = atla ve devam et.
+    ///
+    /// Varsayılan (Return) "İptal et": hosts girişi olmayan alan adı tarayıcıda açılmaz,
+    /// yani aceleyle basılan tuş eksik bir site üretmemeli.
+    private func askSkipHosts(_ name: String) -> Bool {
+        // Parola penceresi başka bir süreçte (SecurityAgent); kapandığında odak BRAMPP'a
+        // dönmeyebilir ve soru arkada kalırdı.
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = loc.t("dom.hostsFailed.title")
+        alert.informativeText = String(format: loc.t("dom.hostsFailed.msg"), name)
+        alert.addButton(withTitle: loc.t("dom.hostsFailed.cancel"))
+        alert.addButton(withTitle: loc.t("dom.hostsFailed.skip"))
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     // MARK: - Proxy Settings Section

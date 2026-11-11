@@ -642,7 +642,7 @@ final class MCPServer: ObservableObject {
                      schema: schema(), scope: .domains, needsWrite: false),
             ToolSpec("create_domain",
                      title: "Alan Adı Oluştur",
-                     description: "Yeni bir alan adı oluşturur: site klasörü, vhost, SSL sertifikası ve /etc/hosts girişi.",
+                     description: "Yeni bir alan adı oluşturur: site klasörü, vhost, SSL sertifikası ve /etc/hosts girişi (127.0.0.1 ve ::1). Hosts adımı kullanıcının ekranında yönetici parolası ister; izin verilmezse hiçbir şey oluşturulmaz.",
                      schema: schema(createProperties, required: ["name"]),
                      scope: .domains, needsWrite: true, idempotent: false),
             ToolSpec("update_domain",
@@ -1025,7 +1025,10 @@ final class MCPServer: ObservableObject {
         log(key: "log.mcp.domainCreating",
             args: [name, platform.displayName, webServer.displayName], type: .command)
         guard await manager.addDomain(domain) else {
-            return .failure("'\(name)' oluşturulamadı — ayrıntılar BRAMPP konsolunda (read_log)")
+            // MCP yolunda "atla ve devam et" yok: hosts girişi yazılamadıysa hiçbir şey
+            // oluşturulmaz. En olası sebep, BRAMPP'ın açtığı yönetici parolası penceresinin
+            // reddedilmesi ya da yanıtsız kalması.
+            return .failure("'\(name)' oluşturulamadı — /etc/hosts kaydı için BRAMPP'ın istediği yönetici izni verilmemiş olabilir (bu durumda hiçbir dosya oluşturulmaz). Ayrıntılar BRAMPP konsolunda (read_log)")
         }
 
         // SSL üretilemediyse addDomain HTTP'ye düşmüş olabilir — KAYDEDİLEN hali raporla
@@ -1034,7 +1037,6 @@ final class MCPServer: ObservableObject {
             + "\(stored.webServer.displayName), SSL: \(stored.sslEnabled ? "açık" : "kapalı")"
         if let p = stored.port { summary += ", port \(p)" }
         summary += "\nURL: \(stored.url)"
-        summary += "\nNot: /etc/hosts adımı uygulamada yönetici onayı isteyebilir."
         return .text(summary)
     }
 

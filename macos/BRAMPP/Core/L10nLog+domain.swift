@@ -191,11 +191,18 @@ extension L10n {
             ["tr": "URL: %@",
              "en": "URL: %@"],
         "log.dom.createdNoHosts":
-            ["tr": "'%@' oluşturuldu ancak /etc/hosts'a eklenemedi (yönetici izni verilmedi)",
-             "en": "'%@' was created but could not be added to /etc/hosts (administrator permission was denied)"],
+            ["tr": "'%@' /etc/hosts girişi OLMADAN oluşturuldu (istek üzerine atlandı) — ad çözülene kadar tarayıcıda açılmaz. Alan Adları sekmesindeki onarım şeridinden ekleyebilirsiniz.",
+             "en": "'%@' was created WITHOUT an /etc/hosts entry (skipped on request) — it will not open in the browser until the name resolves. You can add it from the repair banner on the Domains tab."],
+        // %@1 ve %@2 = aynı alan adı (IPv4 ve IPv6 satırı)
         "log.dom.hostsManualHint":
-            ["tr": "Elle eklemek için Terminal'de: echo '127.0.0.1  %@' | sudo tee -a /etc/hosts",
-             "en": "To add it manually, run in Terminal: echo '127.0.0.1  %@' | sudo tee -a /etc/hosts"],
+            ["tr": "Elle eklemek için Terminal'de: printf '127.0.0.1\\t%@\\n::1\\t%@\\n' | sudo tee -a /etc/hosts",
+             "en": "To add it manually, run in Terminal: printf '127.0.0.1\\t%@\\n::1\\t%@\\n' | sudo tee -a /etc/hosts"],
+        "log.dom.hostsFailedAsk":
+            ["tr": "'%@' için /etc/hosts kaydı yapılamadı — devam edilsin mi diye soruluyor",
+             "en": "Could not write the /etc/hosts entry for '%@' — asking whether to continue"],
+        "log.dom.createCancelledNoHosts":
+            ["tr": "'%@' oluşturulmadı: /etc/hosts kaydı yapılamadı. Hiçbir dosya ya da kayıt oluşturulmadı.",
+             "en": "'%@' was not created: the /etc/hosts entry could not be written. No files or records were created."],
 
         // ── Silme ───────────────────────────────────────────────────────────
         "log.dom.deleting":
@@ -261,8 +268,8 @@ extension L10n {
             ["tr": "'%@' → '%@' olarak yeniden adlandırıldı",
              "en": "Renamed '%@' → '%@'"],
         "log.dom.renamedNoHosts":
-            ["tr": "Yeniden adlandırıldı ancak /etc/hosts güncellenemedi — elle ekleyin: 127.0.0.1  %@",
-             "en": "Renamed, but /etc/hosts could not be updated — add it manually: 127.0.0.1  %@"],
+            ["tr": "Yeniden adlandırıldı ancak /etc/hosts güncellenemedi — Alan Adları sekmesindeki onarım şeridinden ekleyin (127.0.0.1 ve ::1 → %@)",
+             "en": "Renamed, but /etc/hosts could not be updated — add it from the repair banner on the Domains tab (127.0.0.1 and ::1 → %@)"],
 
         // ── Site klasörü ────────────────────────────────────────────────────
         "log.dom.siteFolderPreparing":
@@ -393,12 +400,24 @@ extension L10n {
         "log.dom.hostsRepairing":
             ["tr": "%@ eksik hosts girişi ekleniyor: %@",
              "en": "Adding %@ missing hosts entry(ies): %@"],
+        // %@1 = başarısız deneme no, %@2 = toplam deneme
         "log.dom.hostsRetry":
-            ["tr": "/etc/hosts: izin iptal edildi — yeniden deneniyor (%@/2)...",
-             "en": "/etc/hosts: permission was cancelled — retrying (%@/2)…"],
+            ["tr": "/etc/hosts: izin iptal edildi — yeniden deneniyor (deneme %@/%@ başarısız)...",
+             "en": "/etc/hosts: permission was cancelled — retrying (attempt %@ of %@ failed)…"],
+        // %@1 = başarısız deneme no, %@2 = toplam deneme
+        "log.dom.hostsChangedRetry":
+            ["tr": "/etc/hosts beklerken başka bir uygulama tarafından değiştirildi — onun değişikliği korunarak yeniden deneniyor (deneme %@/%@)",
+             "en": "/etc/hosts was changed by another application while waiting — retrying without overwriting that change (attempt %@ of %@)"],
         "log.dom.hostsCancelled":
-            ["tr": "/etc/hosts güncellenmedi — yönetici izni 3 kez iptal edildi",
-             "en": "/etc/hosts was not updated — administrator permission was cancelled 3 times"],
+            ["tr": "/etc/hosts güncellenmedi — yönetici izni verilmedi",
+             "en": "/etc/hosts was not updated — administrator permission was not given"],
+        // %@ = dosya yolu
+        "log.dom.hostsUnreadable":
+            ["tr": "%@ okunamadı ya da UTF-8 değil — dosyaya dokunulmadı",
+             "en": "Could not read %@ or it is not UTF-8 — the file was left alone"],
+        "log.dom.hostsUnchanged":
+            ["tr": "/etc/hosts zaten istenen hâlde (127.0.0.1 ve ::1) — değişiklik gerekmedi, parola sorulmadı",
+             "en": "/etc/hosts is already as required (127.0.0.1 and ::1) — no change needed, no password asked"],
         "log.dom.hostsUpdated":
             ["tr": "/etc/hosts güncellendi",
              "en": "/etc/hosts updated"],
