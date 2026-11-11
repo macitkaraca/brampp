@@ -613,7 +613,34 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
-<section id="v205">
+<section id="v206">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">11 Kasım 2026</span>
+      <h2>2.06</h2>
+      <p class="lede">Alan adları IPv6'da da anında çözülüyor — <code>.local</code> ve <code>.test</code> adlarındaki saniyelerce süren bekleme gitti. Ve <code>/etc/hosts</code> girişi yazılamayan bir alan adı artık sessizce "oluşturuldu" sayılmıyor.</p>
+    </div>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>Alan adları açılırken saniyelerce bekliyordu.</b> macOS bir adı sorarken IPv4 (A) ve IPv6 (AAAA) adresini birlikte ister. <code>/etc/hosts</code>'ta yalnızca <code>127.0.0.1</code> varken IPv6 sorusu dosyadan yanıtlanamıyor ve dışarı çıkıyordu: <code>.local</code> adlarında mDNS'in 5 saniyelik zaman aşımı, <code>.test</code> adlarında makinedeki çözümleyici ayarına göre 30 saniyeye kadar. Her alan adı artık <code>127.0.0.1</code> ve <code>::1</code> satırlarını birlikte alıyor; ölçülen IPv6 çözümleme süresi 5 saniyeden 3 milisaniyeye indi. Mevcut alan adlarınız Alan Adları sekmesindeki onarım şeridinde listeleniyor ve tek parolayla tamamlanıyor.</li>
+      <li><b><code>/etc/hosts</code> yazılamadığında alan adı yine de oluşturuluyordu.</b> Hosts adımı en sondaydı: parola iptal edilse bile klasör, sertifika ve vhost yazılmış, alan adı "oluşturuldu" sayılmıştı — tarayıcıda açılmayan bir site. Artık hosts adımı her şeyden önce koşuyor ve üç denemede de yazılamazsa soruyor: <b>Atla ve devam et</b> ya da <b>İptal et</b>. İptalde hiçbir dosya ya da kayıt oluşmuyor. MCP üzerinden oluşturmada atlama yok; hosts yazılamazsa hiçbir şey oluşturulmuyor.</li>
+      <li><b>"Bu alan adı zaten mevcut" uyarısı oluşturma sırasında yersiz çıkıyordu.</b> Kayıt parola penceresinden önce yazıldığı için form, açık dururken kendi kaydını görüp adı alınmış sanıyordu.</li>
+      <li><b>Hosts satırı silinmeyebiliyordu.</b> Ekleme ve kontrol bir kural, silme başka bir kural kullanıyordu: silme yalnızca adın satırdaki tek ad olduğu satırları siliyordu. <code>127.0.0.1 a.test b.test</code> gibi bir satırda kontrol "var" demeye devam ederken silme hiçbir şey yapmıyordu. Üçü artık aynı modeli kullanıyor ve birim testinden geçiyor.</li>
+      <li><b>Devre dışı bırakılan alan adı hâlâ yayında olabiliyordu.</b> Vhost dosyası silinemezse site yayında kalıyor ama kayıt yine de "devre dışı" yazılıyordu — arayüz kapalı gösterirken site açıktı. Artık vhost silinemezse kayıt değişmiyor ve hata açıkça söyleniyor.</li>
+      <li><b>Sağlıklı MariaDB her açılışta "port yanıt vermiyor" uyarısı veriyordu.</b> Port denetimi brew'dan sonra 2,5 saniye bekliyordu; MariaDB'nin InnoDB kurtarması ve tablo açılışı bundan uzun sürüyor. Bekleme üst sınırı artık 20 saniye — port açıldığı anda bitiyor, yani hızlı servisler için hiçbir şey değişmiyor.</li>
+      <li><b>Güncelleme denetimi başka bir platformun yayınını okuyabilirdi.</b> Manifest okunamadığında kullanılan yedek yol depodaki en yeni yayını alıyordu, hangi platform için olduğuna bakmadan. Artık yalnızca bu platformun etiket biçimine uyan yayın dikkate alınıyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Değişti</h3>
+    <ul class="bullets">
+      <li><b><code>/etc/hosts</code> atomik olarak yazılıyor.</b> Eskiden <code>&gt;&gt;</code> ile ekleniyor, <code>sed -i</code> ile siliniyordu. Artık yeni hâli yan tarafa yazılıp tek adımda yerine konuyor. Parola penceresi açıkken başka bir uygulama (VPN, Docker) dosyayı değiştirdiyse onun değişikliği ezilmiyor; BRAMPP dosyayı yeniden okuyup tekrar deniyor. Değişiklik gerekmiyorsa parola hiç sorulmuyor.</li>
+      <li><b>Yeniden adlandırmada hosts tek parolayla güncelleniyor.</b> Eski satırların silinmesi ve yenilerin eklenmesi artık tek yazım; iki ayrı adımken birinin iptali yarım bir durum bırakıyordu.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="v205">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -644,7 +671,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v204">
+<section id="v204">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -665,7 +692,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v203">
+<section class="band" id="v203">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -689,7 +716,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v202">
+<section id="v202">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -713,7 +740,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v201">
+<section class="band" id="v201">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">13 Ağustos 2026</span>
@@ -739,7 +766,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v20">
+<section id="v20">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -769,7 +796,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v19">
+<section class="band" id="v19">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -801,7 +828,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v18">
+<section id="v18">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -827,7 +854,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v17">
+<section class="band" id="v17">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -845,7 +872,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v16">
+<section id="v16">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -883,7 +910,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v15">
+<section class="band" id="v15">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -905,7 +932,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v14">
+<section id="v14">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 Ağustos 2026</span>
@@ -937,7 +964,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v13">
+<section class="band" id="v13">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 Ağustos 2026</span>
@@ -972,7 +999,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v12">
+<section id="v12">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">8 Ağustos 2026</span>
@@ -997,7 +1024,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v11">
+<section class="band" id="v11">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">31 Temmuz 2026</span>

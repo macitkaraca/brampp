@@ -613,7 +613,34 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
-<section id="v205">
+<section id="v206">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">November 11, 2026</span>
+      <h2>2.06</h2>
+      <p class="lede">Domains now resolve instantly over IPv6 too — the multi-second stall on <code>.local</code> and <code>.test</code> names is gone. And a domain whose <code>/etc/hosts</code> entry could not be written is no longer quietly counted as created.</p>
+    </div>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>Domains stalled for seconds before opening.</b> macOS asks for the IPv4 (A) and IPv6 (AAAA) address together. With only <code>127.0.0.1</code> in <code>/etc/hosts</code>, the IPv6 question could not be answered from the file and went out: on <code>.local</code> names into mDNS's 5-second timeout, on <code>.test</code> names up to 30 seconds depending on the machine's resolver setup. Every domain now gets both a <code>127.0.0.1</code> and a <code>::1</code> line; measured IPv6 resolution went from 5 seconds to 3 milliseconds. Your existing domains are listed in the repair banner on the Domains tab and are completed with a single password.</li>
+      <li><b>A domain was created even when <code>/etc/hosts</code> could not be written.</b> The hosts step ran last: even if the password was cancelled, the folder, certificate and vhost were already written and the domain counted as created — a site that would not open in the browser. The hosts step now runs before anything else, and if it fails three times you are asked: <b>Skip and continue</b> or <b>Cancel</b>. Cancel creates no files and no record. Creating over MCP has no skip; if hosts cannot be written, nothing is created.</li>
+      <li><b>"This domain already exists" appeared mid-creation.</b> The record was written before the password dialog, so the still-open form saw its own record and thought the name was taken.</li>
+      <li><b>A hosts line could survive deletion.</b> Adding and checking used one rule, removing another: removal only deleted lines where the name was the only one on the line. On a line like <code>127.0.0.1 a.test b.test</code>, the check kept saying "present" while removal did nothing. All three now share one model, covered by unit tests.</li>
+      <li><b>A disabled domain could still be served.</b> If the vhost file could not be removed the site stayed up, but the record was written as disabled anyway — the UI showed off while the site was on. Now the record is left alone and the failure is reported plainly.</li>
+      <li><b>A healthy MariaDB warned "port not responding" on every launch.</b> Port verification waited 2.5 seconds after brew returned; MariaDB's InnoDB recovery and table opening take longer. The ceiling is now 20 seconds — it ends the moment the port opens, so nothing changes for quick services.</li>
+      <li><b>The update check could read another platform's release.</b> The fallback used when the manifest cannot be read took the newest release in the repository, whatever it was for. It now only considers releases tagged in this platform's format.</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b><code>/etc/hosts</code> is written atomically.</b> It used to be appended with <code>&gt;&gt;</code> and edited with <code>sed -i</code>. Now the new version is written alongside and swapped in in one step. If another app (a VPN, Docker) changed the file while the password dialog was open, its change is not overwritten; BRAMPP re-reads the file and tries again. When nothing needs to change, no password is asked.</li>
+      <li><b>Renaming updates hosts with a single password.</b> Removing the old lines and adding the new ones is now one write; as two separate steps, cancelling one left things half done.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="v205">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -644,7 +671,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v204">
+<section id="v204">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -665,7 +692,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v203">
+<section class="band" id="v203">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -689,7 +716,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v202">
+<section id="v202">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -713,7 +740,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v201">
+<section class="band" id="v201">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">13 August 2026</span>
@@ -739,7 +766,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v20">
+<section id="v20">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -769,7 +796,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v19">
+<section class="band" id="v19">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -801,7 +828,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v18">
+<section id="v18">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -827,7 +854,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v17">
+<section class="band" id="v17">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -845,7 +872,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v16">
+<section id="v16">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -883,7 +910,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v15">
+<section class="band" id="v15">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -905,7 +932,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v14">
+<section id="v14">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 August 2026</span>
@@ -937,7 +964,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v13">
+<section class="band" id="v13">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 August 2026</span>
@@ -972,7 +999,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section class="band" id="v12">
+<section id="v12">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">8 August 2026</span>
@@ -997,7 +1024,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   </div>
 </section>
 
-<section id="v11">
+<section class="band" id="v11">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">31 July 2026</span>
