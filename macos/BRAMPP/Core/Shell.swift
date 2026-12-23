@@ -13,6 +13,8 @@ final class Shell {
         let output: String
         let error: String
         let exitCode: Int32
+        /// Çıktı `OutputLimit`e ulaştığı için süreci BİZ durdurduk: `output` eksik ama geçerli.
+        var isCut = false
 
         var isSuccess: Bool { exitCode == 0 }
         var hasOutput: Bool { isSuccess && !output.isEmpty }
@@ -78,6 +80,10 @@ final class Shell {
         let existing = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = "\(brewPrefix)/bin:\(brewPrefix)/sbin:\(existing)"
         env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        env["HOMEBREW_NO_ENV_HINTS"]   = "1"    // "Disable this behaviour by…" satırları listelere karışmasın
+        // Finder'dan açılan bir uygulamanın ortamında dil YOKTUR (Terminal'de vardır). Yoksa
+        // `mysql` istemcisi latin1 konuşur: ş/ğ/ı "?" okunur, yazılan metin tabloya bozuk girer.
+        if env["LANG"] == nil, env["LC_ALL"] == nil, env["LC_CTYPE"] == nil { env["LANG"] = "en_US.UTF-8" }
         return env
     }()
     
@@ -90,6 +96,7 @@ final class Shell {
     private final class PipeDataBox {
         var out = Data()
         var err = Data()
+        var cut = false
     }
 
     @discardableResult
@@ -127,13 +134,17 @@ final class Shell {
         task.waitUntilExit()
         group.wait()
 
-        let output = String(data: box.out, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let error = String(data: box.err, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return Result(output: output, error: error, exitCode: task.terminationStatus)
+        return Result(output: text(box.out), error: text(box.err), exitCode: task.terminationStatus)
     }
-    
+
+    /// Alt sürecin çıktısı. Bozuk bayt U+FFFD olur; metnin KALANI korunur.
+    ///
+    /// `String(data:encoding:.utf8) ?? ""` tek bir geçersiz baytta bütün çıktıyı atıyordu:
+    /// 500 satırlık bir sonuç "çıktı yok" diye görünüyordu.
+    private static func text(_ data: Data) -> String {
+        String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     /// `run`, AMA SÜRESİ SINIRLI. Sözleşme `streamBash` ile birebir aynı: süre dolarsa
     /// SIGTERM, üç saniye sonra SIGKILL ve `exitCode == -998` (`Result.isTimeout`).
     ///
@@ -145,13 +156,30 @@ final class Shell {
     ///
     /// Etiketli parametre sayesinde eski `run(_:arguments:environment:)` çağrıları
     /// olduğu gibi kalır — hiçbir çağrı yeri sessizce davranış değiştirmez.
+    ///
+    /// - Parameter input: standart girdi. **Kullanıcı metni ARGÜMANLA GEÇİRİLMEZ:** `Process`
+    ///   argümanları dosya adı gösterimine çevirir ve `ş`yi `s` + U+0327'ye ayırır. Boru değil
+    ///   dosya kullanılır: girdiyi okumadan ölen bir çocuk boruda SIGPIPE ile uygulamayı düşürürdü.
+    /// - Parameter trim: `false` ise standart çıktı olduğu gibi döner — boş satırın da anlamı varsa.
+    /// - Parameter limit: çıktı bu sınıra ulaşınca süreç durdurulur ve sonuç BAŞARILI sayılır
+    ///   (`Result.isCut`). Yalnızca yarıda kesilmesi zararsız işlerde kullanın.
     @discardableResult
     static func run(_ executable: String, arguments: [String] = [], timeout: TimeInterval,
-                    environment: [String: String]? = nil) -> Result {
+                    environment: [String: String]? = nil, input: Input? = nil, trim: Bool = true,
+                    limit: OutputLimit? = nil) -> Result {
         guard FileHelper.exists(executable) else {
             return Result(output: "", error: "Dosya bulunamadı: \(executable)", exitCode: -1)
         }
+        var stdin: FileHandle?
+        if let input {
+            guard let h = input.open() else {
+                return Result(output: "", error: "Girdi açılamadı", exitCode: -1)
+            }
+            stdin = h
+        }
+        defer { try? stdin?.close() }
         let task = Process()
+        if let stdin { task.standardInput = stdin }
         let outPipe = Pipe()
         let errPipe = Pipe()
         task.executableURL = URL(fileURLWithPath: executable)
@@ -177,11 +205,18 @@ final class Shell {
         let box = PipeDataBox()
         let lock = NSLock()
         var timedOut = false
+        // Nazikçe ölmezse zorla — pipe'lar kapanır, okuyucular EOF alır.
+        let stop = {
+            if task.isRunning { task.terminate() }                       // SIGTERM
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) {
+                if task.isRunning { kill(task.processIdentifier, SIGKILL) }
+            }
+        }
         let group = DispatchGroup()
         group.enter()
         DispatchQueue.global(qos: .userInitiated).async {
-            let data = outHandle.readDataToEndOfFile()
-            lock.lock(); box.out = data; lock.unlock()
+            let (data, cut) = drain(outHandle, limit: limit, stop: stop)
+            lock.lock(); box.out = data; box.cut = cut; lock.unlock()
             group.leave()
         }
         group.enter()
@@ -193,11 +228,7 @@ final class Shell {
 
         let item = DispatchWorkItem {
             lock.lock(); timedOut = true; lock.unlock()
-            if task.isRunning { task.terminate() }                       // SIGTERM
-            // Nazikçe ölmezse zorla — pipe'lar kapanır, okuyucular EOF alır.
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 3) {
-                if task.isRunning { kill(task.processIdentifier, SIGKILL) }
-            }
+            stop()
         }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + timeout, execute: item)
 
@@ -219,12 +250,12 @@ final class Shell {
         let didTimeout = timedOut
         let outData = box.out
         let errData = box.err
+        let cut = box.cut
         lock.unlock()
 
-        let output = String(data: outData, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let error = String(data: errData, encoding: .utf8)?
-            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let output = trim ? text(outData) : String(decoding: outData, as: UTF8.self)
+        let error  = text(errData)
+        if cut { return Result(output: output, error: error, exitCode: 0, isCut: true) }
         // Boşaltılamayan pipe da ZAMAN AŞIMIDIR: elimizdeki çıktı eksik olabilir, yani
         // "0 ile döndü, çıktısı buydu" demek YANLIŞ olur. Çağıran (ör. `spctl` kapısı)
         // `isTimeout`u zaten "görmedik" sayıyor — kabul tarafına düşmesi tehlikeliydi.
@@ -235,6 +266,57 @@ final class Shell {
                           exitCode: -998)                                 // Result.isTimeout
         }
         return Result(output: output, error: error, exitCode: task.terminationStatus)
+    }
+
+    /// Standart çıktının üst sınırı. Bayt sınırı en az iki tam satır (başlık + ilk kayıt)
+    /// gelmeden uygulanmaz: tek bir büyük hücre de sonuçtur.
+    nonisolated struct OutputLimit: Sendable {
+        let lines: Int
+        let bytes: Int
+        var separator: UInt8 = 0x0A
+    }
+
+    /// Boruyu sonuna kadar okur. Sınıra ulaşılırsa süreci durdurur ve yarım kalan son satırı atar.
+    private static func drain(_ handle: FileHandle, limit: OutputLimit?, stop: () -> Void) -> (Data, cut: Bool) {
+        guard let limit else { return (handle.readDataToEndOfFile(), false) }
+        var data = Data(), newlines = 0, tooBig = false
+        var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+        while true {
+            let n = Darwin.read(handle.fileDescriptor, &buffer, buffer.count)
+            if n < 0, errno == EINTR { continue }
+            guard n > 0 else { return (data, false) }
+            // Bayt sınırı ancak DEVAMI geldiyse kesme sayılır: tek büyük satır eksiksizdir.
+            if !tooBig {
+                data.append(contentsOf: buffer[..<n])
+                for b in buffer[..<n] where b == limit.separator { newlines += 1 }
+            }
+            if tooBig || newlines >= limit.lines {
+                stop()
+                return (data.lastIndex(of: limit.separator).map { data[...$0] } ?? data, true)
+            }
+            tooBig = data.count > limit.bytes && newlines >= 2
+        }
+    }
+
+    /// `run`ın standart girdisi.
+    enum Input: Sendable {
+        case data(Data)
+        case file(String)
+
+        /// Veri, adı hemen silinen bir geçici dosyadan okunur: içerik diskte iz bırakmaz.
+        fileprivate func open() -> FileHandle? {
+            switch self {
+            case .file(let path):
+                return FileHandle(forReadingAtPath: path)
+            case .data(let data):
+                let path = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("brampp-stdin-\(UUID().uuidString)").path
+                guard FileManager.default.createFile(atPath: path, contents: data,
+                                                     attributes: [.posixPermissions: 0o600]) else { return nil }
+                defer { try? FileManager.default.removeItem(atPath: path) }
+                return FileHandle(forReadingAtPath: path)
+            }
+        }
     }
 
     // MARK: - Bash
@@ -311,10 +393,11 @@ final class Shell {
         await withCheckedContinuation { (c: CheckedContinuation<Result, Never>) in DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: run(exe, arguments: arguments)) } }
     }
     /// Süresi sınırlı `runAsync` — bkz. `run(_:arguments:timeout:environment:)`.
-    static func runAsync(_ exe: String, arguments: [String] = [], timeout: TimeInterval) async -> Result {
+    static func runAsync(_ exe: String, arguments: [String] = [], timeout: TimeInterval,
+                         input: Input? = nil, trim: Bool = true, limit: OutputLimit? = nil) async -> Result {
         await withCheckedContinuation { (c: CheckedContinuation<Result, Never>) in
             DispatchQueue.global(qos: .userInitiated).async {
-                c.resume(returning: run(exe, arguments: arguments, timeout: timeout))
+                c.resume(returning: run(exe, arguments: arguments, timeout: timeout, input: input, trim: trim, limit: limit))
             }
         }
     }
@@ -341,35 +424,66 @@ final class Shell {
         return await bashAsync(cmd)
     }
 
+    /// Her hizmetin son komutu; yenisi onun bitmesini bekler. Yoksa kapanmış bir hizmeti iki yol birden
+    /// başlatınca biri ötekinin açtığını durdurur ya da "başlatılamadı" der.
+    private static var lastServiceCommand: [String: Task<Result, Never>] = [:]
+
     /// `brew services <action> <service>` komutunu çalıştırır, brew yanıtını bekler.
     ///
     /// - **Başarı:** exit 0 veya çıktı "already started/running" içeriyor.
-    /// - **EALREADY (exit 5):** `launchctl bootstrap` zaten çalışan servise "exited with 5" döner;
-    ///   `controlService` bunu "zaten çalışıyor" olarak ele alır.
     /// - Sudo kullanılmaz — brew her zaman net hata veya başarı mesajı döner.
     ///
     /// - Parameters:
     ///   - action: `"run"` | `"stop"` | `"restart"`
     ///   - service: Homebrew formula adı (örn. `"nginx"`, `"php@8.3"`)
-    static func brewServicesAsync(_ action: String, service: String) async -> Result {
+    static func brewServicesAsync(_ action: String, service: String, port: Int? = nil) async -> Result {
         guard isBrewInstalled else { return .brewNotInstalled }
+        let name = formula(service), previous = lastServiceCommand[name]
+        let command = Task { _ = await previous?.value; return await serviceCommand(action, name, port: port) }
+        lastServiceCommand[name] = command
+        return await command.value
+    }
+
+    private static func serviceCommand(_ action: String, _ name: String, port: Int?) async -> Result {
         switch action {
         case "start", "run":
             // run semantiği: servisi SADECE bu oturum için başlatır — login/reboot'ta
             // auto-start OLMAZ (~/Library/LaunchAgents'a plist kopyalanmaz).
-            return await bashAsync("\(brewBin) services run \(service) 2>&1")
+            let run = await bashAsync("\(brewBin) services run \(name) 2>&1")
+            // Kendiliğinden kapanan Apache/Nginx'in işi launchd'de YÜKLÜ kalır. brew onu yeniden yükleyemez,
+            // `run` her seferinde bu hatayla düşer. (Süreç ayakta olsaydı "already running" derdi.)
+            guard !run.isSuccess, run.output.contains("Bootstrap failed") else { return run }
+            fallthrough
         case "restart":
             // `brew services restart` servisi login'e KAYDEDER (start semantiği). run
             // semantiğini korumak için: önce stop, sonra run.
-            _ = await bashAsync("\(brewBin) services stop \(service) 2>/dev/null")
-            return await bashAsync("\(brewBin) services run \(service) 2>&1")
+            let start = startAction(name)       // `stop`tan ÖNCE sorulur: stop kaydı siler
+            let stop = await bashAsync("\(brewBin) services stop \(name) 2>&1")
+            // brew durduramadığında da 0 ile bitebilir: kapanmayan bir süreç, root'un ya da elle
+            // başlatılmış bir sunucu. `run` o zaman ESKİ sürece bakıp "zaten çalışıyor" derdi.
+            var isStillUp = stop.output.contains("Unable to stop")
+            if !isStillUp, !stop.output.contains("Successfully stopped"), let port {
+                isStillUp = await isPortInUseAsync(port)
+            }
+            if isStillUp { return Result(output: stop.output, error: "", exitCode: 1) }
+            return await bashAsync("\(brewBin) services \(start) \(name) 2>&1")
         default:   // stop vb.
-            return await bashAsync("\(brewBin) services \(action) \(service) 2>&1")
+            return await bashAsync("\(brewBin) services \(action) \(name) 2>&1")
         }
     }
 
+    /// Yeniden başlatmanın ikinci yarısı: `run`, ama kullanıcı hizmeti Terminal'den oturum açılışına
+    /// kaydettiyse (`brew services start`) kayıt kaybolmasın diye `start`.
+    static func startAction(_ formula: String) -> String {
+        ["sh.brew", "homebrew.mxcl"].contains {
+            FileHelper.exists("\(NSHomeDirectory())/Library/LaunchAgents/\($0).\(formula).plist")
+        } ? "start" : "run"
+    }
 
-    
+    /// Kurulumun GERÇEK formül adı. `php@8.5`, `php`in takma adıyken kurulduysa paket listesi
+    /// yenilendikten sonra brew o adı "kurulu değil" sayar; hizmet yalnızca `php` adıyla yönetilir.
+    static func formula(_ name: String) -> String { PathConfig.installedKeg(name)?.formula ?? name }
+
     // MARK: - UTF-8 Incremental Decode
 
     /// `data` içindeki tamamlanmış UTF-8 kod noktalarını String'e çevirir; sondaki EKSİK
@@ -635,14 +749,6 @@ final class Shell {
                 ))
             }
         }
-    }
-
-    // MARK: - PTY Wrapper (eski — artık streamBashPTY tercih edilir)
-
-    /// `script(1)` ile sahte PTY — sadece geriye dönük uyumluluk için bırakıldı.
-    static func withPTY(_ command: String) -> String {
-        let escaped = command.replacingOccurrences(of: "'", with: "'\"'\"'")
-        return "script -q /dev/null /bin/bash -c '\(escaped)'"
     }
 
     // MARK: - Streaming

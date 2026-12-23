@@ -25,7 +25,7 @@ struct HelpView: View {
                     section("help.services.title", "help.services.body", "gearshape.2")
                     section("help.domains.title",  "help.domains.body",  "globe")
                     section("help.database.title", "help.database.body", "cylinder")
-                    section("help.hosts.title",    "help.hosts.body",    "wrench.and.screwdriver")
+                    section("help.hosts.title",    "help.hosts.body",    "doc.text")
                     section("help.tips.title",     "help.tips.body",     "lightbulb")
                 }
                 .padding(20)

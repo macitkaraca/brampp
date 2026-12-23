@@ -336,13 +336,20 @@ enum SelfUpdater {
     /// Betik `nohup` ile ayrılır: BRAMPP'in çocuğu olarak başlar ama ana süreç ölünce
     /// launchd'ye devredilir, öldürülmez. Ayrılmasaydı takası yapacak süreç, takasın
     /// beklediği çıkışla birlikte ölürdü.
-    /// - Returns: takas GERÇEKTEN başladıysa `true`. `false` dönerse uygulama çıkmaz ve
+    /// - Returns: takas GERÇEKTEN başladıysa `true`; süren bir işlem yüzünden kullanıcı çıkmaktan
+    ///   vazgeçtiyse `nil`. `true` dışında uygulama çıkmaz ve
     ///   çağıran arayüzü eski hâline döndürmek ZORUNDADIR — yoksa "Hazırlanıyor…"
     ///   düğmesi kalıcı olarak kilitli kalır, üstelik diğer düğmeler de ona bağlı
     ///   devre dışı olduğundan pencerede basılabilecek hiçbir şey kalmaz.
     @MainActor
     @discardableResult
-    static func commitAndQuit(_ p: Prepared, console: ConsoleStore?) -> Bool {
+    static func commitAndQuit(_ p: Prepared, console: ConsoleStore?) -> Bool? {
+        let services = BRAMPPAppDelegate.shared?.appStateRef?.serviceManager
+        guard services?.confirmQuit() != false else {
+            _ = FileHelper.remove(p.stagedPath)
+            _ = FileHelper.remove(p.scriptPath)
+            return nil
+        }
         console?.log(key: "log.app.selfUpdateStarting", type: .command)
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/nohup")
@@ -358,6 +365,7 @@ enum SelfUpdater {
             _ = FileHelper.remove(p.scriptPath)
             console?.log(key: "log.app.selfUpdateLaunchFailed",
                          args: [error.localizedDescription], type: .error)
+            services?.isQuitting = false
             return false
         }
         // Servisler DURDURULMAZ: kullanıcı uygulamayı güncelliyor, geliştirme ortamını

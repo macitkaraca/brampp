@@ -193,22 +193,8 @@ enum NativeProcessManager {
     /// PID dosyası hiç yoksa (uygulama bizim dışımızda başlatılmış olabilir) port fallback kullanılır.
     @MainActor
     static func isRunning(domain: Domain) async -> Bool {
-        let pid = pidFile(for: domain)
-        let pidExists = FileHelper.exists(pid)
-
-        var wrapperAlive = false
-        if pidExists,
-           let raw = FileHelper.readString(pid),
-           let pidVal = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)) {
-            // Çıplak `kill -0` YALNIZCA "bu PID yaşıyor mu" der. Port çakışmasında wrapper
-            // çıkarken app.pid bilerek KORUNUR; sistem o numarayı başka bir sürece yeniden
-            // tahsis ederse alakasız süreç "bizim uygulamamız çalışıyor" sanılırdı.
-            // stop() ile aynı ölçüt: sürecin komut satırı KENDİ start.sh yolumuzu içermeli.
-            let ourScript = startScriptPath(for: domain)
-            wrapperAlive = await Shell.bashAsync(
-                "ps -p \(pidVal) -o args= 2>/dev/null | grep -qF \(Shell.quote(ourScript))"
-            ).exitCode == 0
-        }
+        let pidExists = FileHelper.exists(pidFile(for: domain))
+        let wrapperAlive = await isWrapperAlive(domain)
 
         if let port = domain.port {
             let portOpen = await Shell.isPortOpenFast(port)
@@ -223,6 +209,78 @@ enum NativeProcessManager {
 
         // Port tanımsız (nadir) — wrapper canlılığına güven
         return wrapperAlive
+    }
+
+    /// BRAMPP'in başlattığı sarmalayıcı yaşıyor mu — uygulama portunu henüz açmamış olsa da.
+    @MainActor
+    static func isWrapperAlive(_ domain: Domain) async -> Bool {
+        guard let raw = FileHelper.readString(pidFile(for: domain)),
+              let pid = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+        // Çıplak `kill -0` YALNIZCA "bu PID yaşıyor mu" der. Port çakışmasında wrapper
+        // çıkarken app.pid bilerek KORUNUR; sistem o numarayı başka bir sürece yeniden
+        // tahsis ederse alakasız süreç "bizim uygulamamız çalışıyor" sanılırdı.
+        // stop() ile aynı ölçüt: sürecin komut satırı KENDİ start.sh yolumuzu içermeli.
+        return await Shell.bashAsync(
+            "ps -p \(pid) -o args= 2>/dev/null | grep -qF \(Shell.quote(startScriptPath(for: domain)))"
+        ).exitCode == 0
+    }
+
+    /// Node.js / Python / .NET siteleri. Liste `domains.json`dan okunur: servis tarafının
+    /// `DomainManager`a erişimi yoktur.
+    private static func appDomains() -> [Domain] {
+        guard let data = FileHelper.readData(PathConfig.domainsJson),
+              let list = try? JSONDecoder().decode(DomainList.self, from: data) else { return [] }
+        return list.domains.filter { [.nodejs, .python, .dotnet].contains($0.platform) }
+    }
+
+    /// Şu an çalışan Node.js / Python / .NET siteleri.
+    @MainActor
+    static func runningDomains() async -> [Domain] {
+        var running: [Domain] = []
+        for domain in appDomains() where await isRunning(domain: domain) { running.append(domain) }
+        return running
+    }
+
+    struct RunningApp {
+        let domain: Domain
+        /// BRAMPP mi başlattı. Terminal'den başlatılmış bir siteyi durdurup yeniden başlatamayız.
+        let isOurs: Bool
+        /// Çalıştığı Homebrew kurulumları: `node@22` 22.22.0.
+        let runtimes: Set<PathConfig.Keg>
+    }
+
+    /// Çalışan — bizimkilerde açılmakta olan da — siteler ve çalıştıkları kurulumlar.
+    ///
+    /// Kurulum, alan adının sürüm AYARINDAN değil süreçlerin açık tuttuğu dosyalardan okunur: venv
+    /// başka bir Python'la kurulmuş, .NET kurulu olan sürüme düşmüş, komut elle yazılmış olabilir.
+    /// Klasör yükseltmeyle silinmiş olsa da süreç eski yolu bildirir.
+    @MainActor
+    static func runningApps() async -> [RunningApp] {
+        var apps: [RunningApp] = []
+        for domain in appDomains() {
+            // Bizimkinde port beklenmez: `dotnet run` önce derler, o sırada da eski kurulumdan çalışıyordur.
+            let isOurs = await isWrapperAlive(domain)
+            if !isOurs, await !isRunning(domain: domain) { continue }
+            let root = isOurs ? "cat \(Shell.quote(pidFile(for: domain)))" : "lsof -ti TCP:\(domain.port ?? 0) -sTCP:LISTEN"
+            let r = await Shell.bashAsync("""
+            walk() { for p in "$@"; do echo "$p"; walk $(pgrep -P "$p"); done; }
+            pids=$(walk $(\(root)) | paste -sd, -)
+            # Liste boşsa (site o an kapandı) `lsof -p ""` MAKİNEDEKİ her süreci sayardı.
+            [ -n "$pids" ] && lsof -a -d txt -Fn -p "$pids" 2>/dev/null
+            """)
+            apps.append(RunningApp(domain: domain, isOurs: isOurs, runtimes: runtimeKegs(in: r.output)))
+        }
+        return apps
+    }
+
+    /// `lsof -Fn` çıktısından: "n/opt/homebrew/Cellar/node@22/22.22.0/bin/node" → `node@22` 22.22.0.
+    static func runtimeKegs(in output: String) -> Set<PathConfig.Keg> {
+        Set(output.components(separatedBy: "\n").compactMap { line in
+            guard let cellar = line.range(of: "/Cellar/") else { return nil }
+            let parts = line[cellar.upperBound...].components(separatedBy: "/")
+            guard parts.count > 2, ["node", "python", "dotnet"].contains(parts[0].components(separatedBy: "@")[0]) else { return nil }
+            return PathConfig.Keg(formula: parts[0], version: parts[1])
+        })
     }
 
     // MARK: - Süreç İzleme

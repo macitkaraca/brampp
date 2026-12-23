@@ -30,6 +30,35 @@ struct PathConfig {
         static func nginxSitesAvailableDir(_ base: String) -> String { "\(nginxBase(base))/sites-available" }
     }
 
+    /// `opt/<ad>` bağının gösterdiği kurulum. Ad ile formül AYRI olabilir: `php@8.5`, `php`in
+    /// takma adıyken kurulduysa bağ `Cellar/php/8.5.8`i gösterir.
+    struct Keg: Hashable {
+        let formula: String
+        let version: String
+    }
+
+    static func installedKeg(_ name: String, brewPrefix base: String = Shell.brewPrefix) -> Keg? {
+        guard let target = try? FileManager.default.destinationOfSymbolicLink(atPath: "\(base)/opt/\(name)") else { return nil }
+        let parts = target.components(separatedBy: "/")
+        guard parts.count >= 3, parts[parts.count - 3] == "Cellar" else { return nil }
+        return Keg(formula: parts[parts.count - 2], version: parts[parts.count - 1])
+    }
+
+    /// Kurulu her ad ve gösterdiği kurulum.
+    static func installedKegs(brewPrefix base: String = Shell.brewPrefix) -> [String: Keg] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: "\(base)/opt")) ?? [])
+            .reduce(into: [:]) { $0[$1] = installedKeg($1, brewPrefix: base) }
+    }
+
+    /// Homebrew'un kendi deposu DIŞINDAN kurulmuş paketin tam adı: `shivammathur/php/php@8.1`.
+    static func tapFormula(_ keg: Keg, brewPrefix base: String = Shell.brewPrefix) -> String? {
+        struct Receipt: Decodable { struct Source: Decodable { let tap: String? }; let source: Source }
+        guard let data = FileHelper.readData("\(base)/Cellar/\(keg.formula)/\(keg.version)/INSTALL_RECEIPT.json"),
+              let tap = (try? JSONDecoder().decode(Receipt.self, from: data))?.source.tap,
+              tap != "homebrew/core" else { return nil }
+        return "\(tap)/\(keg.formula)"
+    }
+
     // MARK: - Homebrew
     static let brewBase: String = Shell.brewPrefix
     static let brewBin: String  = "\(brewBase)/bin"
@@ -38,19 +67,6 @@ struct PathConfig {
     static let node: String     = "\(brewBin)/node"
     static let dotnet: String   = "\(brewBin)/dotnet"
     static let cloudflared: String = "\(brewBin)/cloudflared"
-
-    /// composer / npm — birden çok yerde bulunabilir; ilk var olan döner, yoksa boş.
-    /// Node sürümleri Homebrew'da `node@22/bin` gibi ayrı öneklerde durabiliyor.
-    static var composer: String { firstExisting(["\(brewBin)/composer", "/usr/local/bin/composer"]) }
-    static var npm: String {
-        firstExisting(["\(brewBin)/npm", "\(brewBase)/opt/node@22/bin/npm",
-                       "\(brewBase)/opt/node@20/bin/npm", "\(brewBase)/opt/node/bin/npm",
-                       "/usr/local/bin/npm"])
-    }
-
-    private static func firstExisting(_ paths: [String]) -> String {
-        paths.first { FileManager.default.isExecutableFile(atPath: $0) } ?? ""
-    }
     static let psql: String     = "\(brewBin)/psql"
 
     // MARK: - Kullanıcı
@@ -186,10 +202,26 @@ struct PathConfig {
 
 
     // MARK: - MariaDB / Redis config
+    /// MySQL/MariaDB istemcisi. Yönetilen sunucu MariaDB olduğundan önce ONUN istemcisi aranır:
+    /// yanında MySQL de kuruluysa `bin/mysql` ona ait olabilir ve MySQL 9 istemcisi MariaDB'nin
+    /// parola eklentisini tanımaz. Sürümlü formüller (mariadb@11.8) `bin`e bağlanmaz.
+    static var mysqlClient: String? {
+        let opt = FileHelper.contentsOfDirectory("\(brewBase)/opt").sorted(by: >)
+        func kegs(_ name: String) -> [String] {
+            opt.filter { $0 == name || $0.hasPrefix(name + "@") }.map { "\(brewBase)/opt/\($0)/bin/\(name)" }
+        }
+        return ((["\(brewBase)/opt/mariadb/bin/mariadb"] + kegs("mariadb"))
+                + ["\(brewBase)/bin/mariadb", "\(brewBase)/bin/mysql"] + kegs("mysql")).first(where: FileHelper.exists)
+    }
+    /// Dökümü, istemciyle AYNI kurulumun aracı alır — sürümlü formülde `mysqldump` PATH'te yoktur.
+    static var mysqlDump: String? {
+        guard let bin = mysqlClient.map({ ($0 as NSString).deletingLastPathComponent }) else { return nil }
+        return ["mariadb-dump", "mysqldump"].map { "\(bin)/\($0)" }.first(where: FileHelper.exists)
+    }
     /// Homebrew my.cnf `!includedir my.cnf.d` kullanır — kendi ayar dosyamızı buraya
     /// yazarız ki kullanıcının my.cnf'i regex ile bozulmasın.
-    static let mariadbConfDir: String     = "\(brewBase)/etc/my.cnf.d"
-    static let mariadbOwnConf: String     = "\(mariadbConfDir)/zz-brampp.cnf"
+    static var mariadbConfDir: String     { MariaDBFiles(brewPrefix: brewBase).settingsDir }
+    static var mariadbOwnConf: String     { "\(mariadbConfDir)/zz-brampp.cnf" }
     static let redisConf: String          = "\(brewBase)/etc/redis.conf"
 
     // MARK: - Adminer (tek dosyalı web DB yöneticisi — MySQL + PostgreSQL + SQLite)

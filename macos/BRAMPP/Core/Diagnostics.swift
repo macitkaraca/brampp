@@ -122,21 +122,6 @@ enum Diagnostics {
             .trimmingCharacters(in: .whitespaces)
     }
 
-    /// İlk uyarı satırı — Apache'nin `[modül:warn]` ve Nginx'in `[warn]` biçimlerini
-    /// birlikte tarar. Satırın başındaki zaman damgası ve PID atılır; kullanıcıya
-    /// yararlı olan kısım mesajın kendisi.
-    // MARK: - Alias sırası onarımı
-
-    /// Bir companion yapılandırması ESKİ Alias sırasını mı taşıyor? SAF.
-    ///
-    /// Apache Alias'ları yazıldıkları sırada dener. Eğik çizgisiz olan (`/phpmyadmin`)
-    /// eğik çizgilinin ÖNEKİDİR; önce yazılırsa ikincisi hiçbir zaman eşleşmez ve
-    /// `configtest` AH00671 verir. Üretici 1.6'da düzeltildi ama DİSKTE duran dosyaya
-    /// kimse dokunmadı: Mart'ta yazılmış bir dosya bugün de aynı uyarıyı üretiyor.
-    /// Düzeltilen şey ile kullanıcının makinesindeki şey arasındaki fark tam olarak bu.
-    ///
-    /// Yalnızca gerçek yönerge satırları sayılır; yorumlar atlanır — şablonun kendi
-    /// açıklaması `Alias` kelimesini geçiriyor ve sayılsaydı her dosya bozuk görünürdü.
     /// Bir Apache SSL yapılandırmasının GÖSTERDİĞİ sertifika yolları.
     ///
     /// Saf metin — dosya sistemine dokunmaz. Yorumlanmış satırlar atlanır: stok
@@ -160,18 +145,45 @@ enum Diagnostics {
         return out
     }
 
-    static func aliasOrderIsWrong(_ content: String, prefix: String) -> Bool {
-        var bare = -1, slashed = -1
-        for (i, raw) in content.components(separatedBy: .newlines).enumerated() {
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            guard !line.hasPrefix("#") else { continue }
-            if bare < 0,    line.hasPrefix("Alias \(prefix) ")  { bare = i }
-            if slashed < 0, line.hasPrefix("Alias \(prefix)/ ") { slashed = i }
+    /// /etc/hosts denetimi — SAF.
+    ///
+    /// Eskiden yalnızca "dosya okunuyor" deniyordu: satırı silinmiş bir alan adı tarayıcıda
+    /// "sunucu bulunamadı" verirken teşhis her şeyin yolunda olduğunu söylüyordu.
+    /// - Parameters:
+    ///   - missing: iki loopback satırından (`127.0.0.1`, `::1`) en az biri eksik olan
+    ///     ETKİN alan adları; `nil` → dosya okunamadı.
+    ///   - checked: denetlenen ad sayısı. 0 ise (kayıt yok ya da okunamadı) "hepsi
+    ///     kayıtlı" DENMEZ — denetlenmemiş bir şeyi doğrulamış gibi görünürdü.
+    ///   - setAside: satırını kullanıcının bilerek yoruma aldığı ya da başka bir adrese
+    ///     yazdığı adlar (`HostsFile.setAside`). Eksik SAYILMAZ, yalnızca söylenir.
+    static func hostsFinding(missing: [String]?, checked: Int, setAside: [String] = []) -> Finding {
+        let aside = setAside.isEmpty ? "" : " · elle başka yere yönlendirilmiş: " + setAside.sorted().joined(separator: ", ")
+        guard let missing else {
+            return .init(id: "hosts", title: "/etc/hosts", level: .fail,
+                         detail: "okunamadı",
+                         remedy: "Alan adları bu dosyaya yazılır; okunamıyorsa hiçbiri çözülmez.")
         }
-        guard bare >= 0, slashed >= 0 else { return false }
-        return bare < slashed
+        guard !missing.isEmpty else {
+            return .init(id: "hosts", title: "/etc/hosts", level: .pass,
+                         detail: checked == 0 ? "okunabilir"
+                               : (aside.isEmpty ? "\(checked) etkin alan adının hepsi kayıtlı"
+                                                : "\(checked - setAside.count)/\(checked) etkin alan adı kayıtlı" + aside),
+                         remedy: nil)
+        }
+        let shown = missing.sorted()
+        return .init(id: "hosts", title: "/etc/hosts", level: .warn,
+                     detail: "satırı eksik: " + shown.prefix(6).joined(separator: ", ")
+                           + (shown.count > 6 ? " (+\(shown.count - 6))" : "") + aside,
+                     remedy: "Satırı olmayan alan adı tarayıcıda açılmaz; yalnızca 127.0.0.1 "
+                           + "satırı varsa her açılışta saniyelerce bekler. Satırları /etc/hosts'a elle "
+                           + "ekleyin ya da eksik olanlardan birini devre dışı bırakıp yeniden etkinleştirin: "
+                           + "hepsinin satırları birlikte yazılır. O alan adının vhost dosyası yeniden "
+                           + "üretilir, çalışan uygulaması ve açık paylaşımı durur.")
     }
 
+    /// İlk uyarı satırı — Apache'nin `[modül:warn]` ve Nginx'in `[warn]` biçimlerini
+    /// birlikte tarar. Satırın başındaki zaman damgası ve PID atılır; kullanıcıya
+    /// yararlı olan kısım mesajın kendisi.
     static func warningLine(in output: String) -> String? {
         guard let raw = output.components(separatedBy: .newlines).first(where: {
             let l = $0.lowercased()

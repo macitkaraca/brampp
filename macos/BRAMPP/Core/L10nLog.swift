@@ -101,9 +101,9 @@ extension L10n {
         "log.backup.settingsRestoreFailed":
             ["tr": "settings.json geri yüklenemedi",
              "en": "Could not restore settings.json"],
-        "log.backup.hostsManual":
-            ["tr": "ℹ️ /etc/hosts otomatik geri yüklenmez (yönetici izni gerekir) — yedekteki hosts-snapshot.txt dosyasından elle kopyalayabilirsiniz.",
-             "en": "ℹ️ /etc/hosts is not restored automatically (administrator permission required) — you can copy it manually from hosts-snapshot.txt in the backup."],
+        "log.backup.hostsNotCopied":
+            ["tr": "ℹ️ /etc/hosts yedekten kopyalanmaz (aradan geçen sürede eklenmiş satırları silerdi) — alan adlarının satırları ayrıca eklenir; yedekteki hâli hosts-snapshot.txt dosyasında.",
+             "en": "ℹ️ /etc/hosts is not copied from the backup (it would drop lines added since) — the domains' own lines are added separately; the backed-up copy is in hosts-snapshot.txt."],
         "log.backup.restored":
             ["tr": "Yedek geri yüklendi: %@",
              "en": "Backup restored: %@"],

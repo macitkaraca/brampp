@@ -106,7 +106,10 @@ struct SettingsView: View {
         }
         .sheet(isPresented: $showBackupSheet) {
             BackupRestoreSheet(manager: appState.backupRestoreManager,
-                               onImport: { appState.domainManager.loadDomains() })
+                               onImport: {
+                                   appState.domainManager.loadDomains()
+                                   return await appState.domainManager.writeHostsForEnabledDomains()
+                               })
         }
         .alert(loc.t("set.reset.title"), isPresented: $showResetAlert) {
             Button(loc.t("common.cancel"), role: .cancel) { }

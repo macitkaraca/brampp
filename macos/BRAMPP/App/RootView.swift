@@ -18,6 +18,7 @@ struct RootView: View {
                     .environmentObject(appState.consoleStore)
                     .environmentObject(appState.tunnelManager)
                     .environmentObject(appState.diagnosticsManager)
+                    .environmentObject(appState.brewUpdatesManager)
             } else {
                 // ServiceManager sihirbaza da GEREKLİ: paket kurulumları oradan geçiyor
                 // (PTY, canlı ilerleme, istem çubuğu). Sihirbaz kendi düz `streamBash`

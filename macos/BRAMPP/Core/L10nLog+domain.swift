@@ -39,19 +39,6 @@ extension L10n {
         "log.dom.shareStoppedWithDomain":
             ["tr": "⚠️ %@ paylaşımı kapatıldı — alan adı değiştiği için herkese açık adres artık bu siteye gitmiyordu",
              "en": "⚠️ Sharing for %@ was stopped — with the domain gone, the public address no longer pointed at this site"],
-        // %@ = yol
-        "log.diag.repairBackupFailed":
-            ["tr": "❌ Yedek alınamadı, dosyaya DOKUNULMADI: %@",
-             "en": "❌ Could not write the backup, the file was left alone: %@"],
-        "log.diag.repairWriteFailed":
-            ["tr": "❌ Yapılandırma yazılamadı: %@", "en": "❌ Could not write the configuration: %@"],
-        "log.diag.repairRolledBack":
-            ["tr": "❌ Onarım sonrası configtest geçmedi — dosyalar YEDEKTEN geri alındı, Apache'ye dokunulmadı",
-             "en": "❌ configtest failed after the repair — the files were restored from backup and Apache was left alone"],
-        // %@ = onarılan dosya sayısı
-        "log.diag.repaired":
-            ["tr": "✅ %@ yapılandırma dosyasındaki Alias sırası düzeltildi, Apache yeniden başlatıldı (.brampp.bak yedeği duruyor)",
-             "en": "✅ Alias order fixed in %@ configuration file(s) and Apache restarted (the .brampp.bak backup is kept)"],
         "log.dom.companionsKeptConfigWasBroken":
             ["tr": "⚠️ Apache yapılandırması bu yazımdan ÖNCE de geçersizdi — companion vhost'lar bırakıldı, silmek sorunu çözmezdi",
              "en": "⚠️ The Apache configuration was already invalid before this write — the companion vhosts were kept, removing them would not have fixed it"],
@@ -138,9 +125,6 @@ extension L10n {
         "log.dom.corruptJsonBackedUp":
             ["tr": "Bozuk domains.json yedeklendi: %@ — düzeltip geri yükleyebilirsiniz",
              "en": "Corrupted domains.json backed up: %@ — you can fix it and put it back"],
-        "log.dom.pythonPortsMigrated":
-            ["tr": "Eski Python domainleri {PORT} şablonuna taşındı (port değişiminde 502 önlemi)",
-             "en": "Legacy Python domains migrated to the {PORT} placeholder (prevents 502 after a port change)"],
         "log.dom.saveFailed":
             ["tr": "Domainler kaydedilemedi: %@",
              "en": "Could not save domains: %@"],
@@ -191,8 +175,8 @@ extension L10n {
             ["tr": "URL: %@",
              "en": "URL: %@"],
         "log.dom.createdNoHosts":
-            ["tr": "'%@' /etc/hosts girişi OLMADAN oluşturuldu (istek üzerine atlandı) — ad çözülene kadar tarayıcıda açılmaz. Alan Adları sekmesindeki onarım şeridinden ekleyebilirsiniz.",
-             "en": "'%@' was created WITHOUT an /etc/hosts entry (skipped on request) — it will not open in the browser until the name resolves. You can add it from the repair banner on the Domains tab."],
+            ["tr": "'%@' /etc/hosts girişi OLMADAN oluşturuldu (istek üzerine atlandı) — ad çözülene kadar tarayıcıda açılmaz. Sonradan eklemek için devre dışı bırakıp yeniden etkinleştirin.",
+             "en": "'%@' was created WITHOUT an /etc/hosts entry (skipped on request) — it will not open in the browser until the name resolves. To add it later, disable the domain and enable it again."],
         // %@1 ve %@2 = aynı alan adı (IPv4 ve IPv6 satırı)
         "log.dom.hostsManualHint":
             ["tr": "Elle eklemek için Terminal'de: printf '127.0.0.1\\t%@\\n::1\\t%@\\n' | sudo tee -a /etc/hosts",
@@ -268,8 +252,8 @@ extension L10n {
             ["tr": "'%@' → '%@' olarak yeniden adlandırıldı",
              "en": "Renamed '%@' → '%@'"],
         "log.dom.renamedNoHosts":
-            ["tr": "Yeniden adlandırıldı ancak /etc/hosts güncellenemedi — Alan Adları sekmesindeki onarım şeridinden ekleyin (127.0.0.1 ve ::1 → %@)",
-             "en": "Renamed, but /etc/hosts could not be updated — add it from the repair banner on the Domains tab (127.0.0.1 and ::1 → %@)"],
+            ["tr": "Yeniden adlandırıldı ancak /etc/hosts güncellenemedi — devre dışı bırakıp yeniden etkinleştirin ya da satırları elle ekleyin (127.0.0.1 ve ::1 → %@)",
+             "en": "Renamed, but /etc/hosts could not be updated — disable the domain and enable it again, or add the lines by hand (127.0.0.1 and ::1 → %@)"],
 
         // ── Site klasörü ────────────────────────────────────────────────────
         "log.dom.siteFolderPreparing":
@@ -315,6 +299,12 @@ extension L10n {
         "log.dom.defaultVhostWriteFailed":
             ["tr": "Varsayılan localhost vhost yazılamadı: %@",
              "en": "Could not write the default localhost vhost: %@"],
+        "log.dom.dbToolsRestricted":
+            ["tr": "%@: phpMyAdmin ve Adminer artık yalnızca bu Mac'in tarayıcısından açılır",
+             "en": "%@: phpMyAdmin and Adminer now open only in this Mac's browser"],
+        "log.dom.dbToolsStillOpen":
+            ["tr": "%@ ayarı güncellenemedi — phpMyAdmin ve Adminer yerel ağdan ya da paylaşılan bir adresten açılabilir",
+             "en": "Could not update the %@ config — phpMyAdmin and Adminer may open from the local network or a shared address"],
         "log.dom.vhostCreating":
             ["tr": "%@ config oluşturuluyor...",
              "en": "Creating the %@ config…"],
@@ -393,13 +383,10 @@ extension L10n {
         "log.dom.hostsRemoving":
             ["tr": "/etc/hosts'tan kaldırılıyor...",
              "en": "Removing from /etc/hosts…"],
-        "log.dom.hostsAllPresent":
-            ["tr": "Tüm domainlerin /etc/hosts girişi mevcut — onarım gerekmiyor",
-             "en": "Every domain already has an /etc/hosts entry — no repair needed"],
-        // %@1 = eksik giriş sayısı, %@2 = domain listesi
-        "log.dom.hostsRepairing":
-            ["tr": "%@ eksik hosts girişi ekleniyor: %@",
-             "en": "Adding %@ missing hosts entry(ies): %@"],
+        // %@ = etkin alan adı sayısı
+        "log.dom.hostsAddingAll":
+            ["tr": "%@ etkin alan adının /etc/hosts satırları denetleniyor, eksikler tek seferde eklenecek...",
+             "en": "Checking the /etc/hosts lines of %@ enabled domains; missing ones will be added in one go…"],
         // %@1 = başarısız deneme no, %@2 = toplam deneme
         "log.dom.hostsRetry":
             ["tr": "/etc/hosts: izin iptal edildi — yeniden deneniyor (deneme %@/%@ başarısız)...",
@@ -429,15 +416,12 @@ extension L10n {
         "log.dom.hostsUpdated":
             ["tr": "/etc/hosts güncellendi",
              "en": "/etc/hosts updated"],
+        "log.dom.hostsCompleted":
+            ["tr": "Aynı yazımda eksik satırları tamamlanan diğer alan adları: %@",
+             "en": "Other domains whose missing lines were completed in the same write: %@"],
         "log.dom.hostsUpdateFailed":
             ["tr": "/etc/hosts güncellenemedi",
              "en": "Could not update /etc/hosts"],
-        "log.dom.hostsRepaired":
-            ["tr": "/etc/hosts onarıldı (%@ giriş eklendi)",
-             "en": "/etc/hosts repaired (%@ entry(ies) added)"],
-        "log.dom.hostsRepairFailed":
-            ["tr": "/etc/hosts onarılamadı",
-             "en": "Could not repair /etc/hosts"],
 
         // ── Eylemler / sağlık testi ─────────────────────────────────────────
         "log.dom.urlCopied":
@@ -462,9 +446,6 @@ extension L10n {
         "log.dom.healthUnexpected":
             ["tr": "⚠️ %@ HTTP %@ döndürdü",
              "en": "⚠️ %@ returned HTTP %@"],
-        "log.dom.configNotFound":
-            ["tr": "Config bulunamadı",
-             "en": "Config not found"],
         "log.dom.startScriptNotFound":
             ["tr": "start.sh bulunamadı: %@",
              "en": "start.sh not found: %@"],
@@ -543,6 +524,9 @@ extension L10n {
         "log.dom.csprojUpdateFailed":
             ["tr": ".csproj güncellenemedi",
              "en": "Could not update the .csproj"],
+        "log.dom.dotnetNoProject":
+            ["tr": "%@ klasöründe dosyalar var ama .csproj yok — üzerine şablon kurulmadı. Başlatma Komutu'nu projeye göre yazın (örn. dotnet run --no-launch-profile --project src/Web)",
+             "en": "%@ contains files but no .csproj — no template was created over them. Set the Start Command to match the project (e.g. dotnet run --no-launch-profile --project src/Web)"],
         "log.dom.dotnetProjectCreating":
             ["tr": ".NET projesi bulunamadı — dotnet new webapi (%@) çalıştırılıyor...",
              "en": "No .NET project found — running dotnet new webapi (%@)…"],

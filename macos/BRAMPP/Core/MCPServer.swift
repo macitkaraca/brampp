@@ -631,7 +631,8 @@ final class MCPServer: ObservableObject {
             "database": property("string", "Bağlanılacak veritabanı — verilmezse mysql'de veritabanı seçilmez, postgres'te 'postgres' kullanılır"),
             "allow_write": property("boolean", "INSERT / UPDATE / REPLACE / MERGE'e izin ver — varsayılan: false. Veritabanları alanında YAZMA izni gerekir."),
             "allow_destructive": property("boolean", "DELETE / DROP / TRUNCATE / ALTER / CREATE / GRANT gibi veri veya ŞEMA kaybettirebilecek ifadelere izin ver — varsayılan: false. allow_write ile BİRLİKTE gönderilmelidir."),
-            "max_rows": property("integer", "En çok kaç satır döndürülsün — varsayılan 100, en çok 1000")
+            "max_rows": property("integer", "En çok kaç satır döndürülsün — varsayılan 100, en çok 1000"),
+            "timeout_seconds": property("integer", "Sorgu bu sürede bitmezse durdurulur — varsayılan: okuma 60, yazma 300; en çok 1800")
         ]
 
         return [
@@ -723,7 +724,7 @@ final class MCPServer: ObservableObject {
                      scope: .databases, needsWrite: true),
             ToolSpec("db_import",
                      title: "Veritabanına İçe Aktar (restore)",
-                     description: "Bir .sql dökümünü hedef veritabanına uygular. Hedef yoksa create_if_missing=true ile oluşturulur. DİKKAT: döküm DROP/CREATE TABLE içeriyorsa mevcut veriler değişir — önce db_export ile yedek alın.",
+                     description: "Bir .sql dökümünü hedef veritabanına uygular. Hedef yoksa create_if_missing=true ile oluşturulur. DİKKAT: döküm DROP/CREATE TABLE içeriyorsa mevcut veriler değişir — önce db_export ile yedek alın. MariaDB/MySQL'de bir saatte bitmeyen aktarım durdurulur ve hedef yarım kalır; daha büyük dökümü terminalden uygulayın.",
                      schema: schema(dbImportProperties, required: ["name", "path"]),
                      scope: .databases, needsWrite: true, destructive: true),
             ToolSpec("db_tables",
@@ -738,7 +739,12 @@ final class MCPServer: ObservableObject {
                      scope: .databases, needsWrite: false),
             ToolSpec("db_query",
                      title: "SQL Sorgusu Çalıştır",
-                     description: "Tek bir SQL ifadesi çalıştırır. Varsayılan olarak YALNIZCA okuma (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH) kabul edilir; gövdesinde veri değiştiren komut (INSERT/UPDATE/DELETE/DROP/… veya INTO OUTFILE) geçen sorgular — veri değiştiren CTE'ler dâhil — ve dosya sistemine erişen fonksiyonlar (LOAD_FILE, pg_read_file, lo_import/lo_export, pg_ls_*, DBMS_*) reddedilir. Veri değiştirmek için allow_write=true gerekir.",
+                     description: "Tek bir SQL ifadesi çalıştırır; ilk satır sütun adlarıdır, yazmalarda etkilenen satır sayısı döner. "
+                         + "Varsayılan YALNIZCA okumadır (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH) ve salt-okunur işlemde çalışır. "
+                         + "INSERT/UPDATE/REPLACE için allow_write=true; DELETE/DROP/TRUNCATE/ALTER/CREATE için ayrıca "
+                         + "allow_destructive=true gerekir. Çoklu ifade ve dosyaya ulaşan ifadeler (LOAD_FILE, INTO OUTFILE, "
+                         + "LOAD DATA, COPY, pg_read_file, lo_import…) reddedilir. İki bayrak birlikte saklı yordam yazmaya da "
+                         + "izin verir; yordam, sunucunun ulaşabildiği dosya ve programlara erişebilir.",
                      schema: schema(dbQueryProperties, required: ["sql"]),
                      scope: .databases, needsWrite: false,
                      readOnly: false, destructive: true, idempotent: false),
@@ -844,7 +850,35 @@ final class MCPServer: ObservableObject {
 
     private static let writeGate = WriteGate()
 
-    private func callTool(name: String, arguments: [String: Any]) async -> ToolOutcome {
+    struct ArgumentMistake: Error, Equatable { let message: String }
+
+    /// Argümanları şemadaki türe getirir. Bazı istemciler sayıyı ve doğru/yanlışı METİN olarak
+    /// gönderir; `as? Int` bunu sessizce yok sayar ve varsayılan uygulanırdı — `"600"` süreyi
+    /// uzatmaz, `create_if_missing: "false"` veritabanını yine de oluştururdu.
+    static func typed(_ arguments: [String: Any], schema: [String: Any]) -> Result<[String: Any], ArgumentMistake> {
+        let properties = schema["properties"] as? [String: [String: Any]] ?? [:]
+        var out = arguments.filter { !($0.value is NSNull) }          // null = gönderilmemiş
+        for (key, value) in out {
+            let text = (value as? String)?.trimmingCharacters(in: .whitespaces).lowercased()
+            switch properties[key]?["type"] as? String {
+            case "integer":
+                guard let n = value as? Int ?? text.flatMap({ Int($0) }) else {
+                    return .failure(.init(message: "'\(key)' tam sayı olmalı: \(value)"))
+                }
+                out[key] = n
+            case "boolean":
+                guard let b = value as? Bool ?? text.flatMap({ Bool($0) }) else {
+                    return .failure(.init(message: "'\(key)' true ya da false olmalı: \(value)"))
+                }
+                out[key] = b
+            default:
+                break
+            }
+        }
+        return .success(out)
+    }
+
+    private func callTool(name: String, arguments raw: [String: Any]) async -> ToolOutcome {
         guard let spec = Self.toolSpecs().first(where: { $0.name == name }) else {
             return .invalidParams("Bilinmeyen araç: \(name)")
         }
@@ -852,6 +886,11 @@ final class MCPServer: ObservableObject {
         // yine de çağırabilir (adı sabit yazılmış olabilir, izin sonradan kısılmış
         // olabilir). Bu yüzden her çağrı burada tekrar denetlenir.
         if let denial = Self.permissionDenial(for: spec) { return .failure(denial) }
+        let arguments: [String: Any]
+        switch Self.typed(raw, schema: spec.inputSchema) {
+        case .success(let a):       arguments = a
+        case .failure(let mistake): return .invalidParams(mistake.message)
+        }
 
         // db_query künyesi okuma düzeyindedir ama allow_write=true ile YAZAR → o da sıraya girer
         let writes = spec.needsWrite || (name == "db_query" && arguments["allow_write"] as? Bool == true)
@@ -1310,8 +1349,8 @@ final class MCPServer: ObservableObject {
             return .text("'\(domain.name)' \(start ? "başlatıldı" : "durduruldu")"
                          + (start ? " — \(domain.url)" : ""))
         }
-        return .failure("'\(domain.name)' \(start ? "başlatılamadı" : "durdurulamadı") — "
-                        + "ayrıntılar için read_domain_log (kind: app) veya read_log")
+        return .failure("'\(domain.name)' \(start ? "başlatılamadı" : "durdurulamadı") — nedeni read_log'da, "
+                        + "uygulamanın kendi çıktısı read_domain_log'da (kind: app)")
     }
 
     private func toolAppStatus(_ arguments: [String: Any]) async -> ToolOutcome {
@@ -1354,17 +1393,34 @@ final class MCPServer: ObservableObject {
             return .failure("'\(name)' adında bir alan adı bulunamadı")
         }
         guard domain.isEnabled != enabled else {
-            return .text("'\(domain.name)' zaten \(enabled ? "etkin" : "devre dışı")")
+            guard enabled else { return .text("'\(domain.name)' zaten devre dışı") }
+            // Eksik hosts satırını tamamlamanın yolu da bu çağrıdır. Kapatıp açmak aynı satırı
+            // yazardı ama vhost'u baştan üretir, uygulamayı ve açık paylaşımı durdururdu.
+            let hostsOK = await manager.addToHosts(domain.name)
+            return .text(Self.domainToggledMessage(name: domain.name, enabled: true, hostsOK: hostsOK, already: true))
         }
 
-        await manager.setDomainEnabled(domain, enabled: enabled)
+        let hostsOK = await manager.setDomainEnabled(domain, enabled: enabled)
 
         // setDomainEnabled vhost yazılamazsa değişikliği UYGULAMAZ — gerçek durumu doğrula
         let current = manager.domains.first { $0.id == domain.id }?.isEnabled ?? domain.isEnabled
         guard current == enabled else {
             return .failure("'\(domain.name)' \(enabled ? "etkinleştirilemedi" : "devre dışı bırakılamadı") — ayrıntılar BRAMPP konsolunda (read_log)")
         }
-        return .text("'\(domain.name)' \(enabled ? "etkinleştirildi" : "devre dışı bırakıldı")")
+        return .text(Self.domainToggledMessage(name: domain.name, enabled: enabled, hostsOK: hostsOK))
+    }
+
+    /// `set_domain_enabled` başarı metni. Hosts satırı yazılamadıysa bunu SÖYLER: istemci
+    /// "etkinleştirildi" yanıtını "site açılıyor" diye okur, oysa ad hiç çözülmez.
+    static func domainToggledMessage(name: String, enabled: Bool, hostsOK: Bool, already: Bool = false) -> String {
+        let done = "'\(name)' " + (already ? "zaten etkin" : (enabled ? "etkinleştirildi" : "devre dışı bırakıldı"))
+        guard !hostsOK else { return done }
+        return enabled
+            ? done + " — ANCAK /etc/hosts satırları eklenemedi (BRAMPP'ın istediği yönetici izni "
+                   + "verilmedi ya da dosya yazılamadı); ad çözülmediği için site tarayıcıda açılmaz. "
+                   + "Yeniden denemek için aynı çağrıyı tekrarlayın."
+            : done + " — site artık sunulmuyor, ancak /etc/hosts satırları kaldırılamadı; ad hâlâ "
+                   + "127.0.0.1'e çözülüyor."
     }
 
     private func toolServiceStatus() -> ToolOutcome {
@@ -1688,9 +1744,20 @@ final class MCPServer: ObservableObject {
         return .success(engine)
     }
 
-    /// Çalışan PostgreSQL'in portu. Birden fazla sürüm kurulu olabilir — ÇALIŞAN ilki seçilir
+    private struct PostgresServer {
+        let id: String
+        let port: Int
+        /// Aracın tam yolu: sürümlü formül `bin`e bağlanmamış olabilir ve PATH'teki `psql` başka
+        /// bir sürüme ait olabilir.
+        func tool(_ name: String) -> String {
+            let path = "\(Shell.brewPrefix)/opt/\(id)/bin/\(name)"
+            return FileHelper.exists(path) ? Shell.quote(path) : name
+        }
+    }
+
+    /// Çalışan PostgreSQL. Birden fazla sürüm kurulu olabilir — ÇALIŞAN ilki seçilir
     /// (arayüzdeki Veritabanı sekmesi de kullanıcının seçtiği sürümün portunu kullanır).
-    private func runningPostgresPort() -> Result<Int, ToolOutcome> {
+    private func runningPostgres() -> Result<PostgresServer, ToolOutcome> {
         guard let manager = serviceManager else {
             return .failure(.failure("ServiceManager hazır değil"))
         }
@@ -1700,7 +1767,7 @@ final class MCPServer: ObservableObject {
             return .failure(.failure("Çalışan bir PostgreSQL bulunamadı — "
                                      + "service_status ile sürümü görüp start_service ile başlatın."))
         }
-        return .success(service.port ?? 5432)
+        return .success(PostgresServer(id: service.id, port: service.port ?? 5432))
     }
 
     /// `psql`/`createdb` çağrısı: önce `postgres` superuser'ı, olmazsa oturum kullanıcısı
@@ -1714,6 +1781,120 @@ final class MCPServer: ObservableObject {
             + command.replacingOccurrences(of: "{U}", with: "") + " 2>&1"
     }
 
+    // MARK: SQL çalıştırma
+
+    /// `MySQLClient.connect`, hatası ajana ne yapacağını söyleyen metne çevrilmiş olarak.
+    private func resolveMySQL() async -> Result<MySQLClient, ToolOutcome> {
+        switch await MySQLClient.connect() {
+        case .success(let client): return .success(client)
+        case .failure(.clientMissing):
+            return .failure(.failure("MariaDB/MySQL istemcisi bulunamadı — install_service ile 'mariadb' kurun."))
+        case .failure(let error):
+            guard case .refused(let detail) = error else { return .failure(.failure("MariaDB/MySQL'e bağlanılamadı")) }
+            let hint = error.isAccessDenied
+                ? "root parolalı görünüyor: parolayı ~/.my.cnf dosyasına [client] bölümü altında 'password=…' olarak yazın."
+                : "Sunucu çalışıyor mu? (service_status; başlatmak için start_service id=mariadb)"
+            return .failure(.failure("MariaDB/MySQL'e bağlanılamadı — \(detail.isEmpty ? "yanıt yok" : detail)\n\(hint)"))
+        }
+    }
+
+    /// Denetlenmiş tek bir ifadeyi çalıştırır ve yanıt metnini döner.
+    private func runStatement(_ sql: String, access: SQLGate.Access, engine: DBEngine, database: String?,
+                              rowLimit: Int, timeout: Int) async -> Result<String, ToolOutcome> {
+        let result: Shell.Result
+        // İstemciye sunucudan biraz fazla süre: önce sunucu durdursun ki sorgu arkada sürmesin.
+        let clientTimeout = TimeInterval(timeout + 10), started = Date()
+        switch engine {
+        case .mysql:
+            switch await resolveMySQL() {
+            case .failure(let outcome): return .failure(outcome)
+            case .success(let login):
+                guard login.isParsable else {
+                    return .failure(.failure("Hiçbir şey çalıştırılmadı: istemcinin çıktı biçimi değiştirilmiş. my.cnf "
+                                             + "dosyalarının [mysql] bölümündeki silent, verbose ya da one-database satırını kaldırın."))
+                }
+                let script = SQLGate.mysqlScript(sql: sql, access: access, timeoutSeconds: timeout,
+                                                 isMariaDB: login.isMariaDB)
+                let r = await login.run(.data(Data(script.utf8)), database: database, timeout: clientTimeout,
+                                        limit: access == .read ? SQLGate.readLimit(rows: rowLimit) : nil)
+                if r.isSuccess {
+                    return .success(SQLGate.renderMySQL(r.output, access: access, rowLimit: rowLimit, cut: r.isCut))
+                }
+                result = Shell.Result(output: "", error: SQLGate.mysqlError(r.error), exitCode: r.exitCode)
+            }
+        case .postgres:
+            let server: PostgresServer
+            switch runningPostgres() {
+            case .failure(let outcome): return .failure(outcome)
+            case .success(let s):       server = s
+            }
+            let r = await runPostgres(sql, access: access, server: server, database: database ?? "postgres",
+                                      rowLimit: rowLimit, serverTimeout: timeout, timeout: clientTimeout)
+            if r.isSuccess { return .success(SQLGate.renderPostgres(r.output, rowLimit: rowLimit, cut: r.isCut)) }
+            result = r
+        }
+
+        var detail = result.error.isEmpty ? result.output : result.error
+        // 1969: MariaDB max_statement_time · 3024: MySQL max_execution_time · 1317: MariaDB'nin
+        // aynı sınırla durdurduğu ALTER (başkasının KILL QUERY'si de 1317 verir, süreye bakılır)
+        let interrupted = detail.contains("ERROR 1317") && Date().timeIntervalSince(started) >= Double(timeout)
+        if result.isTimeout {
+            detail = "\(timeout) saniyede yanıt gelmedi ve bağlantı kapatıldı — sunucu işi arkada sürdürüyor olabilir. "
+                   + "Yeniden göndermeden önce SHOW PROCESSLIST ile bakın."
+        } else if interrupted || detail.contains("ERROR 1969") || detail.contains("ERROR 3024") || detail.contains("statement timeout") {
+            detail = "Sorgu \(timeout) saniyede bitmedi ve durduruldu — sorguyu daraltın ya da timeout_seconds ile süreyi artırın."
+        } else if detail.contains("ERROR 1792") || detail.contains("read-only transaction") {
+            detail += "\nOkuma ifadeleri bayraklar ne olursa olsun salt-okunur işlemde çalışır. "
+                    + (engine == .mysql
+                       ? "Yazan bir işlevi DO işlev(…) ile çağırın (sayaç: ALTER SEQUENCE … RESTART); EXPLAIN UPDATE/DELETE "
+                         + "yerine aynı WHERE ile EXPLAIN SELECT kullanın."
+                       : "Sayaç için ALTER SEQUENCE … RESTART WITH n, yazan bir işlev için DO $$ BEGIN PERFORM işlev(…); END $$ kullanın.")
+                    + " İkisi de allow_write ve allow_destructive ister."
+        } else if detail.contains("ERROR 1295") {
+            detail += "\nSunucu bu ifadeyi hazırlanmış ifade olarak kabul etmiyor — bir .sql dosyasına yazıp db_import ile uygulayın."
+        }
+        return .failure(.failure("Sorgu çalıştırılamadı (\(engine.displayName)):\n"
+                                 + (detail.isEmpty ? "Sunucu yanıt vermedi (service_status)" : detail)))
+    }
+
+    /// SQL geçici dosyadan `psql -c`ye verilir: `-c` metni istemci komutu olarak YORUMLAMAZ
+    /// (`\!` çalışmaz) ve dosyadan okunduğu için Türkçe harfler ayrışmaz.
+    ///
+    /// Okumada satırlar parça parça alınır (`FETCH_COUNT`) ve sınırda kesilir; yoksa psql LIMIT'siz
+    /// bir sorgunun tamamını belleğe çeker.
+    private func runPostgres(_ sql: String, access: SQLGate.Access, server: PostgresServer, database: String,
+                             rowLimit: Int, serverTimeout: Int, timeout: TimeInterval) async -> Shell.Result {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("brampp-sql-\(UUID().uuidString)").path
+        guard FileManager.default.createFile(atPath: file, contents: Data(sql.utf8),
+                                             attributes: [.posixPermissions: 0o600]) else {
+            return Shell.Result(output: "", error: "Geçici dosya yazılamadı", exitCode: -1)
+        }
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        // Dizge kuralı da sabitlenir: ayrıştırıcımız `\`nin kaçış OLMADIĞI kipi varsayıyor.
+        let options = "-c standard_conforming_strings=on -c statement_timeout=\(serverTimeout * 1000)"
+            + (access == .read ? " -c default_transaction_read_only=on" : "")
+        var first: Shell.Result?
+        // Önce `postgres` superuser'ı; ilk yapılandırma yapılmamış kurulumda o rol henüz yoktur.
+        // İletiler aşağıda METİN olarak okunduğu için dil sabitlenir.
+        for user in ["-U postgres", ""] {
+            // `exec`: süre dolunca ya da sınırda kesilince sinyal kabuğa değil psql'e gitsin.
+            let r = await Shell.runAsync("/bin/bash", arguments: ["-c",
+                "export LC_ALL=en_US.UTF-8 PGCLIENTENCODING=UTF8 PGOPTIONS=\(Shell.quote(options)); "
+                + "exec \(server.tool("psql")) -X -w -v ON_ERROR_STOP=1 -P pager=off -P null=NULL -A "
+                + "-F \(Shell.quote(SQLGate.pgField)) -R \(Shell.quote(SQLGate.pgRecord)) "
+                + (access == .read ? "-v FETCH_COUNT=500 " : "")
+                + "-h 127.0.0.1 -p \(server.port) \(user) -d \(Shell.quote(database)) -c \"$(cat \(Shell.quote(file)))\""],
+                timeout: timeout, trim: false,
+                limit: access == .read ? SQLGate.readLimit(rows: rowLimit, separator: 0x1E) : nil)
+            // Yalnızca BAĞLANIRKEN düşerse ikinci kullanıcı denenir. İfade giderken kopan bağlantı
+            // ("connection to server was lost") farklıdır: sunucu işi bitirmiş olabilir, ikinci
+            // deneme aynı satırı bir daha eklerdi.
+            guard !r.isSuccess, r.error.hasPrefix("psql: error: connection to server at") else { return r }
+            if first == nil { first = r }
+        }
+        return first ?? Shell.Result(output: "", error: "Bağlanılamadı", exitCode: -1)
+    }
+
     private func toolDBList(_ arguments: [String: Any]) async -> ToolOutcome {
         let engine: DBEngine
         switch resolveEngine(arguments) {
@@ -1723,29 +1904,23 @@ final class MCPServer: ObservableObject {
 
         switch engine {
         case .mysql:
-            // Önce root + TCP (BRAMPP'in yapılandırdığı erişim), boş dönerse unix socket yedeği
-            var result = await Shell.bashAsync(
-                "mysql -N -u root -h 127.0.0.1 --connect-timeout=3 -e 'SHOW DATABASES' 2>/dev/null")
-            var names = Self.nonEmptyLines(result.output)
-            if names.isEmpty {
-                result = await Shell.bashAsync(
-                    "mysql -N -u \(Shell.quote(NSUserName())) --connect-timeout=3 -e 'SHOW DATABASES' 2>/dev/null")
-                names = Self.nonEmptyLines(result.output)
+            switch await runStatement("SHOW DATABASES", access: .read, engine: .mysql, database: nil,
+                                      rowLimit: 10_000, timeout: 30) {
+            case .failure(let outcome): return outcome
+            case .success(let text):
+                // İlk satır sütun adı, son satır "(N satır)" özeti
+                return .text(text.components(separatedBy: "\n").dropFirst().dropLast().joined(separator: "\n"))
             }
-            guard !names.isEmpty else {
-                return .failure("Veritabanı listesi alınamadı — MariaDB çalışıyor mu? (start_service id=mariadb)")
-            }
-            return .text(names.joined(separator: "\n"))
 
         case .postgres:
-            let port: Int
-            switch runningPostgresPort() {
+            let server: PostgresServer
+            switch runningPostgres() {
             case .failure(let outcome): return outcome
-            case .success(let p):       port = p
+            case .success(let s):       server = s
             }
             let sql = "SELECT datname FROM pg_database WHERE datistemplate = false ORDER BY datname"
             let result = await Shell.brewBashAsync(Self.psqlFallback(
-                "psql -h 127.0.0.1 -p \(port) {U} -t -A -c \(Shell.quote(sql))"))
+                "\(server.tool("psql")) -h 127.0.0.1 -p \(server.port) {U} -t -A -c \(Shell.quote(sql))"))
             let names = Self.nonEmptyLines(result.output)
             guard !names.isEmpty else {
                 return .failure("PostgreSQL veritabanı listesi alınamadı — \(result.error.isEmpty ? result.output : result.error)")
@@ -1764,37 +1939,33 @@ final class MCPServer: ObservableObject {
             return .invalidParams("'name' argümanı zorunludur")
         }
         // Ad doğrudan SQL'e/komut satırına gömüldüğünden SINIRDA daraltılır (kaçış yerine reddetme)
-        guard Self.isSafeIdentifier(name) else {
-            return .failure("Geçersiz veritabanı adı: '\(name)' — yalnızca harf, rakam ve alt çizgi kullanın")
-        }
+        guard Self.isSafeIdentifier(name) else { return .failure(Self.invalidNameMessage(name)) }
 
         switch engine {
         case .mysql:
-            let sql = "CREATE DATABASE IF NOT EXISTS \\`\(name)\\`;"
-            let result = await Shell.bashAsync(
-                "mysql -u root -h 127.0.0.1 --connect-timeout=3 -e \"\(sql)\" 2>/dev/null || " +
-                "mysql -u \(Shell.quote(NSUserName())) --connect-timeout=3 -e \"\(sql)\" 2>/dev/null")
-            guard result.isSuccess else {
-                return .failure("'\(name)' oluşturulamadı — MariaDB çalışıyor mu? (start_service id=mariadb)")
+            if case .failure(let outcome) = await runStatement("CREATE DATABASE IF NOT EXISTS `\(name)`",
+                                                               access: .destructive, engine: .mysql, database: nil,
+                                                               rowLimit: 1, timeout: 30) {
+                return outcome
             }
 
         case .postgres:
-            let port: Int
-            switch runningPostgresPort() {
+            let server: PostgresServer
+            switch runningPostgres() {
             case .failure(let outcome): return outcome
-            case .success(let p):       port = p
+            case .success(let s):       server = s
             }
             // createdb'de "IF NOT EXISTS" YOKTUR — MySQL'le aynı "varsa dokunma"
             // davranışını verebilmek için önce varlığı sorgulanır.
             let exists = await Shell.brewBashAsync(Self.psqlFallback(
-                "psql -h 127.0.0.1 -p \(port) {U} -t -A -c "
+                "\(server.tool("psql")) -h 127.0.0.1 -p \(server.port) {U} -t -A -c "
                 + Shell.quote("SELECT 1 FROM pg_database WHERE datname='\(name)'")))
             if Self.nonEmptyLines(exists.output).contains("1") {
                 return .text("'\(name)' PostgreSQL veritabanı zaten var — dokunulmadı")
             }
             // -- : ad tire ile başlasa bile seçenek olarak yorumlanmasın (uç-işaret)
             let result = await Shell.brewBashAsync(Self.psqlFallback(
-                "createdb -h 127.0.0.1 -p \(port) {U} -- \(Shell.quote(name))"))
+                "\(server.tool("createdb")) -h 127.0.0.1 -p \(server.port) {U} -- \(Shell.quote(name))"))
             guard result.isSuccess else {
                 return .failure("'\(name)' oluşturulamadı — \(result.error.isEmpty ? result.output : result.error)")
             }
@@ -1804,236 +1975,11 @@ final class MCPServer: ObservableObject {
         return .text("'\(name)' veritabanı oluşturuldu — \(engine.displayName) (zaten varsa dokunulmadı)")
     }
 
-    /// Salt-okunur kabul edilen SQL başlangıçları — `allow_write=false` iken sorgu
-    /// bunlardan biriyle BAŞLAMALIDIR (izin verilenler listesi; yasaklılar listesi değil,
-    /// çünkü bilinmeyen/yeni bir yazma komutu listeden kaçardı).
-    private static let readOnlySQLPrefixes = ["SELECT", "SHOW", "DESCRIBE", "DESC", "EXPLAIN", "WITH"]
-
-    /// Salt-okunur modda sorgunun GÖVDESİNDE hiçbir yerde bulunamayacak komutlar.
-    ///
-    /// Yalnızca önek denetimi YETMEZ: "WITH" izinli bir başlangıç olduğundan
-    /// `WITH d AS (DELETE FROM users RETURNING *) SELECT count(*) FROM d` gibi
-    /// veri değiştiren CTE'ler (PostgreSQL tam destekler, MySQL 8 / MariaDB 10.6+
-    /// WITH ... UPDATE|DELETE destekler) önek denetiminden geçip veri silerdi.
-    /// **Bir SQL ifadesinin ayrıcalık sınıfı.**
-    ///
-    /// Eskiden tek bir `allow_write` anahtarı vardı ve açıldığında HİÇBİR denetim
-    /// kalmıyordu: `INSERT` ile `DROP DATABASE` aynı izne bağlıydı, üstelik çoklu ifade
-    /// reddi bile yalnızca salt-okunur dalda olduğundan `allow_write: true` ile
-    /// `"DROP DATABASE a; DROP DATABASE b"` çalışıyordu.
-    ///
-    /// Bir satır güncellemek ile bir veritabanını düşürmek aynı istek değildir; ayrım
-    /// bu yüzden var. Aynı ayrım referans MySQL MCP sunucularında da yapılıyor
-    /// (`ALLOW_INSERT_OPERATION` / `ALLOW_UPDATE_OPERATION` / `ALLOW_DELETE_OPERATION`,
-    /// ve `ALLOW_DDL` ayrı bir bayrak).
-    enum SQLClass: String {
-        /// Veri okur, hiçbir şeyi değiştirmez.
-        case read
-        /// Var olan tabloların SATIRLARINI değiştirir — geri alınabilir, sıradan iş.
-        case write
-        /// Veri veya ŞEMA kaybettirebilir: DELETE, DROP, TRUNCATE, ALTER, izin değişimi.
-        case dangerous
-    }
-
-    /// Satır değiştiren ama şema/veri KAYBETTİRMEYEN komutlar.
-    private static let writeSQLKeywords = ["INSERT", "UPDATE", "REPLACE", "MERGE"]
-
-    private static let forbiddenSQLKeywords = [
-        "INSERT", "UPDATE", "DELETE", "MERGE", "REPLACE", "CREATE", "DROP", "ALTER",
-        "TRUNCATE", "RENAME", "GRANT", "REVOKE", "CALL", "DO", "HANDLER", "LOAD",
-        "COPY", "VACUUM", "SET", "LOCK", "ATTACH"
-    ]
-
-    /// Salt-okunur modda yasak FONKSİYON/ÖNEK desenleri — dosya sistemine ve sunucu
-    /// tarafı yordamlarına ulaşanlar.
-    ///
-    /// Kelime listesi bunları YAKALAYAMAZ: alt çizgi bir kelime karakteridir, bu yüzden
-    /// `\bLOAD\b` deseni `LOAD_FILE` ile EŞLEŞMEZ. Sonuç olarak
-    /// `SELECT LOAD_FILE('/etc/passwd')` salt-okunur süzgeçten geçip "yalnızca okuma"
-    /// izniyle DİSKTEN DOSYA OKUYORDU (aynısı PostgreSQL'de pg_read_file/lo_import,
-    /// Oracle uyumlu istemcilerde DBMS_* için geçerli).
-    ///
-    /// Desenler `\b...\b` yerine gerektiğinde açık sonlanma kullanır; eşleşen METNİN
-    /// KENDİSİ reddetme mesajında gösterilir (hangi ifadenin engellediği belli olsun).
-    private static let forbiddenSQLPatterns = [
-        "\\bLOAD_FILE\\s*\\(",
-        "\\bLO_IMPORT\\b",
-        "\\bLO_EXPORT\\b",
-        "\\bPG_READ_(FILE|BINARY_FILE)\\b",
-        "\\bPG_LS_\\w+",
-        "\\bPG_STAT_FILE\\b",
-        "\\bDBMS_\\w+"
-    ]
-
-    /// Sorguyu TARAMA için sadeleştirir: yorumlar ve dizge/tanımlayıcı içerikleri
-    /// boşluğa çevrilir. Böylece hem `SELECT 1 -- \n; DROP TABLE x` gibi yorumla
-    /// gizlenmiş kaçışlar yakalanır, hem de `SELECT 'delete'` gibi zararsız sorgular
-    /// yanlışlıkla engellenmez.
-    ///
-    /// ÖNEMLİ: MySQL'in "çalıştırılabilir yorumu" (`/*!... */`, `/*!50701 ... */`)
-    /// GERÇEKTEN çalışır — içeriği yorum sayıp atlasaydık orada gizlenmiş bir DELETE
-    /// taramadan kaçardı. Bu yüzden yalnızca sınırlayıcıları silinir, gövdesi kod olarak taranır.
-    static func sqlScanBody(_ sql: String) -> String {
-        var out = ""
-        let chars = Array(sql)
-        var i = 0
-        while i < chars.count {
-            let c = chars[i]
-
-            // Satır yorumu: "--" (PostgreSQL) ve "#" (MySQL)
-            if (c == "-" && i + 1 < chars.count && chars[i + 1] == "-") || c == "#" {
-                while i < chars.count, chars[i] != "\n" { i += 1 }
-                out.append(" ")
-                continue
-            }
-
-            if c == "/", i + 1 < chars.count, chars[i + 1] == "*" {
-                // /*! ... */ → çalıştırılabilir yorum: sınırlayıcı atılır, gövde kod olarak taranır
-                if i + 2 < chars.count, chars[i + 2] == "!" {
-                    i += 3
-                    while i < chars.count, chars[i].isNumber { i += 1 }
-                    out.append(" ")
-                    continue
-                }
-                i += 2
-                while i < chars.count {
-                    if chars[i] == "*", i + 1 < chars.count, chars[i + 1] == "/" { i += 2; break }
-                    i += 1
-                }
-                out.append(" ")
-                continue
-            }
-
-            // Dizge ('…', "…") ve tırnaklı tanımlayıcı (`…`) içeriği taramaya girmez
-            if c == "'" || c == "\"" || c == "`" {
-                i += 1
-                while i < chars.count {
-                    if chars[i] == "\\" { i += 2; continue }              // MySQL ters bölü kaçışı
-                    if chars[i] == c {
-                        if i + 1 < chars.count, chars[i + 1] == c { i += 2; continue }  // '' ikilemesi
-                        i += 1
-                        break
-                    }
-                    i += 1
-                }
-                out.append(" ")
-                continue
-            }
-
-            out.append(c)
-            i += 1
-        }
-        return out
-    }
-
-    /// Sadeleştirilmiş gövdede yasaklı bir komut varsa adını döner (yoksa `nil`).
-    /// Eşleşme kelime sınırıyla ve harf-duyarsız yapılır: `updated_at` UPDATE sayılmaz.
-    /// **Bir ifadeyi ayrıcalık sınıfına ayırır.** Saf metin — bağlantı açmaz.
-    ///
-    /// `readOnlySQLViolation` ile AYNI sadeleştirmeyi kullanır (yorumlar soyulmuş gövde),
-    /// yoksa `SELECT 'drop'` gibi zararsız bir sorgu tehlikeli sayılırdı.
-    ///
-    /// - Returns: `(sınıf, tetikleyen kelime)`. Okuma için kelime `nil`.
-    static func classifySQL(_ scanBody: String) -> (SQLClass, String?) {
-        let stmt = scanBody.trimmingCharacters(in: CharacterSet(charactersIn: "; \t\n\r"))
-
-        // Dosya sistemine ulaşan fonksiyonlar ve INTO OUTFILE HER ZAMAN tehlikelidir:
-        // yazma izni istemek diskten dosya okuma hakkı vermez. Bu denetim eskiden
-        // yalnızca salt-okunur dalda koşuyordu.
-        for pattern in forbiddenSQLPatterns {
-            if let r = stmt.range(of: pattern, options: [.regularExpression, .caseInsensitive]) {
-                return (.dangerous, String(stmt[r]))
-            }
-        }
-        if stmt.range(of: "\\bINTO\\s+(OUT|DUMP)FILE\\b",
-                      options: [.regularExpression, .caseInsensitive]) != nil {
-            return (.dangerous, "INTO OUTFILE")
-        }
-
-        // SINIF BAŞ KELİMEDEN OKUNUR, gövde taramasından değil.
-        //
-        // Gövdede kelime aramak `UPDATE … SET …` üzerinde çöküyordu: `SET` oturum
-        // durumunu değiştirdiği için tehlikeli listesinde, ama UPDATE'te söz diziminin
-        // parçası. Sıradan bir güncelleme "veri kaybettirebilir" diye sınıflanıyordu.
-        let head = stmt.uppercased()
-        func basliyorMu(_ kw: String) -> Bool {
-            head == kw || head.hasPrefix("\(kw) ") || head.hasPrefix("\(kw)\n")
-                || head.hasPrefix("\(kw)\t") || head.hasPrefix("\(kw)(")
-        }
-
-        if let kw = writeSQLKeywords.first(where: basliyorMu) {
-            // Baş kelime sıradan yazma — ama gövdede ŞEMA/VERİ kaybettiren bir komut
-            // varsa sınıf yükselir: "INSERT INTO a SELECT … ; DROP TABLE b".
-            // `SET` yükseltmez, çünkü UPDATE/INSERT söz dizimine aittir.
-            for kaybettiren in forbiddenSQLKeywords
-                where !writeSQLKeywords.contains(kaybettiren) && kaybettiren != "SET" {
-                if stmt.range(of: "\\b\(kaybettiren)\\b",
-                              options: [.regularExpression, .caseInsensitive]) != nil {
-                    return (.dangerous, kaybettiren)
-                }
-            }
-            return (.write, kw)
-        }
-
-        // Bilinen bir okuma öneki mi? Öyleyse gövdede gizli bir yazma var mı bakılır
-        // (veri değiştiren CTE'ler: "WITH d AS (DELETE …) SELECT …").
-        if readOnlySQLPrefixes.contains(where: basliyorMu) {
-            if let keyword = readOnlySQLViolation(stmt) { return (.dangerous, keyword) }
-            return (.read, nil)
-        }
-
-        // Tanınmayan ya da açıkça yıkıcı bir baş kelime.
-        let kw = forbiddenSQLKeywords.first(where: basliyorMu)
-        return (.dangerous, kw ?? String(head.prefix(while: { $0.isLetter })))
-    }
-
-    static func readOnlySQLViolation(_ scanBody: String) -> String? {
-        // MySQL'de "SELECT … INTO OUTFILE '/tmp/x'" SELECT önekiyle geçip DOSYA YAZAR
-        if scanBody.range(of: "\\bINTO\\s+(OUT|DUMP)FILE\\b",
-                          options: [.regularExpression, .caseInsensitive]) != nil {
-            return "INTO OUTFILE"
-        }
-        // "SET" kara listede çünkü tek başına oturum durumunu değiştirir (SET autocommit=0).
-        // Ancak MySQL'de KARAKTER KÜMESİ sorguları da bu kelimeyi taşır ve tamamen
-        // okumadır: "SHOW CHARACTER SET", "SHOW CHARACTER SET LIKE 'utf8%'",
-        // "SELECT ... COLLATE ... CHARACTER SET ...". Bunları engellemek yanlış pozitif
-        // olurdu; yalnızca "CHARACTER SET" bağlamındaki SET'ler taramadan düşürülür —
-        // gerçek "SET x = y" ifadesi hâlâ yakalanır.
-        var body = scanBody.replacingOccurrences(
-            of: "\\bCHARACTER\\s+SET\\b", with: " CHARSET_KW ",
-            options: [.regularExpression, .caseInsensitive])
-        // Aynı nötrleştirme "SHOW CREATE TABLE|VIEW|…" için de gerekir: SAF OKUMA olduğu
-        // halde "CREATE" kara listede olduğundan reddediliyor ve ajana yanlış yol
-        // gösteriliyordu ("allow_write: true kullanın" — oysa yazma izni gerektirmez).
-        // Yalnızca SHOW'a BİTİŞİK CREATE düşürülür; gerçek "CREATE TABLE" hâlâ yakalanır.
-        body = body.replacingOccurrences(
-            of: "\\bSHOW\\s+CREATE\\b", with: " SHOWCREATE_KW ",
-            options: [.regularExpression, .caseInsensitive])
-
-        // Önce fonksiyon desenleri: eşleşen metnin kendisi döner (LOAD_FILE(, PG_LS_DIR…)
-        for pattern in forbiddenSQLPatterns {
-            if let range = body.range(of: pattern,
-                                      options: [.regularExpression, .caseInsensitive]) {
-                return body[range].trimmingCharacters(in: CharacterSet(charactersIn: " \t\n(")).uppercased()
-            }
-        }
-
-        for keyword in forbiddenSQLKeywords
-        where body.range(of: "\\b\(keyword)\\b",
-                         options: [.regularExpression, .caseInsensitive]) != nil {
-            return keyword
-        }
-        return nil
-    }
-
     /// **Veritabanındaki tabloları listeler** — satır sayısı ve boyutla birlikte.
     ///
     /// `db_query` ile `SHOW TABLES` yazılabilirdi ama bu, bir yapay zekânın en sık
     /// ihtiyaç duyduğu işlemi ham SQL'e bırakmak demekti: motor başına farklı sorgu,
-    /// farklı çıktı biçimi ve satır sayısını ayrıca sorma zorunluluğu. Referans MySQL
-    /// MCP sunucuları şema keşfini birinci sınıf bir yetenek olarak sunuyor.
-    ///
-    /// Salt-okunur — `db_query`nin varsayılanıyla aynı izin düzeyi.
+    /// farklı çıktı biçimi ve satır sayısını ayrıca sorma zorunluluğu.
     private func toolDBTables(_ arguments: [String: Any]) async -> ToolOutcome {
         let engine: DBEngine
         switch resolveEngine(arguments) {
@@ -2045,22 +1991,23 @@ final class MCPServer: ObservableObject {
             return .invalidParams("database gerekli — hangi veritabanının tabloları listelensin? "
                                   + "Adları db_list ile öğrenin.")
         }
-        guard Self.isSafeIdentifier(db) else {
-            return .failure("Geçersiz veritabanı adı: '\(db)' — yalnızca harf, rakam ve alt çizgi")
-        }
+        guard Self.isSafeIdentifier(db) else { return .failure(Self.invalidNameMessage(db)) }
         // Sorgu SABİT; kullanıcı metni yalnızca DOĞRULANMIŞ tanımlayıcı olarak girer.
         let sql: String
         switch engine {
         case .mysql:
-            sql = "SELECT TABLE_NAME, TABLE_ROWS, ROUND(DATA_LENGTH/1024) AS DATA_KB, ENGINE "
+            sql = "SELECT TABLE_NAME, TABLE_ROWS AS ROWS_ESTIMATE, ROUND(DATA_LENGTH/1024) AS DATA_KB, ENGINE "
                 + "FROM information_schema.TABLES WHERE TABLE_SCHEMA = '\(db)' ORDER BY TABLE_NAME"
         case .postgres:
-            sql = "SELECT tablename, NULL, NULL, NULL FROM pg_tables "
-                + "WHERE schemaname = 'public' ORDER BY tablename"
+            sql = "SELECT c.relname AS table_name, c.reltuples::bigint AS rows_estimate, "
+                + "pg_relation_size(c.oid) / 1024 AS data_kb FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                + "WHERE n.nspname = 'public' AND c.relkind IN ('r','p') ORDER BY 1"
         }
-        return await toolDBQuery(["sql": sql, "engine": engine.rawValue,
-                                  "database": db,
-                                  "max_rows": arguments["max_rows"] ?? 500])
+        let limit = max(1, min(5000, arguments["max_rows"] as? Int ?? 500))
+        switch await runStatement(sql, access: .read, engine: engine, database: db, rowLimit: limit, timeout: 60) {
+        case .failure(let outcome): return outcome
+        case .success(let text):    return .text(text == "0 satır" ? "'\(db)' içinde tablo yok." : text)
+        }
     }
 
     /// **Bir tablonun sütunlarını, tiplerini ve anahtarlarını döndürür.**
@@ -2078,9 +2025,8 @@ final class MCPServer: ObservableObject {
                 .trimmingCharacters(in: .whitespaces), !table.isEmpty else {
             return .invalidParams("database ve table gerekli — tablo adlarını db_tables ile öğrenin.")
         }
-        guard Self.isSafeIdentifier(db), Self.isSafeIdentifier(table) else {
-            return .failure("Geçersiz ad — yalnızca harf, rakam ve alt çizgi kullanın")
-        }
+        guard Self.isSafeIdentifier(db) else { return .failure(Self.invalidNameMessage(db)) }
+        guard Self.isSafeIdentifier(table) else { return .failure(Self.invalidNameMessage(table)) }
         let sql: String
         switch engine {
         case .mysql:
@@ -2088,12 +2034,18 @@ final class MCPServer: ObservableObject {
                 + "FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = '\(db)' "
                 + "AND TABLE_NAME = '\(table)' ORDER BY ORDINAL_POSITION"
         case .postgres:
-            sql = "SELECT column_name, data_type, is_nullable, '', column_default, '' "
-                + "FROM information_schema.columns WHERE table_name = '\(table)' "
+            sql = "SELECT column_name, data_type, is_nullable, '' AS column_key, column_default "
+                + "FROM information_schema.columns WHERE table_schema = 'public' AND table_name = '\(table)' "
                 + "ORDER BY ordinal_position"
         }
-        return await toolDBQuery(["sql": sql, "engine": engine.rawValue,
-                                  "database": db, "max_rows": 500])
+        switch await runStatement(sql, access: .read, engine: engine, database: db, rowLimit: 5000, timeout: 60) {
+        case .failure(let outcome): return outcome
+        // Olmayan tablo da "0 satır"dır; başarı gibi dönmek ajanı var olmayan bir tabloya yazdırırdı.
+        case .success(let text) where text == "0 satır" || text.hasSuffix("(0 satır)"):
+            return .failure("'\(db)' içinde '\(table)' adında bir tablo yok — adları db_tables ile öğrenin.")
+        case .success(let text):
+            return .text(text)
+        }
     }
 
     private func toolDBQuery(_ arguments: [String: Any]) async -> ToolOutcome {
@@ -2102,60 +2054,32 @@ final class MCPServer: ObservableObject {
         case .failure(let outcome): return outcome
         case .success(let e):       engine = e
         }
-        guard let rawSQL = arguments["sql"] as? String else {
+        guard let raw = arguments["sql"] as? String else {
             return .invalidParams("'sql' argümanı zorunludur")
         }
-        let sql = rawSQL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !sql.isEmpty else { return .invalidParams("'sql' boş olamaz") }
-
-        let allowWrite     = arguments["allow_write"] as? Bool ?? false
-        let allowDangerous = arguments["allow_destructive"] as? Bool ?? false
-
-        // Denetim, yorumları ve dizge içeriklerini boşluğa çevrilmiş gövde üzerinde yapılır:
-        // "SELECT 1 -- \n; DROP TABLE x" gibi yorumla gizlenmiş kaçışlar böylece görünür kalır.
-        let scan = Self.sqlScanBody(sql)
-        let stmt = scan.trimmingCharacters(in: CharacterSet(charactersIn: "; \t\n\r"))
-
-        // ÇOKLU İFADE HER DALDA REDDEDİLİR. Bu denetim eskiden yalnızca salt-okunur
-        // daldaydı, yani `allow_write: true` ile "DROP DATABASE a; DROP DATABASE b"
-        // çalışıyordu — yazma izni istemek, arkasına istediğini zincirleme hakkı değildir.
-        guard !stmt.contains(";") else {
-            return .failure("Çoklu SQL ifadesi reddedildi — tek bir sorgu gönderin. "
-                            + "Birden çok işlem için tek tek çağırın; böylece her biri "
-                            + "kendi izin denetiminden geçer.")
+        let sql: String, access: SQLGate.Access, keyword: String
+        switch SQLGate.inspect(raw, engine: engine == .mysql ? .mysql : .postgres) {
+        case .rejected(let reason):          return .failure(reason)
+        case let .accepted(text, level, kw): (sql, access, keyword) = (text, level, kw)
         }
 
-        let (sqlClass, keyword) = Self.classifySQL(stmt)
-
-        switch sqlClass {
+        let allowWrite       = arguments["allow_write"] as? Bool ?? false
+        let allowDestructive = arguments["allow_destructive"] as? Bool ?? false
+        switch access {
         case .read:
-            // Sınıflandırma "okuma" dese de ifadenin BİLİNEN bir okuma önekiyle başlaması
-            // aranır: tanımadığımız bir komut, içinde yasak kelime geçmiyor diye
-            // çalıştırılmaz.
-            let head = stmt.uppercased()
-            guard Self.readOnlySQLPrefixes.contains(where: {
-                head == $0 || head.hasPrefix("\($0) ") || head.hasPrefix("\($0)\n")
-                    || head.hasPrefix("\($0)\t") || head.hasPrefix("\($0)(")
-            }) else {
-                return .failure("Tanınmayan sorgu — okuma için "
-                                + "\(Self.readOnlySQLPrefixes.joined(separator: ", ")) ile başlayın. "
-                                + "Veri değiştiriyorsanız allow_write: true gönderin.")
-            }
-
+            break
         case .write:
             // INSERT / UPDATE / REPLACE / MERGE — satır değiştirir, şema kaybettirmez.
             guard allowWrite else {
-                return .failure("'\(keyword ?? "")' veri değiştirir — allow_write: true gönderin "
+                return .failure("'\(keyword)' veri değiştirir — allow_write: true gönderin "
                                 + "(veritabanları alanında YAZMA izni gerekir).")
             }
             if let denial = Self.writeDenial(forToolNamed: "db_query") { return .failure(denial) }
-
-        case .dangerous:
-            // DELETE / DROP / TRUNCATE / ALTER / CREATE / GRANT ve dosya sistemine
-            // ulaşan fonksiyonlar. AYRI bir onay ister: bir satır güncellemek ile bir
-            // tabloyu düşürmek aynı istek değildir ve aynı bayrağa bağlanamaz.
-            guard allowWrite, allowDangerous else {
-                return .failure("'\(keyword ?? "")' veri veya şema kaybettirebilir. "
+        case .destructive:
+            // AYRI bir onay ister: bir satır güncellemek ile bir tabloyu düşürmek aynı istek
+            // değildir ve aynı bayrağa bağlanamaz.
+            guard allowWrite, allowDestructive else {
+                return .failure("'\(keyword)' veri veya şema kaybettirebilir. "
                                 + "Bunu gerçekten istiyorsanız allow_write: true İLE BİRLİKTE "
                                 + "allow_destructive: true gönderin (veritabanları alanında "
                                 + "YAZMA izni gerekir). Önce db_export ile yedek almanız önerilir.")
@@ -2163,63 +2087,22 @@ final class MCPServer: ObservableObject {
             if let denial = Self.writeDenial(forToolNamed: "db_query") { return .failure(denial) }
         }
 
-        let requestedRows = arguments["max_rows"] as? Int ?? 100
-        let maxRows = max(1, min(1000, requestedRows))
-
-        var database: String? = nil
-        if let raw = arguments["database"] as? String,
-           !raw.trimmingCharacters(in: .whitespaces).isEmpty {
-            let name = raw.trimmingCharacters(in: .whitespaces)
-            guard Self.isSafeIdentifier(name) else {
-                return .failure("Geçersiz veritabanı adı: '\(name)' — yalnızca harf, rakam ve alt çizgi kullanın")
-            }
+        var database: String?
+        if let name = (arguments["database"] as? String)?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+            guard Self.isSafeIdentifier(name) else { return .failure(Self.invalidNameMessage(name)) }
             database = name
         }
+        let rowLimit = max(1, min(1000, arguments["max_rows"] as? Int ?? 100))
+        let timeout  = max(1, min(1800, arguments["timeout_seconds"] as? Int ?? (access == .read ? 60 : 300)))
 
-        // SQL komut satırına ASLA düz interpolasyonla girmez — Shell.quote tek tırnağa alır.
-        let quotedSQL = Shell.quote(sql)
-        let result: Shell.Result
-        switch engine {
-        case .mysql:
-            let dbFlag = database.map { " -D \(Shell.quote($0))" } ?? ""
-            // Metin denetiminin ÜSTÜNE motor düzeyinde ikinci bariyer: oturum yalnızca okuma.
-            // Buradaki ";" BİZİM ürettiğimiz komutta; kullanıcının sql'inde hâlâ yasak.
-            let effectiveSQL = allowWrite
-                ? quotedSQL
-                : Shell.quote("SET SESSION TRANSACTION READ ONLY; \(sql)")
-            // İlk denemenin hatası yutulur — ikinci deneme başarılıysa çıktıya karışmasın
-            result = await Shell.bashAsync(
-                "mysql -N -u root -h 127.0.0.1 --connect-timeout=3\(dbFlag) -e \(effectiveSQL) 2>/dev/null || "
-                + "mysql -N -u \(Shell.quote(NSUserName())) --connect-timeout=3\(dbFlag) -e \(effectiveSQL) 2>&1")
-        case .postgres:
-            let port: Int
-            switch runningPostgresPort() {
-            case .failure(let outcome): return outcome
-            case .success(let p):       port = p
-            }
-            let dbFlag = " -d \(Shell.quote(database ?? "postgres"))"
-            // Motor düzeyinde ikinci bariyer: sunucu oturumu salt-okunur açılır,
-            // metin denetiminden kaçan bir yazma girişimi burada da başarısız olur.
-            let env = allowWrite ? "" : "PGOPTIONS='-c default_transaction_read_only=on' "
-            result = await Shell.brewBashAsync(Self.psqlFallback(
-                "\(env)psql -h 127.0.0.1 -p \(port) {U}\(dbFlag) -c \(quotedSQL)"))
+        switch await runStatement(sql, access: access, engine: engine, database: database,
+                                  rowLimit: rowLimit, timeout: timeout) {
+        case .failure(let outcome):
+            return outcome
+        case .success(let text):
+            if access != .read { log(key: "log.mcp.dbQueryWrite", args: [engine.displayName], type: .warning) }
+            return .text(text)
         }
-
-        guard result.isSuccess else {
-            let detail = result.error.isEmpty ? result.output : result.error
-            return .failure("Sorgu çalıştırılamadı (\(engine.displayName)):\n"
-                            + (detail.isEmpty ? "Sunucu çalışıyor mu? (service_status)" : detail))
-        }
-
-        let body = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { return .text("Sorgu çalıştı — çıktı yok.") }
-        let lines = body.components(separatedBy: .newlines)
-        var text = lines.prefix(maxRows).joined(separator: "\n")
-        if lines.count > maxRows {
-            text += "\n… (\(lines.count - maxRows) satır daha var — max_rows ile artırabilirsiniz)"
-        }
-        if allowWrite { log(key: "log.mcp.dbQueryWrite", args: [engine.displayName], type: .warning) }
-        return .text(text)
     }
 
     // MARK: - Yardımcılar
@@ -2233,8 +2116,14 @@ final class MCPServer: ObservableObject {
     }
 
     /// Komut satırına/SQL'e gömülecek tanımlayıcı için sınır denetimi — kaçış yerine reddetme.
-    private static func isSafeIdentifier(_ name: String) -> Bool {
-        name.range(of: "^[A-Za-z0-9_]+$", options: .regularExpression) != nil
+    /// Tire serbesttir (arayüz `my-shop` oluşturabiliyor) ama BAŞTA olamaz: seçenek sanılırdı.
+    /// `\z`: `$` sondaki satır sonunu da kabul eder.
+    static func isSafeIdentifier(_ name: String) -> Bool {
+        name.range(of: "\\A[A-Za-z0-9_][A-Za-z0-9_-]*\\z", options: .regularExpression) != nil
+    }
+
+    private static func invalidNameMessage(_ name: String) -> String {
+        "Geçersiz ad: '\(name)' — yalnızca harf, rakam, alt çizgi ve (başta olmamak üzere) tire kullanın"
     }
 
     /// MCP'den gelen .sql dosya yolunu doğrular.
@@ -2266,7 +2155,7 @@ final class MCPServer: ObservableObject {
     }
 
     /// Yedek dosya adı için zaman damgası — arayüzdeki Veritabanı sekmesiyle AYNI biçim.
-    private static func backupStamp() -> String {
+    static func backupStamp() -> String {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyyMMdd-HHmm"
@@ -2283,9 +2172,7 @@ final class MCPServer: ObservableObject {
         guard let name = arguments["name"] as? String, !name.isEmpty else {
             return .invalidParams("'name' argümanı zorunludur")
         }
-        guard Self.isSafeIdentifier(name) else {
-            return .failure("Geçersiz veritabanı adı: '\(name)' — yalnızca harf, rakam ve alt çizgi kullanın")
-        }
+        guard Self.isSafeIdentifier(name) else { return .failure(Self.invalidNameMessage(name)) }
 
         let outPath: String
         if let raw = arguments["path"] as? String, !raw.isEmpty {
@@ -2305,24 +2192,30 @@ final class MCPServer: ObservableObject {
             return .failure("Dosya zaten var, üzerine yazılmadı: \(outPath)")
         }
 
-        let out = Shell.quote(outPath)
         let result: Shell.Result
         switch engine {
         case .mysql:
+            guard let dump = PathConfig.mysqlDump else {
+                return .failure("Döküm aracı (mariadb-dump) bulunamadı — install_service ile 'mariadb' kurun.")
+            }
             // --single-transaction: InnoDB'de tutarlı anlık görüntü (tabloları kilitlemez)
             // --routines --triggers: saklı yordamlar ve tetikleyiciler de dökülsün
-            result = await Shell.brewBashAsync(
-                "mysqldump -u root --single-transaction --routines --triggers \(Shell.quote(name)) > \(out) 2>/dev/null || "
-                + "mysqldump -u \(Shell.quote(NSUserName())) --single-transaction --routines --triggers \(Shell.quote(name)) > \(out)")
-        case .postgres:
-            let port: Int
-            switch runningPostgresPort() {
+            switch await resolveMySQL() {
             case .failure(let outcome): return outcome
-            case .success(let p):       port = p
+            case .success(let access):
+                result = await Shell.runAsync(dump, arguments: access.login
+                    + ["--default-character-set=utf8mb4", "--single-transaction", "--routines", "--triggers",
+                       "--result-file=\(outPath)", name])
+            }
+        case .postgres:
+            let server: PostgresServer
+            switch runningPostgres() {
+            case .failure(let outcome): return outcome
+            case .success(let s):       server = s
             }
             // -- : ad tire ile başlasa bile seçenek sanılmasın (uç-işaret)
             result = await Shell.brewBashAsync(Self.psqlFallback(
-                "pg_dump -h 127.0.0.1 -p \(port) {U} -f \(out) -- \(Shell.quote(name))"))
+                "\(server.tool("pg_dump")) -h 127.0.0.1 -p \(server.port) {U} -f \(Shell.quote(outPath)) -- \(Shell.quote(name))"))
         }
 
         guard result.isSuccess else {
@@ -2346,9 +2239,7 @@ final class MCPServer: ObservableObject {
         guard let name = arguments["name"] as? String, !name.isEmpty else {
             return .invalidParams("'name' argümanı zorunludur")
         }
-        guard Self.isSafeIdentifier(name) else {
-            return .failure("Geçersiz veritabanı adı: '\(name)' — yalnızca harf, rakam ve alt çizgi kullanın")
-        }
+        guard Self.isSafeIdentifier(name) else { return .failure(Self.invalidNameMessage(name)) }
         guard let rawPath = arguments["path"] as? String, !rawPath.isEmpty else {
             return .invalidParams("'path' argümanı zorunludur")
         }
@@ -2379,16 +2270,23 @@ final class MCPServer: ObservableObject {
             // kalıbı burada güvenli değil: MySQL'de DDL örtük commit yapar, yani
             // yarıda kesilen ilk deneme geri ALINMAZ ve ikinci deneme o ana kadarki
             // INSERT'leri tekrar işleyip satırları ikiye katlar.
-            let probe = await Shell.brewBashAsync(
-                "mysql -u root -h 127.0.0.1 --connect-timeout=3 -e 'SELECT 1' 2>/dev/null")
-            let user = probe.isSuccess ? "root" : NSUserName()
-            result = await Shell.brewBashAsync(
-                "mysql -u \(Shell.quote(user)) \(Shell.quote(name)) < \(src) 2>&1")
-        case .postgres:
-            let port: Int
-            switch runningPostgresPort() {
+            //
+            // Döküm de `--binary-mode` ile uygulanır: bir .sql dosyasındaki `\!` ya da
+            // `system` satırı kullanıcının kabuğunda komut çalıştırabilirdi. `DELIMITER`
+            // (yordam/tetikleyici dökümleri) bu kipte de çalışır.
+            switch await resolveMySQL() {
             case .failure(let outcome): return outcome
-            case .success(let p):       port = p
+            case .success(let login):
+                let r = await login.run(.file(inPath), database: name, timeout: 3600)
+                result = Shell.Result(output: "", error: r.isTimeout ? "Bir saatte bitmedi, durduruldu — hedef YARIM kalmış olabilir"
+                                                                     : SQLGate.mysqlError(r.error, keepLine: true),
+                                      exitCode: r.exitCode)
+            }
+        case .postgres:
+            let server: PostgresServer
+            switch runningPostgres() {
+            case .failure(let outcome): return outcome
+            case .success(let s):       server = s
             }
             // ON_ERROR_STOP=1 ŞART: onsuz psql, dökümdeki HER ifade hata verse bile 0 ile
             // biter ve araç tamamen başarısız bir geri yüklemeyi "aktarıldı" diye raporlar.
@@ -2396,7 +2294,7 @@ final class MCPServer: ObservableObject {
             // deneme yarıda kalırsa tamamen geri alınır, ikinci deneme yarım uygulanmış
             // bir veritabanının üstüne yazmaz. Arayüzdeki aynı iş de böyle yapılıyor.
             result = await Shell.brewBashAsync(Self.psqlFallback(
-                "psql -h 127.0.0.1 -p \(port) {U} -v ON_ERROR_STOP=1 --single-transaction "
+                "\(server.tool("psql")) -h 127.0.0.1 -p \(server.port) {U} -v ON_ERROR_STOP=1 --single-transaction "
                 + "-d \(Shell.quote(name)) -f \(src)"))
         }
 

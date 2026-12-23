@@ -42,20 +42,15 @@ class DomainManager: BaseManager {
     /// ikinci bir oluşturma (MCP, yeniden açılan form) aynı boş portu alıp iki uygulamayı
     /// aynı porta bağlardı — ikincisi bağlanamaz ve site 502 verir.
     private var creatingPorts: [UUID: Int] = [:]
-    /// Hosts dosyası BRAMPP tarafından her başarıyla yazıldığında artar. Onarım şeridi
-    /// bunu izler: etkinleştirmede kayıt hosts yazımından ÖNCE değişir, şerit o arada
-    /// eski dosyayı okur ve yazım bittiğinde başka hiçbir şey onu tazelemezdi.
-    @Published private(set) var hostsRevision: Int = 0
 
     /// AppState kurar (iki yönlü sahiplik olmasın diye `weak`).
     ///
     /// Alan adının vhost'u kaybolduğunda AÇIK KALMIŞ bir tünel tehlikeye dönüşür: tünel
     /// `127.0.0.1`'e bağlanıp `Host` başlığını taşıdığı için, vhost gidince istek artık
     /// hiçbir server bloğuyla eşleşmez ve VARSAYILAN vhost'a düşer. Sonuç, rastgele bir
-    /// `*.trycloudflare.com` adresinin kullanıcının localhost kökünü — /phpmyadmin ve
-    /// /adminer dahil — internete açması olur; istek loopback'ten geldiği için Apache'nin
-    /// `Require local` kısıtı da devreye girmez. Bu yüzden vhost'a dokunan her yol önce
-    /// paylaşımı kapatır.
+    /// `*.trycloudflare.com` adresinin kullanıcının localhost kökünü internete açması olur
+    /// (phpMyAdmin ve Adminer'i ayrıca `VHostTemplates.localBrowserOnly` korur). Bu yüzden
+    /// vhost'a dokunan her yol önce paylaşımı kapatır.
     weak var tunnelManager: TunnelManager?
     /// Her updateDomain çağrısında domain başına artar — arka plandaki doğrulama Task'ı,
     /// kendi neslinden daha yeni bir çağrı başladıysa (kullanıcı tekrar düzenlediyse)
@@ -147,10 +142,10 @@ class DomainManager: BaseManager {
             }
             let invalidCount = list.domains.count - validDomains.count
             domains = validDomains
-            // YEDEK ÖNCE alınmalı: migrateBakedPythonPorts() içindeki saveDomains(),
-            // domains.json'u BUDANMIŞ (bozuk kayıtları düşülmüş) listeyle hemen ezebilir.
-            // Yedek o ezmeden sonra alınırsa atlanan kayıtlar yedekte de bulunmaz —
-            // yedek mekanizmasının önlemeye çalıştığı kayıp aynen gerçekleşirdi.
+            // YEDEK BURADA alınmalı: bir sonraki saveDomains() domains.json'u BUDANMIŞ
+            // (bozuk kayıtları düşülmüş) listeyle ezer. Yedek o ezmeden sonra alınırsa
+            // atlanan kayıtlar yedekte de bulunmaz — yedek mekanizmasının önlemeye
+            // çalıştığı kayıp aynen gerçekleşirdi.
             if list.droppedCount > 0 || invalidCount > 0 {
                 let backup = PathConfig.domainsJson + ".corrupt.bak"
                 // Mevcut yedeğin ÜZERİNE yazma: o, İLK bozulma anının kopyasıdır.
@@ -167,8 +162,7 @@ class DomainManager: BaseManager {
                     log(key: "log.dom.invalidNamesSkipped", args: ["\(invalidCount)", backup], type: .warning)
                 }
             }
-            migrateBakedPythonPorts()   // eski gömülü port → {PORT} şablonu (502 önlemi)
-            ensureApacheCompanions()    // mevcut Nginx domainleri için bare URL desteği (backfill)
+            ensureApacheCompanions()    // Apache sonradan kurulduysa Nginx domainlerine bare URL desteği
             updateUsedPorts()
             // Diskle senkronuz — izleyici bu hali "dış değişiklik" sanmasın
             knownDomainsMtime = Self.mtime(of: PathConfig.domainsJson)
@@ -188,28 +182,6 @@ class DomainManager: BaseManager {
             // yazan HER dosyada (ör. last-running-services.json) bozuk dosyayı yeniden
             // yükleyip sonsuz uyarı/yedek döngüsüne girerdi.
             knownDomainsMtime = Self.mtime(of: PathConfig.domainsJson)
-        }
-    }
-
-    /// Eski Python domainlerinde gömülü kalan portu `{PORT}` şablonuna taşır.
-    /// YALNIZCA komut, framework'ün gömülü-portlu varsayılanıyla TAM eşleşirse (kullanıcı
-    /// özelleştirmemişse) değiştirilir — özel komutlara dokunulmaz. Böylece port sonradan
-    /// değişince komut da güncel kalır (aksi halde reverse proxy 502 verirdi).
-    private func migrateBakedPythonPorts() {
-        var changed = false
-        for i in domains.indices where domains[i].platform == .python {
-            guard let cmd = domains[i].appCommand,
-                  let port = domains[i].port,
-                  let fw = domains[i].pythonFramework else { continue }
-            let bakedDefault = fw.serverCommand.replacingOccurrences(of: "{PORT}", with: "\(port)")
-            if cmd == bakedDefault {
-                domains[i].appCommand = fw.serverCommand
-                changed = true
-            }
-        }
-        if changed {
-            saveDomains()
-            log(key: "log.dom.pythonPortsMigrated", type: .info)
         }
     }
 
@@ -557,8 +529,7 @@ class DomainManager: BaseManager {
             log(key: "log.dom.url", args: [domain.url], type: .info)
         } else {
             // Kullanıcı "atla ve devam et" dedi — oluşturuldu, hosts girişi eksik.
-            // Ayrı bir uyarı kutusu AÇILMAZ: karar az önce verildi; Alan Adları
-            // sekmesindeki onarım şeridi eksik girişi zaten gösterir.
+            // Ayrı bir uyarı kutusu AÇILMAZ: karar az önce verildi.
             log(key: "log.dom.createdNoHosts", args: [domain.name], type: .warning)
             log(key: "log.dom.hostsManualHint", args: [domain.name, domain.name], type: .info)
         }
@@ -790,9 +761,16 @@ class DomainManager: BaseManager {
     /// Devre dışı: çalışan uygulama durdurulur, vhost (+ companion) ve /etc/hosts girişi
     /// KALDIRILIR — ama domains.json kaydı ve site klasörü/dosyaları KORUNUR.
     /// Etkin: vhost + hosts yeniden üretilir (sanki yeni ekleniyormuş gibi).
-    func setDomainEnabled(_ domain: Domain, enabled: Bool) async {
-        guard domains.contains(where: { $0.id == domain.id }) else { return }
-        guard domain.isEnabled != enabled else { return }
+    ///
+    /// - Returns: /etc/hosts satırları istenen hâldeyse `true`. İşlemin KENDİSİNİN
+    ///   yapılıp yapılmadığını söylemez — onu kayıttaki `isEnabled` söyler. Hosts hatası
+    ///   işlemi geri almaz ama gizlenmez de: satırı olmayan alan adı etkin görünür,
+    ///   tarayıcıda açılmaz.
+    @discardableResult
+    func setDomainEnabled(_ domain: Domain, enabled: Bool) async -> Bool {
+        guard domains.contains(where: { $0.id == domain.id }) else { return true }
+        guard domain.isEnabled != enabled else { return true }
+        var hostsOK = true
 
         isLoading = true
         // Devam eden bir updateDomain doğrulaması varsa nesli ilerlet: onun geri alması
@@ -820,20 +798,24 @@ class DomainManager: BaseManager {
             guard await createVHostConfig(for: updated) else {
                 log(key: "log.dom.enableFailed", args: [domain.name], type: .error)
                 isLoading = false
-                return
+                return hostsOK
             }
             // İndeks await'lerden ÖNCE çözülemez — arada domain silinirse bayat pozisyonel
             // indeks YANLIŞ kaydı ezer. Yazımdan hemen önce id ile yeniden çözülür.
             guard let idx = domains.firstIndex(where: { $0.id == domain.id }) else {
                 isLoading = false
-                return
+                return hostsOK
             }
             domains[idx] = updated
             saveDomains()
-            _ = await addToHosts(updated.name)
+            hostsOK = await addToHosts(updated.name)
             await ensureDependencies(for: updated)
             await reloadWebServer(for: updated, autoStart: true)
             log(key: "log.dom.enabled", args: [domain.name], type: .success)
+            if !hostsOK {
+                activeAlert = AppAlert(title: Localizer.shared.t("dom.hostsFailed.title"),
+                                       message: String(format: Localizer.shared.t("dom.hostsFailed.enableMsg"), domain.name))
+            }
         } else {
             log(key: "log.dom.disabling", args: [domain.name], type: .command)
             // Devre dışı bırakmak da vhost'u siliyor — silmeyle AYNI tehlike, o yüzden
@@ -843,7 +825,7 @@ class DomainManager: BaseManager {
             guard await stopShareBeforeVHostChange(domain.name) else {
                 log(key: "log.dom.shareStopFailedDisable", args: [domain.name], type: .error)
                 isLoading = false
-                return
+                return hostsOK
             }
             // Çalışan backend'i durdur (arka planda ghost süreç kalmasın)
             if [Platform.nodejs, .python, .dotnet].contains(domain.platform) {
@@ -860,13 +842,13 @@ class DomainManager: BaseManager {
             guard teardownOK else {
                 log(key: "log.dom.disableVHostRemoveFailed", args: [domain.name], type: .error)
                 isLoading = false
-                return
+                return hostsOK
             }
 
             // hosts girişi AYRI ele alınır: kalması siteyi yayında bırakmaz, yalnızca ad
             // 127.0.0.1'e çözülmeye devam eder. Bu yüzden devre dışı bırakmayı ENGELLEMEZ
             // ama sessiz de geçilmez — kayıt silindikten sonra o satırı kimse aramaz.
-            let hostsOK = await removeFromHosts(domain.name)
+            hostsOK = await removeFromHosts(domain.name)
 
             // KAYIT EN SONDA — `addDomain`in TERSİ, ve bilerek.
             //
@@ -877,7 +859,7 @@ class DomainManager: BaseManager {
             // bu çok daha kötüdür. Bu yüzden yıkım gerçekten bitmeden kayıt "kapalı" demez.
             guard let idx = domains.firstIndex(where: { $0.id == domain.id }) else {
                 isLoading = false
-                return
+                return hostsOK
             }
             domains[idx] = updated
             saveDomains()
@@ -890,6 +872,7 @@ class DomainManager: BaseManager {
         }
         refreshStatus()
         isLoading = false
+        return hostsOK
     }
 
     // MARK: - Rename
@@ -1076,7 +1059,7 @@ class DomainManager: BaseManager {
             return .success
         } else {
             log(key: "log.dom.renamedNoHosts", args: [newName], type: .warning)
-            return .failure("Domain yeniden adlandırıldı ancak /etc/hosts güncellenemedi (yönetici izni). Alan Adları sekmesindeki onarım şeridinden tekrar deneyin ya da elle ekleyin: 127.0.0.1 ve ::1 → \(newName)")
+            return .failure(String(format: Localizer.shared.t("dom.rename.hostsFailed"), newName))
         }
     }
 
@@ -1217,6 +1200,44 @@ class DomainManager: BaseManager {
         }
     }
 
+    /// 2.06 ve öncesi phpMyAdmin ile Adminer'i dışarıya da açıyordu (`VHostTemplates.localBrowserOnly`):
+    /// o sürümlerin yazdığı ayarlar bir kez şablondan yeniden yazılır. Ayar başka bir nedenle bozuksa
+    /// dokunulmaz; sonraki açılışta yeniden denenir.
+    func restrictDatabaseTools() async {
+        func report(_ server: String, _ isRestricted: Bool) {
+            log(key: isRestricted ? "log.dom.dbToolsRestricted" : "log.dom.dbToolsStillOpen", args: [server],
+                type: isRestricted ? .success : .error)
+        }
+        let tools = [(PathConfig.phpmyadminConf, VHostTemplates.phpmyadminConfig),
+                     (PathConfig.adminerConf, VHostTemplates.adminerApacheConfig)]
+            .compactMap { path, config in FileHelper.readString(path).map { (path: path, old: $0, config: config) } }
+            .filter { $0.old.contains("<IfModule !mod_authz_core.c>") }
+        if !tools.isEmpty, FileHelper.exists("\(Shell.brewPrefix)/bin/apachectl") {
+            // Çalışan kapı korunur: varsayılan PHP kurulu olmayabilir.
+            func port(in config: String) -> Int {
+                config.range(of: #"(?<=fcgi://127\.0\.0\.1:)\d+"#, options: .regularExpression).flatMap { Int(config[$0]) }
+                    ?? AppSettings.load().defaultPHPVersion.port
+            }
+            let isWritten = await withConfigWriteLock {
+                // Elle eklenmiş satırlar kopyada kalır; httpd.conf iki dosyayı ADIYLA yükler, kopyayı okumaz.
+                guard await webServerConfigValid(.apache),
+                      tools.allSatisfy({ FileHelper.write($0.old, to: $0.path + ".brampp.bak") }) else { return false }
+                if tools.allSatisfy({ FileHelper.write($0.config(port(in: $0.old)), to: $0.path) }),
+                   await webServerConfigValid(.apache) { return true }
+                tools.forEach { _ = FileHelper.write($0.old, to: $0.path) }
+                return false
+            }
+            report("Apache", await isWritten ? reloadApache() : false)
+        }
+        if PathConfig.isNginxInstalled, NginxConfigManager.isMainConfigRewritten,
+           let config = FileHelper.readString(PathConfig.nginxConf),
+           config.contains("location /phpmyadmin"), !config.contains("$brampp_outsider") {
+            let isWritten = await webServerConfigValid(.nginx)
+                && NginxConfigManager.rewriteMainConfig(sslAvailable: NginxConfigManager.localhostSSLReady)
+            report("Nginx", await isWritten ? reloadNginx() : false)
+        }
+    }
+
     // MARK: - Config Yazım Serileştirme
 
     /// Config yaz/doğrula/geri-al akışı await noktaları içerdiğinden, eşzamanlı iki yazım
@@ -1224,6 +1245,8 @@ class DomainManager: BaseManager {
     /// geri-alma MASUM bir domainin dosyasını hedefleyebilirdi. MainActor üzerinde basit
     /// bir bayrak+bekleme ile yazımlar FIFO'ya yakın serileştirilir.
     private var configWriteInProgress = false
+    /// /etc/hosts yazımı sürüyor (parola penceresi dâhil) — bkz. `applyHosts`.
+    private var hostsWriteInProgress = false
 
     private func withConfigWriteLock<T>(_ body: () async -> T) async -> T {
         while configWriteInProgress {
@@ -1455,17 +1478,19 @@ class DomainManager: BaseManager {
         }
     }
 
-    private func reloadApache() async {
+    /// `false`: Apache çalışıyor ama yeni ayarı yükleyemedi.
+    @discardableResult
+    private func reloadApache() async -> Bool {
         let apachectl = "\(Shell.brewPrefix)/bin/apachectl"
         guard await Shell.isProcessAlive("httpd") else {
             log(key: "log.dom.apacheNotRunning", type: .info)
-            return
+            return true
         }
         log(key: "log.dom.apacheReloading", type: .command)
         let test = await Shell.bashAsync("\(apachectl) configtest 2>&1")
         guard test.isSuccess || test.output.contains("Syntax OK") else {
             log(key: "log.dom.apacheConfigError", args: [test.output], type: .error)
-            return
+            return false
         }
         let r = await Shell.bashAsync("\(apachectl) graceful 2>&1")
         if r.isSuccess {
@@ -1473,13 +1498,15 @@ class DomainManager: BaseManager {
         } else {
             log(key: "log.dom.apacheReloadFailed", args: [r.output], type: .error)
         }
+        return r.isSuccess
     }
 
-    private func reloadNginx() async {
+    @discardableResult
+    private func reloadNginx() async -> Bool {
         let nginx = "\(Shell.brewPrefix)/bin/nginx"
         guard await Shell.isProcessAlive("nginx") else {
             log(key: "log.dom.nginxNotRunning", type: .info)
-            return
+            return true
         }
         log(key: "log.dom.nginxReloading", type: .command)
         let r = await Shell.bashAsync("\(nginx) -s reload 2>&1")
@@ -1488,6 +1515,7 @@ class DomainManager: BaseManager {
         } else {
             log(key: "log.dom.nginxReloadFailed", args: [r.output], type: .error)
         }
+        return r.isSuccess
     }
 
     // MARK: - Hosts File
@@ -1505,6 +1533,15 @@ class DomainManager: BaseManager {
     /// en fazla `attempts` kez dener. Her denemede dosya YENİDEN okunur: parola
     /// penceresi açıkken başkası dosyayı değiştirdiyse onların değişikliği korunur.
     ///
+    /// Dosya zaten yazılacaksa diğer etkin alan adlarının eksik satırları da aynı parolayla
+    /// tamamlanır: hosts dosyasını topluca ezen bir araçtan (VPN, reklam engelleyici) sonra
+    /// herhangi bir yazım hepsini geri getirir.
+    ///
+    /// **SIRAYLA.** Parola penceresi dakikalarca açık kalabilir. O arada başlayan ikinci bir
+    /// yazım, kapatılan ya da silinen bir alan adını hâlâ "etkin" sayıp satırlarını geri
+    /// yazardı; iki pencere birden açıkken hangisinin neyi onayladığı da belli olmazdı. Aynı
+    /// sebeple tamamlama listesi her denemede kayıtlardan YENİDEN okunur.
+    ///
     /// - Returns: dosya istenen hâldeyse `true`. Çağıran `false` durumunda ne yapacağına
     ///   kendi karar verir (oluşturmada kullanıcıya sorulur, silmede uyarı yazılır).
     @discardableResult
@@ -1515,19 +1552,24 @@ class DomainManager: BaseManager {
         // Bağın KENDİSİNİ düz dosyayla ezmemek için gerçek hedef yazılır. Hedefin dizini
         // root'a ait değilse yazılmaz — parola istenmeden önce (`HostsFile.plan`) ve kök
         // betiğinde bir kez daha (`HostsFile.replaceScript`).
+        while hostsWriteInProgress { try? await Task.sleep(nanoseconds: 100_000_000) }
+        hostsWriteInProgress = true
+        defer { hostsWriteInProgress = false }
+
         let target = HostsFile.resolvedTarget()
         let removing = removing.filter { !Self.isReservedDomainName($0) }
         let attempts = max(1, attempts)
 
         for attempt in 1...attempts {
             let last = attempt == attempts
+            let completing = enabledHostNames
             // Okuma + dönüşüm ana iş parçacığı DIŞINDA: birkaç MB'lık bir dosyada
             // arayüz donmasın.
             let plan = await Task.detached(priority: .userInitiated) {
-                HostsFile.plan(path: target, adding: adding, removing: removing)
+                HostsFile.plan(path: target, adding: adding, removing: removing, completing: completing)
             }.value
 
-            let oldHash: String, newData: Data, newHash: String
+            let oldHash: String, newData: Data, newHash: String, completed: [String]
             switch plan {
             case .unchanged:
                 log(key: "log.dom.hostsUnchanged", type: .info)
@@ -1542,8 +1584,8 @@ class DomainManager: BaseManager {
                 log(key: failKey, type: .error)
                 log(key: "log.dom.hostsUnsafeDir", args: [target], type: .error)
                 return false
-            case let .write(o, d, n):
-                (oldHash, newData, newHash) = (o, d, n)
+            case let .write(o, d, n, c):
+                (oldHash, newData, newHash, completed) = (o, d, n, c)
             }
 
             let source = FileManager.default.temporaryDirectory
@@ -1560,7 +1602,9 @@ class DomainManager: BaseManager {
 
             if r.isSuccess {
                 log(key: successKey, args: successArgs, type: .success)
-                hostsRevision &+= 1
+                if !completed.isEmpty {
+                    log(key: "log.dom.hostsCompleted", args: [completed.joined(separator: ", ")], type: .info)
+                }
                 return true
             }
             if r.error.contains(HostsFile.unsafeDirMarker) {
@@ -1585,8 +1629,16 @@ class DomainManager: BaseManager {
         return false
     }
 
+    /// Etkin alan adları — sistem adları HARİÇ. Yedek/içe aktarma dosyası elle düzenlenmiş
+    /// olabilir: yükleme adın BİÇİMİNİ denetler, sistem adı olup olmadığını değil;
+    /// `127.0.0.1 broadcasthost` yazmak o adı bozardı.
+    private var enabledHostNames: [String] {
+        domains.filter { $0.isEnabled && !Self.isReservedDomainName($0.name) }.map(\.name)
+    }
+
+    /// Alan adının satırlarını ekler; hepsi yerindeyse hiçbir şey yapmaz ve parola sormaz.
     @discardableResult
-    private func addToHosts(_ domain: String) async -> Bool {
+    func addToHosts(_ domain: String) async -> Bool {
         log(key: "log.dom.hostsAdding", type: .info)
         return await applyHosts(adding: [domain], removing: [],
                                 successKey: "log.dom.hostsUpdated", failKey: "log.dom.hostsUpdateFailed")
@@ -1606,37 +1658,27 @@ class DomainManager: BaseManager {
                                 attempts: attempts)
     }
 
-    // MARK: - Hosts Onarımı
-
-    /// ETKİN domainlerden hangilerinin /etc/hosts girişi eksik, döner.
-    /// İki loopback'ten (`127.0.0.1`, `::1`) biri bile eksikse ad listededir — yalnızca
-    /// IPv4 satırı olan eski kayıtlar da burada çıkar ve tek parolayla tamamlanır.
+    /// Etkin alan adlarının /etc/hosts satırlarını TEK yazımda, tek parolayla tamamlar.
     ///
-    /// Dosya ana iş parçacığı DIŞINDA okunup ayrıştırılır: arayüz bunu her açılışta
-    /// çağırıyor ve reklam engelleyici hosts dosyaları birkaç MB'tır. Okuma, yazımla
-    /// AYNI kodu (`HostsFile.read`) kullanır — şerit "eksik" dediği her dosya onarılabilir.
-    func missingHostsEntries() async -> [String] {
-        let names = domains.filter { $0.isEnabled }.map(\.name)
-        guard !names.isEmpty else { return [] }
-        return await Task.detached(priority: .utility) {
-            guard let (_, text) = HostsFile.read() else { return [] }
-            return HostsFile.namesMissingAnyAddress(text, names: names)
-        }.value
-    }
-
-    /// Eksik hosts girişlerinin tümünü TEK sudo işleminde ekler (onarım).
-    /// Her domain için ayrı ayrı şifre sormaz.
+    /// Yedekten geri yükleme ve içe aktarma bunu çağırır: ikisi de kayıtları toplu getirir
+    /// ama hosts dosyasına dokunmaz (yedekteki kopyayı üstüne yazmak, o günden sonra
+    /// eklenmiş satırları silerdi). Yeni bir Mac'te satırların HİÇBİRİ yoktur; alan adı
+    /// başına ayrı yazılsa 20 alan adı 20 parola penceresi demekti.
+    ///
+    /// Eksik satır yoksa parola sorulmaz — `HostsFile.updating` yalnızca eksiği ekler.
     @discardableResult
-    func repairHosts() async -> Bool {
-        let missing = await missingHostsEntries()
-        guard !missing.isEmpty else {
-            log(key: "log.dom.hostsAllPresent", type: .info)
-            return true
-        }
-        log(key: "log.dom.hostsRepairing", args: ["\(missing.count)", missing.joined(separator: ", ")], type: .command)
-        return await applyHosts(adding: missing, removing: [],
-                                successKey: "log.dom.hostsRepaired", successArgs: ["\(missing.count)"],
-                                failKey: "log.dom.hostsRepairFailed")
+    func writeHostsForEnabledDomains() async -> Bool {
+        let enabled = enabledHostNames
+        // Kullanıcının bilerek ayırdığı adlara dokunulmaz (`setAside`). Okunamayan dosyayı
+        // `applyHosts` kendisi bildirir.
+        let names = await Task.detached(priority: .userInitiated) {
+            let aside = HostsFile.read().map { HostsFile.setAside($0.text, among: enabled) } ?? []
+            return enabled.filter { !aside.contains($0.lowercased()) }
+        }.value
+        guard !names.isEmpty else { return true }
+        log(key: "log.dom.hostsAddingAll", args: ["\(names.count)"], type: .command)
+        return await applyHosts(adding: names, removing: [],
+                                successKey: "log.dom.hostsUpdated", failKey: "log.dom.hostsUpdateFailed")
     }
 
     // MARK: - Actions
@@ -1702,11 +1744,6 @@ class DomainManager: BaseManager {
 
     func openInFinder(_ domain: Domain) {
         NSWorkspace.shared.selectFile(nil, inFileViewerRootedAtPath: domain.sitePath)
-    }
-
-    func openConfig(_ domain: Domain) {
-        guard FileHelper.exists(domain.vhostConfigPath) else { log(key: "log.dom.configNotFound", type: .warning); return }
-        NSWorkspace.shared.open(URL(fileURLWithPath: domain.vhostConfigPath))
     }
 
     func openStartScript(_ domain: Domain) {
@@ -1918,6 +1955,20 @@ class DomainManager: BaseManager {
         return (bin, "net\(best).0", true, true)
     }
 
+    enum DotnetStart { case template, run, refuse }
+
+    /// Kökünde `.csproj` olmayan bir klasör nasıl başlatılır?
+    ///
+    /// Şablon YALNIZCA boş klasöre kurulur. Eskiden dolu klasöre de `--force` ile kuruluyor,
+    /// projesi alt klasörde duran ya da yayımlanmış bir uygulamanın dosyaları eziliyordu.
+    static func dotnetStart(files: [String], command: String?) -> DotnetStart {
+        if files.allSatisfy({ $0.hasPrefix(".") }) { return .template }
+        let isPlainRun = ["", "dotnet run", "dotnet run --no-launch-profile"]
+            .contains((command ?? "").trimmingCharacters(in: .whitespaces))
+        let hasProject = files.contains { $0.hasSuffix(".fsproj") || $0.hasSuffix(".vbproj") }
+        return hasProject || !isPlainRun ? .run : .refuse
+    }
+
     private func ensureDotnetProject(domain: Domain) async -> Bool {
         let sitePath = domain.sitePath
 
@@ -1982,7 +2033,16 @@ class DomainManager: BaseManager {
             return false
         }
 
-        // ── Proje yok — yeni oluştur ─────────────────────────────────────
+        // ── Kökte .csproj yok ─────────────────────────────────────────────
+        switch Self.dotnetStart(files: FileHelper.contentsOfDirectory(sitePath), command: domain.appCommand) {
+        case .template: break
+        case .run:      return true
+        case .refuse:
+            log(key: "log.dom.dotnetNoProject", args: [sitePath], type: .error)
+            activeAlert = AppAlert(title: Localizer.shared.t("dom.alert.dotnetNoProject.title"),
+                                   message: String(format: Localizer.shared.t("dom.alert.dotnetNoProject.msg"), sitePath))
+            return false
+        }
         log(key: "log.dom.dotnetProjectCreating", args: [frameworkMoniker], type: .info)
 
         // Proje adı: domain adından geçerli bir C# identifier üret
@@ -1998,7 +2058,7 @@ class DomainManager: BaseManager {
                 .dropFirst()
 
         let r = await Shell.bashAsync(
-            "\(Shell.quote(dotnetBin)) new webapi --name \(Shell.quote(projectName)) --output \(Shell.quote(sitePath)) --framework \(Shell.quote(frameworkMoniker)) --force 2>&1"
+            "\(Shell.quote(dotnetBin)) new webapi --name \(Shell.quote(projectName)) --output \(Shell.quote(sitePath)) --framework \(Shell.quote(frameworkMoniker)) 2>&1"
         )
 
         if r.isSuccess {

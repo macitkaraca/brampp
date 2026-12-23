@@ -2,8 +2,8 @@ import Foundation
 
 // MARK: - Homebrew paket güncellemeleri
 
-/// `brew outdated` çıktısının yorumlanması ve paketlerin BRAMPP'la İLGİSİNE göre
-/// ayrılması. Tamamı SAF: kabuk çalıştırmaz, testten geçer.
+/// `brew` çıktısının yorumlanması ve paketlerin BRAMPP'la İLGİSİNE göre ayrılması.
+/// Tamamı SAF: kabuk çalıştırmaz, testten geçer.
 ///
 /// Ayırmanın gerekçesi: `brew outdated` makinedeki HER formülü sayar. Bir geliştiricide
 /// bu kolayca 49 pakete çıkar ve arasında `cocoapods`, `jadx`, `imagemagick` gibi
@@ -14,46 +14,95 @@ enum BrewUpdates {
 
     struct Package: Identifiable, Equatable {
         var id: String { name }
+        /// brew'a verilecek ad; tap formüllerinde önekiyle (`shivammathur/php/php@8.1`).
         let name: String
-        /// Kurulu sürüm(ler). `brew` birden fazla kurulu sürüm bildirebilir.
+        /// Kurulu sürüm(ler). `brew` birden fazla kurulu sürüm bildirebilir; yeni gelecek
+        /// bir bağımlılıkta boştur.
         let current: String
         let latest: String
+
+        var formula: String { name.components(separatedBy: "/").last ?? name }
     }
 
-    /// `brew outdated --formula --verbose` çıktısını ayrıştırır.
-    ///
-    /// Biçim: `httpd (2.4.62) < 2.4.63` — ya da birden çok kurulu sürümde
-    /// `php@8.3 (8.3.13, 8.3.14) < 8.3.15`. `<` yerine `!=` de görülebilir (sürüm
-    /// geriye gitmiş kurulumlar); ikisi de "güncellenebilir" demektir.
-    ///
-    /// AYRIŞTIRILAMAYAN SATIR ATLANIR ama sessizce yutulmaz: adı alınabiliyorsa paket
-    /// yine listelenir, sürümler boş kalır. Kullanıcının bir paketi GÖRMEMESİ, onu
-    /// eksik sürüm bilgisiyle görmesinden kötüdür.
-    static func parseOutdated(_ output: String) -> [Package] {
-        output.components(separatedBy: .newlines).compactMap { raw in
-            let line = raw.trimmingCharacters(in: .whitespaces)
-            guard !line.isEmpty else { return nil }
-            let name = String(line.prefix(while: { !$0.isWhitespace }))
-            guard !name.isEmpty else { return nil }
+    // MARK: brew çıktısı
 
-            guard let open = line.firstIndex(of: "("),
-                  let close = line[open...].firstIndex(of: ")") else {
-                return Package(name: name, current: "", latest: "")
+    /// `brew outdated --formula --json=v2`. Okunamıyorsa `nil` döner: boş liste "her şey
+    /// güncel" demek olurdu.
+    static func parseOutdated(_ json: String) -> [Package]? {
+        struct Answer: Decodable {
+            struct Formula: Decodable {
+                let name: String
+                let installed_versions: [String]
+                let current_version: String
+                let pinned: Bool
             }
-            let current = String(line[line.index(after: open)..<close])
-            let rest = line[line.index(after: close)...]
-                .trimmingCharacters(in: .whitespaces)
-            // `< 2.4.63` ya da `!= 2.4.63`
-            let latest = rest.drop(while: { $0 == "<" || $0 == "!" || $0 == "=" })
-                .trimmingCharacters(in: .whitespaces)
-            return Package(name: name, current: current, latest: latest)
+            let formulae: [Formula]
+        }
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: Data(json.utf8)) else { return nil }
+        // Sabitlenen (`brew pin`) paketi kullanıcı bilerek tutuyor; brew de yükseltmez.
+        return answer.formulae.filter { !$0.pinned }.map {
+            Package(name: $0.name, current: $0.installed_versions.joined(separator: ", "), latest: $0.current_version)
         }
     }
+
+    struct Preview: Equatable {
+        /// Değişecek HER paket: istenenler, bağımlılıkları ve onlara bağımlı olanlar.
+        var packages: [Package] = []
+        /// Hazır paketi olmayan, bu Mac'te derlenecek formüller.
+        var builtFromSource: [String] = []
+    }
+
+    /// `brew upgrade --dry-run` çıktısı: `==> Would upgrade 3 dependencies:` başlığının altında
+    /// `xz  5.8.4 -> 5.8.5 (300KB)`, yeni gelecek paketlerde `libfoo 1.2 (300KB)`. Aynı biçimde
+    /// başlayan `==> Would run `brew cleanup`…` paket listesi DEĞİLDİR.
+    static func parsePreview(_ output: String) -> Preview {
+        enum Section { case changes, source, none }
+        var preview = Preview(), section = Section.none
+        for line in output.components(separatedBy: .newlines) {
+            if line.hasPrefix("==> ") {
+                section = line.hasPrefix("==> Would upgrade ") || line.hasPrefix("==> Would install ") ? .changes
+                    : line.hasSuffix("from source") ? .source : .none
+                continue
+            }
+            let words = line.split(separator: " ").map(String.init)
+            guard let name = words.first else { continue }
+            switch section {
+            case .none: break
+            case .source: preview.builtFromSource.append(name)
+            case .changes:
+                guard words.count > 1, !preview.packages.contains(where: { $0.name == name }) else { continue }
+                if let arrow = words.firstIndex(of: "->"), arrow > 1, words.count > arrow + 1 {
+                    preview.packages.append(Package(name: name, current: words[1..<arrow].joined(separator: " "),
+                                                    latest: words[arrow + 1]))
+                } else {
+                    preview.packages.append(Package(name: name, current: "", latest: words[1]))
+                }
+            }
+        }
+        return preview
+    }
+
+    /// `brew deps --union` çıktısı — satır başına bir ad.
+    static func parseDeps(_ output: String) -> Set<String> {
+        Set(output.components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty })
+    }
+
+    /// Başarısız bir brew komutunun kullanıcıya gösterilecek tek satırı.
+    static func reason(output: String, error: String) -> String {
+        let lines = (error + "\n" + output).components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard let line = lines.first(where: { $0.hasPrefix("Error: ") }) ?? lines.last else { return "" }
+        return line.hasPrefix("Error: ") ? String(line.dropFirst(7)) : line
+    }
+
+    // MARK: Gruplama
 
     /// BRAMPP'ın YÖNETTİĞİ formül adları — servis kataloğundan türetilir, elle
     /// yazılmaz: katalog büyüdüğünde bu liste kendiliğinden büyür.
     static func managedNames(services: [Service]) -> Set<String> {
-        Set(services.compactMap { $0.brewName ?? $0.id })
+        Set(services.map { $0.brewName ?? $0.id })
     }
 
     /// Paketleri ikiye ayırır.
@@ -70,32 +119,90 @@ enum BrewUpdates {
                                                      other: [Package]) {
         var m: [Package] = [], r: [Package] = [], o: [Package] = []
         for p in packages {
-            if managed.contains(p.name) { m.append(p) }
+            if managed.contains(p.formula) { m.append(p) }
             else if dependencies.contains(p.name) { r.append(p) }
             else { o.append(p) }
         }
         return (m, r, o)
     }
 
-    /// `brew deps --union` çıktısı — satır başına bir ad.
-    static func parseDeps(_ output: String) -> Set<String> {
-        Set(output.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty })
+    // MARK: Hizmetler
+
+    typealias Keg = PathConfig.Keg
+
+    /// Hizmetin çalıştığı paketin listedeki satırı. brew önizlemede takma adı da yazabilir.
+    static func update(for service: Service, keg: Keg, in packages: [Package]) -> Package? {
+        let names = [keg.formula, service.brewName ?? service.id]
+        return packages.first { names.contains($0.formula) }
     }
 
-    /// Yükseltilecek paketlerden hangileri ÇALIŞAN bir servise ait?
-    ///
-    /// Yükseltme ikiliyi değiştirir ama çalışan süreç eskisini tutmaya devam eder:
-    /// `httpd` yükseltildikten sonra yeniden başlatılmazsa kullanıcı yeni sürümü
-    /// çalıştırdığını sanır, oysa bellekteki hâlâ eskisidir — ve bir sonraki yeniden
-    /// başlatmada beklenmedik bir davranış değişikliğiyle karşılaşır.
-    static func servicesNeedingRestart(after upgraded: [String],
-                                       runningServiceIDs: Set<String>,
-                                       services: [Service]) -> [String] {
-        let byBrewName = Dictionary(services.map { ($0.brewName ?? $0.id, $0.id) },
-                                    uniquingKeysWith: { a, _ in a })
-        return upgraded.compactMap { byBrewName[$0] }
-            .filter { runningServiceIDs.contains($0) }
+    /// Sürüm, hizmetin çizgisinde mi kalıyor? `php@8.5`, `php`in takma adıyken kurulduysa aynı
+    /// paketi yükseltmek onu 8.6 yapar ve 8.5'i ORTADAN KALDIRIR — bu bir güncelleme değildir.
+    static func staysOnLine(_ service: Service, version: String) -> Bool {
+        let name = service.brewName ?? service.id
+        guard let at = name.firstIndex(of: "@") else { return true }
+        return version.hasPrefix("\(name[name.index(after: at)...]).")
+    }
+
+    /// Bu yükseltmeyle sürüm çizgisini kaybedecek ilk hizmet, engel olarak.
+    static func replacement(by packages: [Package], services: [Service], kegs: [String: Keg]) -> Obstacle? {
+        for service in services {
+            guard let keg = kegs[service.id], let p = update(for: service, keg: keg, in: packages),
+                  !staysOnLine(service, version: p.latest) else { continue }
+            // Çalışan süreç ESKİ paketin adıyla kayıtlı: yeni paket kurulduktan sonra o adla durdurulamazdı.
+            let install = "brew install \(service.brewName ?? service.id)"
+            let command = service.type == .brewService ? "brew services stop \(keg.formula) && \(install)" : install
+            return .replaces(service: service.name, package: keg.formula, version: p.latest, command: command)
+        }
+        return nil
+    }
+
+    /// `mariadb-upgrade` gerekiyor mu? Sunucu tablolarını kendisi uyarlamaz; gereken an, ilk iki
+    /// sürüm sayısının değiştiği andır (13.0 → 13.1).
+    static func tablesAreOlder(_ tables: String?, than installed: String) -> Bool {
+        func line(_ version: String) -> [Int] { version.split(separator: ".").prefix(2).compactMap { Int($0) } }
+        guard let tables else { return false }
+        let old = line(tables), new = line(installed)
+        return old.count == 2 && new.count == 2 && old.lexicographicallyPrecedes(new)
+    }
+
+    /// Yeni sürümün ayar dosyasını kabul edip etmediğini, ÇALIŞAN sunucuya dokunmadan söyleyen komut.
+    static func configurationCheck(serviceID id: String, brewPrefix base: String) -> [String]? {
+        let opt = "\(base)/opt/\(id)"
+        switch id {
+        case "httpd":                        return ["\(opt)/bin/httpd", "-t"]
+        case "nginx":                        return ["\(opt)/bin/nginx", "-t"]
+        case "mariadb":                      return ["\(opt)/bin/mariadbd", "--verbose", "--help"]
+        case _ where id.hasPrefix("php@"):   return ["\(opt)/sbin/php-fpm", "-t"]
+        default:                             return nil
+        }
+    }
+
+    // MARK: Plan
+
+    /// Yükseltmeden ÖNCE kullanıcıya gösterilen her şey.
+    struct Plan: Identifiable {
+        let id = UUID()
+        /// `brew upgrade`e verilecek adlar. Boşsa paket güncellenmez, yalnızca MariaDB'nin
+        /// tabloları kurulu sürüme uyarlanır.
+        let names: [String]
+        /// Onların ekrandaki karşılığı: `httpd` değil "Apache".
+        var displayNames: [String] = []
+        var packages: [Package] = []
+        var builtFromSource: [String] = []
+        /// Önizleme okunamadı: başka paketler de değişebilir.
+        var isPartial = false
+        /// Yeniden başlatılacak çalışan hizmetlerin adları.
+        var restarts: [String] = []
+        var includesMariaDB = false
+        /// Varsa yükseltme BAŞLATILAMAZ.
+        var obstacle: Obstacle?
+    }
+
+    enum Obstacle: Equatable {
+        case previewFailed(String)
+        /// `service` bu paketten çalışıyor ve sürümü ortadan kalkacak; `command` onu kendi paketine geçirir.
+        case replaces(service: String, package: String, version: String, command: String)
+        case mariaDBUnreachable(String)
     }
 }

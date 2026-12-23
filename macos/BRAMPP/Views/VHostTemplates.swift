@@ -781,6 +781,23 @@ struct VHostTemplates {
         "IncludeOptional \(PathConfig.adminerConf)"
     }
 
+    /// phpMyAdmin ve Adminer'e kim girebilir: yalnızca bu Mac'in tarayıcısı. phpMyAdmin'e PAROLASIZ
+    /// root ile girilir, dışarıya açılması bütün veritabanlarını açmak demektir.
+    ///
+    /// `Require local` tek başına yetmez: paylaşılan bir sitenin ziyaretçisi de cloudflared üzerinden
+    /// 127.0.0.1'den bağlanır. Onu tünelin eklediği başlıklar ele verir. Son satır, adı hiçbir siteyle
+    /// eşleşmeyip varsayılan siteye düşen isteği reddeder: 127.0.0.1'e yönlendirilmiş yabancı bir ad.
+    ///
+    /// Kural KLASÖRE bağlıdır. Adrese bağlı olan (`<LocationMatch "\.php$">`) `/phpmyadmin/index.php/`
+    /// yazılarak aşılıyordu; ayrıca `<Location>` içindeki bir `Require` buradakinin yerine geçer.
+    static let localBrowserOnly = """
+        <RequireAll>
+            Require local
+            Require expr "-z %{HTTP:Cf-Ray} && -z %{HTTP:X-Forwarded-For}"
+            Require expr "%{HTTP_HOST} =~ m#^(localhost|127\\.0\\.0\\.1|\\[::1\\])(:[0-9]+)?$#i || %{DOCUMENT_ROOT} != '\(PathConfig.localhostDir)'"
+        </RequireAll>
+    """
+
     /// Adminer Apache yapılandırması (extra/adminer.conf).
     /// phpMyAdmin ile aynı desen: Alias + Directory + PHP-FPM handler.
     /// Tek dosya (index.php) hem MySQL/MariaDB hem PostgreSQL'i yönetir.
@@ -789,6 +806,7 @@ struct VHostTemplates {
         # ═══════════════════════════════════════════════════════════════════
         # Adminer — tek dosyalı web veritabanı yöneticisi
         # Erişim: https://localhost/adminer  (MySQL/MariaDB + PostgreSQL)
+        # Yalnızca bu Mac'in tarayıcısından açılır.
         # ═══════════════════════════════════════════════════════════════════
 
         # SIRA ÖNEMLİ: Apache Alias'ları YAZILDIKLARI sırada dener ve ilk eşleşeni kullanır.
@@ -802,19 +820,11 @@ struct VHostTemplates {
         <Directory \(PathConfig.adminerDir)/>
             Options FollowSymLinks
             AllowOverride None
-            <IfModule mod_authz_core.c>
-                Require local
-            </IfModule>
-            <IfModule !mod_authz_core.c>
-                Order deny,allow
-                Deny from all
-                Allow from 127.0.0.1 ::1
-            </IfModule>
             DirectoryIndex index.php
+        \(localBrowserOnly)
         </Directory>
 
         <LocationMatch "^/adminer/.*\\.php$">
-            Require local
             SetHandler "proxy:fcgi://127.0.0.1:\(phpPort)"
         </LocationMatch>
         """
@@ -825,6 +835,7 @@ struct VHostTemplates {
         # ═══════════════════════════════════════════════════════════════════
         # phpMyAdmin Global Alias
         # Erişim: https://localhost/phpmyadmin
+        # Yalnızca bu Mac'in tarayıcısından açılır.
         # ═══════════════════════════════════════════════════════════════════
 
         # SIRA ÖNEMLİ — gerekçe için adminerApacheConfig'teki nota bakın: eğik çizgisiz
@@ -836,14 +847,8 @@ struct VHostTemplates {
         <Directory \(PathConfig.phpmyadminDir)/>
             Options Indexes FollowSymLinks MultiViews
             AllowOverride All
-            <IfModule mod_authz_core.c>
-                Require all granted
-            </IfModule>
-            <IfModule !mod_authz_core.c>
-                Order allow,deny
-                Allow from all
-            </IfModule>
             DirectoryIndex index.php index.html
+        \(localBrowserOnly)
         </Directory>
 
         <Location "/phpmyadmin/setup">
@@ -851,7 +856,6 @@ struct VHostTemplates {
         </Location>
 
         <LocationMatch "^/phpmyadmin/.*\\.php$">
-            Require local
             SetHandler "proxy:fcgi://127.0.0.1:\(phpPort)"
         </LocationMatch>
         """

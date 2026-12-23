@@ -57,7 +57,7 @@ nonisolated enum HostsFile {
     /// okunur ve `encode` ile geri yazıldığında baytlar birebir aynı çıkar.
     ///
     /// UTF-8 ile okumak YANLIŞ olurdu: yorumunda tek bir Latin-1 harfi (`café`) olan
-    /// dosya okunamaz, hosts hiç yazılamaz ve onarım şeridi sonsuza dek kalırdı. UTF-8
+    /// dosya okunamaz ve hosts hiç yazılamazdı — hiçbir alan adı oluşturulamazdı. UTF-8
     /// dosyalar da bozulmaz — çok baytlı karakterler yalnızca yorumlarda olabilir ve
     /// değişmeyen satırlar bayt bayt korunur; ad ve adresler zaten ASCII.
     static func decode(_ data: Data) -> String {
@@ -142,6 +142,33 @@ nonisolated enum HostsFile {
         return names.filter { !index.missing($0).isEmpty }
     }
 
+    /// `names` içinden kullanıcının BİLEREK ayırdıkları: satırı yoruma alınmış
+    /// (`#127.0.0.1 a.test` — canlı siteye bakmak için) ya da başka bir adrese yazılmış
+    /// (`10.0.0.7 a.test` — sanal makine) olanlar.
+    ///
+    /// Toplu tamamlama bunlara dokunmaz: kullanıcı canlı siteye baktığını sanırken yerel
+    /// kopyayı görürdü. Doğrudan istenen ad (`adding`) ise yine yazılır.
+    static func setAside(_ content: String, among names: [String]) -> Set<String> {
+        let wanted = Set(names.map { $0.lowercased() })
+        var out: Set<String> = []
+        for line in content.split(omittingEmptySubsequences: true,
+                                  whereSeparator: { $0 == "\n" || $0 == "\r\n" }) {
+            let bare = line.drop { $0 == " " || $0 == "\t" }
+            let commented = bare.first == "#"
+            let f = fields(of: bare.drop { $0 == "#" })
+            guard f.count > 1, let address = f.first.map(String.init), isAddress(address),
+                  commented || !loopbacks.contains(address) else { continue }
+            for name in f.dropFirst() where wanted.contains(name.lowercased()) { out.insert(name.lowercased()) }
+        }
+        return out
+    }
+
+    /// "# a.test için bkz. …" gibi bir AÇIKLAMA, yoruma alınmış bir eşleme değildir.
+    private static func isAddress(_ s: String) -> Bool {
+        var v4 = in_addr(), v6 = in6_addr()
+        return inet_pton(AF_INET, s, &v4) == 1 || inet_pton(AF_INET6, String(s.prefix { $0 != "%" }), &v6) == 1
+    }
+
     // MARK: - Dönüşüm
 
     /// İçeriği, `adding` adları eklenmiş ve `removing` adları çıkarılmış hâliyle döndürür.
@@ -197,23 +224,33 @@ nonisolated enum HostsFile {
         /// Hedefin dizini root'a ait değil ya da başkalarına yazılabilir — kök betiği
         /// zaten reddederdi; parola BOŞUNA sorulmasın diye önceden söylenir.
         case unsafeDir
-        /// Yazılacak: okunan baytların özeti, yeni baytlar ve onların özeti.
-        case write(oldHash: String, newData: Data, newHash: String)
+        /// Yazılacak: okunan baytların özeti, yeni baytlar ve onların özeti. `completed`:
+        /// istenenlerin YANINDA satırları tamamlanan adlar — kullanıcıya söylenir.
+        case write(oldHash: String, newData: Data, newHash: String, completed: [String])
     }
 
     /// - Parameter requireRootOwnedDir: kök betiğinin dizin denetimini parola istenmeden
     ///   ÖNCE, kullanıcı olarak da uygular. Yalnızca testler `false` verir (geçici
     ///   dizinler kullanıcıya aittir); betiğin kendi denetimi her durumda yerinde kalır.
+    /// - Parameter completing: dosya ZATEN yazılacaksa eksik satırları aynı yazımda
+    ///   tamamlanacak adlar. Tek başlarına yazım GEREKTİRMEZLER: `adding`/`removing` bir şey
+    ///   değiştirmiyorsa sonuç yine `.unchanged`dır ve parola sorulmaz. Kullanıcının bilerek
+    ///   ayırdığı adlar (`setAside`) tamamlanmaz.
     static func plan(path: String, adding: [String], removing: [String],
-                     requireRootOwnedDir: Bool = true) -> Plan {
+                     completing: [String] = [], requireRootOwnedDir: Bool = true) -> Plan {
         if requireRootOwnedDir && !isRootOwnedPrivateDir((path as NSString).deletingLastPathComponent) {
             return .unsafeDir
         }
         guard let (data, text) = read(path) else { return .unreadable }
-        let new = updating(text, adding: adding, removing: removing)
-        guard new != text else { return .unchanged }
-        guard let newData = encode(new) else { return .unencodable }
-        return .write(oldHash: sha256(data), newData: newData, newHash: sha256(newData))
+        let asked = updating(text, adding: adding, removing: removing)
+        guard asked != text else { return .unchanged }
+        // Çıkarılan ad buradan geri gelmesin: kaydı henüz "etkin" olabilir.
+        let removed = Set(removing.map { $0.lowercased() })
+        let missing = namesMissingAnyAddress(asked, names: completing.filter { !removed.contains($0.lowercased()) })
+        let aside   = missing.isEmpty ? [] : setAside(asked, among: missing)
+        let extra   = missing.filter { !aside.contains($0.lowercased()) }
+        guard let newData = encode(updating(asked, adding: extra, removing: [])) else { return .unencodable }
+        return .write(oldHash: sha256(data), newData: newData, newHash: sha256(newData), completed: extra)
     }
 
     /// Dizin root'a ait ve grup/diğerlerine yazılamaz mı? Kök betiğindeki

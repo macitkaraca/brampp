@@ -295,10 +295,9 @@ struct UpdatePromptView: View {
                 // Takas başlamadıysa uygulama ÇIKMAZ: arayüz eski hâline dönmeli,
                 // yoksa tüm düğmeler `swapping` yüzünden kilitli kalır ve pencerede
                 // basılabilecek hiçbir şey olmaz.
-                if !SelfUpdater.commitAndQuit(prepared, console: installer.console) {
-                    swapping = false
-                    swapError = loc.t("upd.selfFail.script")
-                }
+                let started = SelfUpdater.commitAndQuit(prepared, console: installer.console)
+                if started != true { swapping = false }
+                if started == false { swapError = loc.t("upd.selfFail.script") }
             case .failure(let err):
                 swapping = false
                 swapError = loc.t(SelfUpdater.messageKey(for: err))

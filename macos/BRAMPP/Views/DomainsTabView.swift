@@ -3,13 +3,6 @@ import Combine
 import AppKit
 import UniformTypeIdentifiers
 
-/// Onarım şeridinin ne zaman yeniden hesaplanacağı — bkz. `.task(id:)`.
-private struct HostsBannerKey: Equatable {
-    let names: [String]
-    let revision: Int
-    let activations: Int
-}
-
 // MARK: - Domains Tab
 
 struct DomainsTabView: View {
@@ -24,11 +17,6 @@ struct DomainsTabView: View {
     @State private var showDeleteAlert: Bool = false
     @State private var domainToDelete: Domain?
     @State private var searchText: String = ""
-    @State private var missingHosts: [String] = []
-    @State private var isRepairingHosts: Bool = false
-    /// Uygulama her öne geldiğinde artar — kullanıcı hosts'u elle düzenleyip döndüyse
-    /// şerit yeniden hesaplansın.
-    @State private var appActivations: Int = 0
 
     private var filteredDomains: [Domain] {
         guard !searchText.isEmpty else { return domainManager.domains }
@@ -39,22 +27,9 @@ struct DomainsTabView: View {
         VStack(spacing: 0) {
             toolbar
             Divider()
-            if !missingHosts.isEmpty { hostsRepairBanner }
             searchBar
             Divider()
             domainList
-        }
-        // Yeniden hesaplanır: etkin ad listesi değiştiğinde, BRAMPP hosts'u her yazdığında
-        // (`hostsRevision`) ve uygulama öne geldiğinde (elle düzenleme). Durum yoklamasının
-        // her `isRunning` değişiminde DEĞİL. Hesap ana iş parçacığı dışında; SwiftUI eski
-        // görevi iptal edip yenisini başlatır.
-        .task(id: HostsBannerKey(names: domainManager.domains.filter(\.isEnabled).map(\.name),
-                                 revision: domainManager.hostsRevision,
-                                 activations: appActivations)) {
-            missingHosts = await domainManager.missingHostsEntries()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            appActivations &+= 1
         }
         .sheet(isPresented: $showPortShare) {
             SharePortSheetView()
@@ -94,33 +69,6 @@ struct DomainsTabView: View {
         showAddSheet = true
     }
 
-    /// /etc/hosts'ta eksik giriş tespit edilince görünen onarım şeridi
-    private var hostsRepairBanner: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundColor(.orange)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(String(format: loc.t("dom.hostsMissing"), missingHosts.count))
-                    .font(.caption).fontWeight(.medium)
-                Text(missingHosts.joined(separator: ", "))
-                    .font(.caption2).foregroundColor(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
-            }
-            Spacer()
-            Button(isRepairingHosts ? loc.t("dom.repairing") : loc.t("dom.repair")) {
-                isRepairingHosts = true
-                Task {
-                    await domainManager.repairHosts()
-                    missingHosts = await domainManager.missingHostsEntries()
-                    isRepairingHosts = false
-                }
-            }
-            .controlSize(.small)
-            .disabled(isRepairingHosts)
-        }
-        .padding(.horizontal, 12).padding(.vertical, 6)
-        .background(Color.orange.opacity(0.1))
-    }
-
     private var toolbar: some View {
         HStack {
             Text(loc.t("dom.title")).font(.headline)
@@ -155,8 +103,8 @@ struct DomainsTabView: View {
 
     private var domainList: some View {
         ScrollView {
-            LazyVStack(spacing: 12) {
-                if searchText.isEmpty { LocalhostRowView() }
+            LazyVStack(spacing: 0) {
+                if searchText.isEmpty { LocalhostRowView().padding(.bottom, 12) }
 
                 if filteredDomains.isEmpty && !searchText.isEmpty {
                     VStack(spacing: 12) {
@@ -174,26 +122,43 @@ struct DomainsTabView: View {
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 40)
                 } else {
-                    ForEach(filteredDomains) { domain in
-                        DomainRowView(
-                            domain:       domain,
-                            onOpenApache: { domainManager.openInBrowser(domain, via: .apache,
-                                                                        httpPort:  serviceManager.currentApacheHTTPPort(),
-                                                                        httpsPort: serviceManager.currentApacheHTTPSPort()) },
-                            onOpenNginx:  { domainManager.openInBrowser(domain, via: .nginx,
-                                                                        httpPort:  serviceManager.currentNginxHTTPPort(),
-                                                                        httpsPort: serviceManager.currentNginxHTTPSPort()) },
-                            onFinder:   { domainManager.openInFinder(domain) },
-                            onConfig:   { domainManager.openConfig(domain) },
-                            onEdit:     { selectedEditDomain = domain },
-                            onErrorLog: { selectedLogDomain  = domain },
-                            onDelete:   { domainToDelete = domain; showDeleteAlert = true }
-                        )
+                    ForEach(SiteRow.rows(of: filteredDomains)) { row in
+                        VStack(spacing: 0) {
+                            if row.isSubdomain { Divider().padding(.leading, 56) }
+                            domainRow(row.domain).padding(.leading, row.isSubdomain ? 40 : 0)
+                        }
+                        .background {
+                            // Grubun kartı satır satır çizilir: komşu satıra bakan kenar taşırılıp kırpılır.
+                            let card = RoundedRectangle(cornerRadius: 10)
+                            card.fill(Color(NSColor.controlBackgroundColor))
+                                .overlay(card.strokeBorder(row.isSubdomain || !row.isLast ? Color(NSColor.separatorColor) : .clear))
+                                .padding(.top, row.isSubdomain ? -20 : 0)
+                                .padding(.bottom, row.isLast ? 0 : -20)
+                                .allowsHitTesting(false)    // `.clipped()` yalnızca çizimi kırpar
+                        }
+                        .clipped()
+                        .padding(.bottom, row.isLast ? 12 : 0)
                     }
                 }
             }
             .padding()
         }
+    }
+
+    private func domainRow(_ domain: Domain) -> some View {
+        DomainRowView(
+            domain:       domain,
+            onOpenApache: { domainManager.openInBrowser(domain, via: .apache,
+                                                        httpPort:  serviceManager.currentApacheHTTPPort(),
+                                                        httpsPort: serviceManager.currentApacheHTTPSPort()) },
+            onOpenNginx:  { domainManager.openInBrowser(domain, via: .nginx,
+                                                        httpPort:  serviceManager.currentNginxHTTPPort(),
+                                                        httpsPort: serviceManager.currentNginxHTTPSPort()) },
+            onFinder:   { domainManager.openInFinder(domain) },
+            onEdit:     { selectedEditDomain = domain },
+            onErrorLog: { selectedLogDomain  = domain },
+            onDelete:   { domainToDelete = domain; showDeleteAlert = true }
+        )
     }
 }
 
@@ -209,7 +174,6 @@ struct DomainRowView: View {
     let onOpenApache: () -> Void
     let onOpenNginx:  () -> Void
     let onFinder:     () -> Void
-    let onConfig:     () -> Void
     let onEdit:       () -> Void
     let onErrorLog:   () -> Void
     let onDelete:     () -> Void
@@ -225,57 +189,6 @@ struct DomainRowView: View {
     @State private var showShare:     Bool   = false
 
     /// Bu alan adı şu anda yayında mı — satırdaki simgenin rengi buna bağlı.
-    /// Proje klasöründe yapılabilecek işler — editörde aç, terminal, composer, npm.
-    ///
-    /// İçerik her açılışta yeniden hesaplanır: kullanıcı arada `composer.json` ekleyebilir
-    /// ya da bir editör kurabilir. Menü boşsa hiç gösterilmez.
-    @ViewBuilder
-    private var projectActionsMenu: some View {
-        let editors = ProjectActions.installedEditors { FileHelper.exists($0) }
-        let site = domain.sitePath
-        let pkgPath = "\(site)/package.json"
-        let tasks = ProjectActions.availableTasks(
-            hasComposerJSON: FileHelper.exists("\(site)/composer.json"),
-            packageJSON: FileHelper.readString(pkgPath),
-            composerInstalled: !PathConfig.composer.isEmpty,
-            npmInstalled: !PathConfig.npm.isEmpty)
-
-        Menu {
-            ForEach(editors) { e in
-                Button(String(format: loc.t("dom.act.openIn"), e.name)) {
-                    NSWorkspace.shared.open(
-                        [URL(fileURLWithPath: site)],
-                        withApplicationAt: URL(fileURLWithPath: "/Applications/\(e.bundleName).app"),
-                        configuration: NSWorkspace.OpenConfiguration())
-                }
-            }
-            Button(loc.t("dom.act.terminal")) {
-                TerminalHelper.runInNewWindow("cd \(Shell.quote(site)) && clear",
-                                              title: domain.name)
-            }
-            if !tasks.isEmpty {
-                Divider()
-                ForEach(tasks) { task in
-                    Button(task.label) {
-                        // Terminalde çalıştırılır: composer/npm dakikalarca sürebilir ve
-                        // çıktısı canlı görünmeli — sessiz bir arka plan işi olarak
-                        // koşturmak kullanıcıyı neyin olduğundan habersiz bırakırdı.
-                        TerminalHelper.runInNewWindow(
-                            "cd \(Shell.quote(site)) && "
-                            + task.command(npmBin: PathConfig.npm, composerBin: PathConfig.composer),
-                            title: "\(domain.name) — \(task.label)")
-                    }
-                }
-            }
-        } label: {
-            Image(systemName: "hammer")
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .frame(width: 22)
-        .help(loc.t("dom.act.menu"))
-    }
-
     private var isSharing: Bool {
         tunnelManager.tunnel(for: domain.name)?.isLive == true
     }
@@ -399,9 +312,6 @@ struct DomainRowView: View {
 
                 Button(action: onFinder)   { Image(systemName: "folder") }
                     .help(loc.t("dom.finder"))
-                projectActionsMenu
-                Button(action: onConfig)   { Image(systemName: "doc.text") }
-                    .help("VHost Config")
                 Button(action: onEdit)     { Image(systemName: "slider.horizontal.3") }
                     .help(loc.t("dom.settings"))
                 Button(action: onErrorLog) { Image(systemName: "exclamationmark.bubble") }
@@ -425,8 +335,7 @@ struct DomainRowView: View {
             .buttonStyle(.borderless)
         }
         .padding()
-        .background(Color(NSColor.controlBackgroundColor))
-        .cornerRadius(10)
+        .contentShape(Rectangle())      // sağ tık menüsü satırın boş yerinde de açılsın
         .task(id: "\(domain.name)|\(domain.isRunning)") {
             // PID dosyasını body dışında, durum değişince oku (senkron disk okuma body'den
             // çıktı). Ad da id'de: rename sonrası PID dosya yolu değişir — yalnız isRunning
@@ -449,7 +358,6 @@ struct DomainRowView: View {
             }
             Divider()
             Button(action: onFinder)   { Label(loc.t("dom.finder"), systemImage: "folder") }
-            Button(action: onConfig)   { Label("VHost Config", systemImage: "doc.text") }
             Button(action: onEdit)     { Label(loc.t("dom.settings"), systemImage: "slider.horizontal.3") }
             Button {
                 renameText  = domain.name

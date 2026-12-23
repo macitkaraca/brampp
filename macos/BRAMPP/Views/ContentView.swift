@@ -109,7 +109,9 @@ struct ContentView: View {
 struct BackupRestoreSheet: View {
     @EnvironmentObject var loc: Localizer
     @ObservedObject var manager: BackupRestoreManager
-    var onImport: () -> Void
+    /// Kayıtlar diske geldikten SONRA çağrılır: alan adı listesini tazeler ve etkin alan
+    /// adlarının /etc/hosts satırlarını ekler. `false` → satırlar eklenemedi.
+    var onImport: () async -> Bool
     @Environment(\.dismiss) private var dismiss
     @State private var entryToRestore: BackupRestoreManager.BackupEntry? = nil
     @State private var showRestoreConfirm: Bool = false
@@ -118,6 +120,9 @@ struct BackupRestoreSheet: View {
     @State private var showDeleteConfirm: Bool = false
     // İşlem sonucu — başarısızlık artık arayüzde YUTULMAZ
     @State private var resultMessage: ResultMessage? = nil
+    /// Geri yükleme/içe aktarma sonrası hosts adımı parola penceresini süresiz bekleyebilir;
+    /// o arada ikinci bir geri yükleme başlatılmasın.
+    @State private var isApplying: Bool = false
 
     /// Yedekleme/geri yükleme/silme sonucunu taşıyan uyarı içeriği.
     private struct ResultMessage: Identifiable {
@@ -133,7 +138,9 @@ struct BackupRestoreSheet: View {
                 Image(systemName: "externaldrive").foregroundColor(.accentColor)
                 Text(loc.t("backup.title")).font(.headline)
                 Spacer()
+                // Hosts adımı parolayı beklerken kapatılırsa sonuç hiç görünmezdi
                 Button(loc.t("common.close")) { dismiss() }
+                    .disabled(isApplying)
             }
             .padding()
 
@@ -172,6 +179,7 @@ struct BackupRestoreSheet: View {
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
+                                .disabled(isApplying)
 
                                 Button(role: .destructive) {
                                     entryToDelete = entry
@@ -225,11 +233,12 @@ struct BackupRestoreSheet: View {
                                 }
                                 .buttonStyle(.bordered)
                                 Button(action: {
-                                    manager.importDomains { onImport() }
+                                    manager.importDomains { applyRecords() }
                                 }) {
                                     Label(loc.t("cv.import"), systemImage: "square.and.arrow.down")
                                 }
                                 .buttonStyle(.bordered)
+                                .disabled(isApplying)
                             }
                         }
                         .padding(8)
@@ -287,11 +296,32 @@ struct BackupRestoreSheet: View {
     /// tümü ancak yeniden başlatınca geçerli olur, bu bilgi kaçırılmamalı.
     private func performRestore(_ entry: BackupRestoreManager.BackupEntry) {
         let ok = manager.restoreBackup(entry)
-        onImport()   // domain listesi her durumda tazelenir (kısmen geri yüklenmiş olabilir)
-        if ok {
-            show(title: loc.t("backup.resultOkTitle"), text: loc.t("backup.restoreOkMsg"))
-        } else {
-            show(title: loc.t("backup.resultFailTitle"), text: loc.t("backup.restoreFailMsg"))
+        applyRecords(failure: ok ? nil : loc.t("backup.restoreFailMsg"),
+                     success: loc.t("backup.restoreOkMsg"))
+    }
+
+    /// Gelen kayıtları uygular (liste + /etc/hosts), SONRA tek bir sonuç gösterir.
+    ///
+    /// Yedek hosts dosyasını geri KOYMAZ; yeni bir Mac'te satırların hiçbiri yoktur ve
+    /// eklenmezse geri yüklenen sitelerin tamamı "sunucu bulunamadı" verir. "Tamamlandı"
+    /// bu yüzden hosts adımının sonucunu bekler.
+    /// - Parameters:
+    ///   - failure: geri yükleme kısmen düştüyse metni. Liste ve hosts yine de uygulanır
+    ///     (domains.json gelmiş, başka bir dosya düşmüş olabilir) ama söylenecek İLK şey budur.
+    ///   - success: `nil` → başarıda sessiz (içe aktarma: gelen kayıtlar zaten listede görünür).
+    private func applyRecords(failure: String? = nil, success: String? = nil) {
+        isApplying = true
+        Task {
+            let hostsOK = await onImport()
+            isApplying = false
+            if let failure {
+                show(title: loc.t("backup.resultFailTitle"), text: failure)
+            } else if !hostsOK {
+                show(title: loc.t("dom.hostsFailed.title"),
+                     text: [success, loc.t("backup.hostsFailMsg")].compactMap { $0 }.joined(separator: "\n\n"))
+            } else if let success {
+                show(title: loc.t("backup.resultOkTitle"), text: success)
+            }
         }
     }
 

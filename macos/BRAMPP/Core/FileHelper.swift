@@ -108,6 +108,15 @@ struct FileHelper {
         return nil
     }
     
+    /// Dosyanın yalnızca SONU — boyutu ne olursa olsun. Okunamazsa boş.
+    static func readTail(_ path: String, bytes: UInt64) -> String {
+        guard let handle = FileHandle(forReadingAtPath: path) else { return "" }
+        defer { try? handle.close() }
+        let end = (try? handle.seekToEnd()) ?? 0
+        try? handle.seek(toOffset: end > bytes ? end - bytes : 0)
+        return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
+    }
+
     /// Data olarak oku
     static func readData(_ path: String) -> Data? {
         guard fm.fileExists(atPath: path) else { return nil }

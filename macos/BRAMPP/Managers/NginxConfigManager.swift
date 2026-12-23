@@ -194,14 +194,18 @@ enum NginxConfigManager {
         let logs     = PathConfig.nginxLogs
         let certPath = "\(PathConfig.localhostSSLDir)/cert.pem"
         let keyPath  = "\(PathConfig.localhostSSLDir)/key.pem"
+        // Gerekçe: `VHostTemplates.localBrowserOnly`. nginx `if`i iç konuma devretmez: `.php` konumuna da yazılır.
+        let localBrowserOnly = "allow 127.0.0.1; allow ::1; deny all; if ($brampp_outsider) { return 403; }"
 
         let adminerBlock = adminerAvailable ? """
 
         # ─── Adminer (tek dosyalı DB yöneticisi — MySQL + PostgreSQL) ─────
         location /adminer {
+            \(localBrowserOnly)
             alias \(PathConfig.adminerDir);
             index index.php;
             location ~ \\.php$ {
+                \(localBrowserOnly)
                 fastcgi_pass   127.0.0.1:\(phpPort);
                 fastcgi_index  index.php;
                 fastcgi_param  SCRIPT_FILENAME $request_filename;
@@ -236,9 +240,11 @@ enum NginxConfigManager {
         }
 
         location /phpmyadmin {
+            \(localBrowserOnly)
             alias \(pmaDir);
             index index.php;
             location ~ \\.php$ {
+                \(localBrowserOnly)
                 fastcgi_pass   127.0.0.1:\(phpPort);
                 fastcgi_index  index.php;
                 fastcgi_param  SCRIPT_FILENAME $request_filename;
@@ -264,6 +270,14 @@ http {
     sendfile        on;
     keepalive_timeout  65;
 
+    # Tünelden ya da yabancı bir adla gelen istek phpMyAdmin ve Adminer'e giremez.
+    map "$host:$http_cf_ray$http_x_forwarded_for" $brampp_outsider {
+        default      1;
+        localhost:   0;
+        127.0.0.1:   0;
+        "[::1]:"     0;
+    }
+
     # ─── localhost HTTP (\(httpPort)) ───────────────────────────────────────
     # default_server: Host eşleşmeyen istekler domain bloklarına düşmesin
     server {
@@ -285,9 +299,11 @@ http {
         }
 
         location /phpmyadmin {
+            \(localBrowserOnly)
             alias \(pmaDir);
             index index.php;
             location ~ \\.php$ {
+                \(localBrowserOnly)
                 fastcgi_pass   127.0.0.1:\(phpPort);
                 fastcgi_index  index.php;
                 fastcgi_param  SCRIPT_FILENAME $request_filename;

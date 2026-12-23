@@ -226,8 +226,8 @@ each domain is in the `url` field of the `list_domains` response — use that.
 - `create_domain` and `set_domain_enabled` write to `/etc/hosts`; that step **may ask for
   an administrator password inside the app**. For `create_domain` the hosts step comes
   FIRST: if it is declined, **nothing is created** — tell the user to check the BRAMPP
-  window and call the tool again. (`set_domain_enabled` still enables the domain; the
-  missing entry then shows in the repair banner on the Domains tab.)
+  window and call the tool again. (`set_domain_enabled` still enables the domain; its
+  reply then says the hosts entry is missing, and sending the same call again retries.)
 - Every change goes through the live managers; the BRAMPP window updates instantly.
 - If the database tools cannot reach MariaDB, start it first with `start_service`.
 - When something fails, the detailed reason is usually in the console: check `read_log`.

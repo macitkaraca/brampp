@@ -195,3 +195,27 @@ struct CaptionText: View {
             .foregroundColor(color)
     }
 }
+
+// MARK: - root Parolası Onayı
+
+extension View {
+    /// MariaDB root'un parolası var: kaldırılsın mı? Veritabanı sekmesi ve kurulum sihirbazı sorar.
+    func rootPasswordAlert(isPresented: Binding<Bool>, remove: @escaping () -> Void) -> some View {
+        modifier(RootPasswordAlert(isPresented: isPresented, remove: remove))
+    }
+}
+
+private struct RootPasswordAlert: ViewModifier {
+    @EnvironmentObject private var loc: Localizer
+    @Binding var isPresented: Bool
+    let remove: () -> Void
+
+    func body(content: Content) -> some View {
+        content.alert(loc.t("db.rootPassword.title"), isPresented: $isPresented) {
+            Button(loc.t("common.cancel"), role: .cancel) { }
+            Button(loc.t("db.rootPassword.remove"), role: .destructive, action: remove)
+        } message: {
+            Text(loc.t("db.rootPassword.msg"))
+        }
+    }
+}

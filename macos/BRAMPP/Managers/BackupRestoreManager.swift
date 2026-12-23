@@ -230,8 +230,11 @@ class BackupRestoreManager: BaseManager {
             }
         }
 
+        // hosts dosyası YERİNE KONMAZ: o günden sonra başka araçların (VPN, Docker) eklediği
+        // satırları silerdi. Alan adlarının satırlarını çağıran ekler
+        // (`DomainManager.writeHostsForEnabledDomains`).
         if FileHelper.exists("\(entry.path)/hosts-snapshot.txt") {
-            log(key: "log.backup.hostsManual", type: .info)
+            log(key: "log.backup.hostsNotCopied", type: .info)
         }
 
         // ── Uzlaştırma: yedekten SONRA eklenmiş domainlerin yetim config'leri ──

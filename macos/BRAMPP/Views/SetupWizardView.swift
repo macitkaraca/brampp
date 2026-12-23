@@ -91,14 +91,12 @@ struct SetupWizardView: View {
     @State private var mariaDBChecking: Bool = false
     /// MariaDB çalışıyor mu (mysqladmin ping)
     @State private var mariaDBFirstRunOk: Bool = false
-    /// MariaDB root TCP erişimi (mysql -u root -h 127.0.0.1)
+    /// root, TCP üzerinden parolasız bağlanabiliyor mu
     @State private var mariaDBRootAccessOk: Bool = false
-    /// root şifresi boş mu
-    @State private var mariaDBRootNoPassword: Bool = false
-    /// root auth plugin mysql_native_password mı
-    @State private var mariaDBRootNativeAuth: Bool = false
     /// MariaDB test veritabanı silindi mi
     @State private var mariaDBTestDbRemoved: Bool = false
+    /// root'un parolası var — kaldırılsın mı diye soruluyor
+    @State private var isAskingRootPassword = false
 
     enum Step: Int, CaseIterable {
         case welcome = 0, packages, configure, complete
@@ -128,6 +126,9 @@ struct SetupWizardView: View {
         }
         .onChange(of: mkcertManager.isInstalling) { _, installing in
             if installing { showMkcertLog = true }
+        }
+        .rootPasswordAlert(isPresented: $isAskingRootPassword) {
+            Task { await firstRunAndConfigureMariaDB(removingPassword: true) }
         }
         .sheet(isPresented: $showMkcertLog) {
             MkcertInstallProgressSheet(manager: mkcertManager, isPresented: $showMkcertLog)
@@ -600,21 +601,9 @@ struct SetupWizardView: View {
                 isComplete: mariaDBRootAccessOk
             ),
             SetupCheckItem(
-                id: "mariadb-root-nopass",
-                title: loc.t("wiz.i.mariadb-root-nopass"),
-                detail: "authentication_string boş olmalı",
-                isComplete: mariaDBRootNoPassword
-            ),
-            SetupCheckItem(
-                id: "mariadb-root-native",
-                title: loc.t("wiz.i.mariadb-root-native"),
-                detail: "plugin = mysql_native_password",
-                isComplete: mariaDBRootNativeAuth
-            ),
-            SetupCheckItem(
                 id: "mariadb-test-db",
                 title: loc.t("wiz.i.mariadb-test-db"),
-                detail: "SHOW DATABASES LIKE 'test' — varsayılan test DB silinir (varsa)",
+                detail: loc.t("wiz.d.mariadb-test-db"),
                 isComplete: mariaDBTestDbRemoved
             )
         ]
@@ -667,36 +656,25 @@ struct SetupWizardView: View {
         return (blowfishOk, hostOk, allowOk)
     }
 
-    /// MariaDB root TCP erişimini async olarak kontrol eder — view body'i bloklamaz.
-    private func checkMariaDBRootTCPAccessAsync() async {
-        let result = await Shell.bashAsync("mysql --no-defaults -u root --password= -h 127.0.0.1 --connect-timeout=3 -e 'SELECT 1' 2>/dev/null")
-        mariaDBRootAccessOk = result.isSuccess
+    /// Kurulumun oluşturduğu boş 'test' veritabanı duruyor mu? Sorgulanamıyorsa madde tamamlanmış sayılmaz.
+    private func checkMariaDBTestDbAsync() async {
+        guard case .success(let client) = await MySQLClient.connect() else { mariaDBTestDbRemoved = false; return }
+        mariaDBTestDbRemoved = await client.hasEmptyTestDatabase() == false
     }
 
-    /// MariaDB 'test' veritabanının var olup olmadığını kontrol eder.
-    private func checkMariaDBTestDbAsync() async {
-        // -N: sütun başlığını atla — başlık "Database (test)" içinde 'test' geçtiğinden
-        // substring kontrolü DB silinmiş olsa bile daima "silinmemiş" raporluyordu.
-        // 'CONN_OK' işaret satırı: bağlantı gerçekten kurulduysa çıktıda görünür — böylece
-        // "bağlanamadı" (mysql yok/başlamamış) durumu yanlışlıkla "test silinmiş" sayılmaz.
-        // root TCP erişimi yoksa unix socket ile dene.
-        let query = "SELECT 'CONN_OK'; SHOW DATABASES LIKE 'test';"
-        let check = await Shell.bashAsync(
-            "mysql -N -u root -h 127.0.0.1 --connect-timeout=3 -e \"\(query)\" 2>/dev/null || " +
-            "mysql -N -u root --connect-timeout=3 -e \"\(query)\" 2>/dev/null"
-        )
-        let lines = check.output
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-
-        let connected = lines.contains("CONN_OK")
-        guard connected else {
-            // Bağlantı kurulamadı → durum belirsiz; "silindi" DEME (yanlış pozitif önlenir)
-            mariaDBTestDbRemoved = false
-            return
+    /// MariaDB yanıt vermiyorsa başlatır ve yanıt verene kadar bekler.
+    private func ensureMariaDBRunning() async -> Bool {
+        func isAlive() async -> Bool {
+            let ping = await Shell.brewBashAsync("mysqladmin -u \(NSUserName()) ping 2>/dev/null || mysqladmin ping 2>/dev/null")
+            return ping.output.contains("alive") || ping.isSuccess
         }
-        let dbExists = lines.contains("test")
-        mariaDBTestDbRemoved = !dbExists
+        if await isAlive() { return true }
+        _ = await Shell.brewBashAsync("\(Shell.brewBin) services run mariadb 2>&1")
+        for _ in 0..<8 {
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            if await isAlive() { return true }
+        }
+        return false
     }
 
     /// Yapılandırma adımına girildiğinde MariaDB'yi otomatik başlatır ve tüm adımları sırayla kontrol eder.
@@ -708,90 +686,30 @@ struct SetupWizardView: View {
         mariaDBChecking = true
         defer { mariaDBChecking = false }
 
-        let currentUser = NSUserName()
-
         // 1) MariaDB çalışıyor mu — çalışmıyorsa otomatik başlat
-        let ping = await Shell.brewBashAsync("mysqladmin -u \(currentUser) ping 2>/dev/null || mysqladmin ping 2>/dev/null")
-        if ping.output.contains("alive") || ping.isSuccess {
-            mariaDBFirstRunOk = true
-        } else {
-            _ = await Shell.brewBashAsync("\(Shell.brewBin) services run mariadb 2>&1")
-            var started = false
-            for _ in 0..<8 {
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
-                let check = await Shell.brewBashAsync("mysqladmin -u \(currentUser) ping 2>/dev/null || mysqladmin ping 2>/dev/null")
-                if check.output.contains("alive") || check.isSuccess { started = true; break }
-            }
-            mariaDBFirstRunOk = started
-        }
+        mariaDBFirstRunOk = await ensureMariaDBRunning()
         configRefreshTrigger.toggle()
 
         guard mariaDBFirstRunOk else { return }
 
-        // 2) root TCP erişimi — mysql -u root -h 127.0.0.1
-        await checkMariaDBRootTCPAccessAsync()
+        // 2) root TCP erişimi
+        mariaDBRootAccessOk = await MySQLClient.isRootOpen()
         configRefreshTrigger.toggle()
 
-        // 3) root şifresi ve auth plugin kontrolü — mysql.global_priv veya mysql.user tablosundan sorgula
-        await checkMariaDBRootAuthAsync()
-        configRefreshTrigger.toggle()
-
-        // 4) test veritabanı varlığı — SHOW DATABASES
+        // 3) boş test veritabanı
         await checkMariaDBTestDbAsync()
         configRefreshTrigger.toggle()
     }
 
-    /// root kullanıcısının TCP + boş şifre ile erişilebilirliğini kontrol eder.
-    ///
-    /// Not: Eski `mysql.global_priv ... \G` sorgusu güvenilmezdi — `global_priv` tablosunda
-    /// `plugin`/`authentication_string` sütunları yoktur (JSON `Priv` kolonu vardır) ve `-N`
-    /// bayrağı `\G` etiketlerini sildiğinden ayrıştırma her zaman başarısızdı. Bunun yerine
-    /// doğrudan TCP bağlantısı test edilir: unix_socket auth TCP üzerinden çalışmadığından,
-    /// TCP + boş şifre ile bağlanabilmek hem "şifresiz" hem "native auth" anlamına gelir —
-    /// phpMyAdmin/VS Code gibi araçların ihtiyacı tam olarak budur.
-    private func checkMariaDBRootAuthAsync() async {
-        let tcpTest = await Shell.bashAsync("mysql --no-defaults -u root --password= -h 127.0.0.1 --connect-timeout=3 -e 'SELECT 1' 2>/dev/null")
-        mariaDBRootNoPassword = tcpTest.isSuccess
-        mariaDBRootNativeAuth  = tcpTest.isSuccess
-    }
-
-    /// MariaDB 'test' veritabanını siler (varsa). root TCP erişimi yapılandırıldıktan sonra çağrılmalıdır.
+    /// Kurulumun oluşturduğu 'test' veritabanını BOŞSA siler.
     private func dropMariaDBTestDb() async {
-        consoleOutput.append("🔍 'test' veritabanı kontrol ediliyor...")
-        // CONN_OK işaret satırı + -N + unix-socket yedeği — checkMariaDBTestDbAsync ile AYNI ölçüt.
-        // Eskiden yalnızca çıktıda "test" aranıyordu: bağlantı HİÇ kurulamadığında çıktı boş
-        // geldiğinden "zaten yok" sanılıp adım YANLIŞLIKLA tamamlanmış işaretleniyordu.
-        let query = "SELECT 'CONN_OK'; SHOW DATABASES LIKE 'test';"
-        let check = await Shell.bashAsync(
-            "mysql -N -u root -h 127.0.0.1 --connect-timeout=3 -e \"\(query)\" 2>/dev/null || " +
-            "mysql -N -u root --connect-timeout=3 -e \"\(query)\" 2>/dev/null"
-        )
-        let lines = check.output
-            .components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-
-        guard lines.contains("CONN_OK") else {
-            consoleOutput.append("❌ MariaDB'ye bağlanılamadı — 'test' veritabanı durumu doğrulanamadı")
-            mariaDBTestDbRemoved = false
-            return
-        }
-        guard lines.contains("test") else {
-            consoleOutput.append("✅ 'test' veritabanı zaten yok")
-            mariaDBTestDbRemoved = true
-            return
-        }
-        consoleOutput.append("🗑️  'test' veritabanı siliniyor...")
-        let dropResult = await Shell.bashAsync(
-            "mysql -u root -h 127.0.0.1 --connect-timeout=3 -e \"DROP DATABASE IF EXISTS \\`test\\`;\" 2>/dev/null || " +
-            "mysql -u root --connect-timeout=3 -e \"DROP DATABASE IF EXISTS \\`test\\`;\" 2>/dev/null"
-        )
-        if dropResult.isSuccess || dropResult.exitCode == 0 {
-            consoleOutput.append("✅ 'test' veritabanı silindi")
-            mariaDBTestDbRemoved = true
-        } else {
-            consoleOutput.append("❌ 'test' veritabanı silinemedi: \(dropResult.error.isEmpty ? dropResult.output : dropResult.error)")
-            mariaDBTestDbRemoved = false
-        }
+        await checkMariaDBTestDbAsync()
+        guard !mariaDBTestDbRemoved, case .success(let client) = await MySQLClient.connect(),
+              await client.hasEmptyTestDatabase() == true else { return }
+        let r = await client.run(.data(Data("DROP DATABASE test;\n".utf8)), timeout: 30)
+        mariaDBTestDbRemoved = r.isSuccess
+        consoleOutput.append(r.isSuccess ? "✅ Boş 'test' veritabanı silindi"
+                                         : "❌ 'test' veritabanı silinemedi: \(SQLGate.mysqlError(r.error))")
     }
 
     private var php83FpmConfigPath: String {
@@ -1485,84 +1403,31 @@ struct SetupWizardView: View {
         }
     }
     
-    /// MariaDB'yi başlatır, ardından root kullanıcısını ayarlar ve test DB'yi siler.
-    private func firstRunAndConfigureMariaDB() async {
-        let currentUser = NSUserName()
+    /// MariaDB'yi başlatır, ardından root kullanıcısını ayarlar ve boş test DB'yi siler.
+    private func firstRunAndConfigureMariaDB(removingPassword: Bool = false) async {
+        consoleOutput.append("🔧 MariaDB root@localhost yapılandırılıyor...")
+        // Eski ölçüme güvenilmez: sunucu arada durmuş olabilir.
+        mariaDBFirstRunOk = await ensureMariaDBRunning()
+        guard mariaDBFirstRunOk else { consoleOutput.append("❌ MariaDB başlatılamadı"); return }
 
-        if !mariaDBFirstRunOk {
-            consoleOutput.append("🔧 MariaDB çalıştırılıyor...")
-            _ = await Shell.brewBashAsync("\(Shell.brewBin) services run mariadb 2>&1")
-            var started = false
-            for _ in 0..<8 {
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
-                let check = await Shell.brewBashAsync("mysqladmin -u \(currentUser) ping 2>/dev/null || mysqladmin ping 2>/dev/null")
-                if check.output.contains("alive") || check.isSuccess { started = true; break }
-            }
-            if started {
-                mariaDBFirstRunOk = true
-                consoleOutput.append("✅ MariaDB çalıştırıldı")
-            } else {
-                consoleOutput.append("❌ MariaDB başlatılamadı")
-                return
-            }
+        switch await serviceManager.configureMariaDBRoot(removingPassword: removingPassword) {
+        case .open:
+            consoleOutput.append("✅ MariaDB root@localhost parolasız girişe ayarlandı")
+        case .hasPassword:
+            consoleOutput.append("ℹ️  root'un parolası var, dokunulmadı")
+            isAskingRootPassword = true
+        case .failed(let message):
+            consoleOutput.append("❌ MariaDB root@localhost yapılandırılamadı: \(message)")
         }
 
-        await configureMariaDBRoot()
+        mariaDBRootAccessOk = await MySQLClient.isRootOpen()
+        await dropMariaDBTestDb()
+        configRefreshTrigger.toggle()
     }
 
     /// brew progress bar satırı mı? ("#####  50%" gibi)
     private func isProgressBar(_ line: String) -> Bool {
         line.contains("#") && line.contains("%")
-    }
-
-    /// MariaDB root@localhost'u mysql_native_password (boş şifre) ile yapılandırır.
-    /// Homebrew MariaDB unix_socket auth kullanır; TCP bağlantısı için (phpMyAdmin, VS Code vb.) bu adım gereklidir.
-    private func configureMariaDBRoot() async {
-        let currentUser = NSUserName()
-        consoleOutput.append("🔧 MariaDB root@localhost yapılandırılıyor...")
-
-        let ping = await Shell.brewBashAsync("mysqladmin -u \(currentUser) ping 2>/dev/null || mysqladmin ping 2>/dev/null")
-        let wasRunning = ping.output.contains("alive") || ping.isSuccess
-
-        if !wasRunning {
-            consoleOutput.append("ℹ️  MariaDB çalışmıyor — geçici olarak başlatılıyor...")
-            _ = await Shell.brewBashAsync("\(Shell.brewBin) services run mariadb 2>&1")
-            var started = false
-            for _ in 0..<5 {
-                try? await Task.sleep(nanoseconds: 1_500_000_000)
-                let check = await Shell.brewBashAsync("mysqladmin -u \(currentUser) ping 2>/dev/null || mysqladmin ping 2>/dev/null")
-                if check.output.contains("alive") || check.isSuccess { started = true; break }
-            }
-            guard started else {
-                consoleOutput.append("❌ MariaDB başlatılamadı — yapılandırma atlanıyor")
-                return
-            }
-            consoleOutput.append("✅ MariaDB başlatıldı")
-        }
-
-        let sql = "GRANT ALL PRIVILEGES ON *.* TO 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('') WITH GRANT OPTION; FLUSH PRIVILEGES;"
-        let fix = await Shell.brewBashAsync("mysql -u \(currentUser) -e \"\(sql)\" 2>&1")
-        if fix.isSuccess || fix.exitCode == 0 {
-            consoleOutput.append("✅ MariaDB root@localhost yapılandırıldı — root / boş şifre ile TCP bağlantısı açık")
-        } else {
-            let fix2 = await Shell.brewBashAsync("mysql -e \"\(sql)\" 2>&1")
-            if fix2.isSuccess || fix2.exitCode == 0 {
-                consoleOutput.append("✅ MariaDB root@localhost yapılandırıldı")
-            } else {
-                consoleOutput.append("❌ MariaDB root@localhost yapılandırılamadı: \(fix.error.isEmpty ? fix.output : fix.error)")
-                consoleOutput.append("ℹ️  Terminalde: mysql -u \(currentUser) -e \"\(sql)\"")
-            }
-        }
-
-        await checkMariaDBRootTCPAccessAsync()
-        await checkMariaDBRootAuthAsync()
-        await dropMariaDBTestDb()
-        configRefreshTrigger.toggle()
-
-        if !wasRunning {
-            _ = await Shell.brewBashAsync("\(Shell.brewBin) services stop mariadb 2>&1")
-            consoleOutput.append("ℹ️  MariaDB durduruldu (geçici başlatılmıştı)")
-        }
     }
 
     /// phpMyAdmin yapılandırması: extra/phpmyadmin.conf oluştur, httpd.conf'a include ekle, config.inc.php yaz/yamala.

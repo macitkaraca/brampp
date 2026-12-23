@@ -567,7 +567,10 @@ class AppState: ObservableObject {
         // Varsayılan localhost vhost'u garanti et — Host eşleşmeyen isteklerin
         // (localhost/phpmyadmin gibi) domain vhost'larına düşmesini önler.
         // ORTAK YAPILANDIRMAYA YAZAR: ikincil süreç Apache'nin vhost dizinine dokunmaz.
-        if mayMutate { domainManager.ensureApacheDefaultVHost() }
+        if mayMutate {
+            domainManager.ensureApacheDefaultVHost()
+            Task { await domainManager.restrictDatabaseTools() }
+        }
         serviceManager.refreshStatus()
         domainManager.refreshStatus()
         phpExtensionManager.loadExtensions()
@@ -945,9 +948,18 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
     // MARK: Gerçek çıkış (menubar, ⌘Q, dock özel menüsü)
 
     func realQuit(stopServices: Bool = false) {
+        // Soru `terminate`ten ÖNCE: çıkış isteği geçtiği an açık ilerleme sayfası kapanır ve kullanıcı
+        // "İptal" dese de geri gelmez.
+        guard appStateRef?.serviceManager.confirmQuit() != false else { return }
         realQuitRequested = true
-        guard stopServices else {
+        // Açık bir pencere sayfası (kurulum ilerlemesi) `terminate`i SESSİZCE yutar: servisler durur,
+        // uygulama açık kalırdı. Kararı `applicationShouldTerminate` versin.
+        func terminate() {
+            NSApp.windows.forEach { $0.preventsApplicationTerminationWhenModal = false }
             NSApp.terminate(nil)
+        }
+        guard stopServices else {
+            terminate()
             return
         }
         // Çıkış öncesi hazırlık: auto-refresh timer'ını durdur + persist'i kilitle.
@@ -960,11 +972,11 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
         DispatchQueue.global(qos: .userInitiated).async {
             // `--all` DEĞİL: yalnızca BRAMPP'in yönettiği çalışan servisler durdurulur —
             // kullanıcının kendi başlattığı diğer brew servisleri etkilenmemeli.
-            let ids = ServiceManager.readLastRunningIds()
+            let ids = ServiceManager.readLastRunningIds().map(Shell.formula)
             if !ids.isEmpty {
                 _ = Shell.bash("\(PathConfig.brew) services stop \(ids.joined(separator: " ")) 2>/dev/null")
             }
-            DispatchQueue.main.async { NSApp.terminate(nil) }
+            DispatchQueue.main.async { terminate() }
         }
     }
 
@@ -1026,6 +1038,10 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
             // (uygulama YAŞAMAYA DEVAM ediyor; tüneller de açık kalır)
             mainWindow?.orderOut(nil)
             NSApp.setActivationPolicy(.accessory)
+            return .terminateCancel
+        }
+        guard appStateRef?.serviceManager.confirmQuit() != false else {
+            realQuitRequested = false
             return .terminateCancel
         }
         // BU SÜRECİN açtığı her tünel yerel siteyi internete çıkarıyor; süreç ölürken

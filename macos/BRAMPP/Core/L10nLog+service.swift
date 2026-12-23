@@ -49,19 +49,20 @@ extension L10n {
         "log.brew.checked":
             ["tr": "Homebrew denetimi: %@ paket güncellenebilir (%@ tanesi BRAMPP'ın yönettiği)",
              "en": "Homebrew check: %@ packages can be upgraded (%@ of them managed by BRAMPP)"],
+        // %@ = brew'un hatası
+        "log.brew.checkFailed":
+            ["tr": "Homebrew denetimi eksik kaldı, yeni sürümlerin hepsi görünmüyor olabilir: %@",
+             "en": "The Homebrew check is incomplete, some new versions may not be shown: %@"],
         // %@ = paket listesi
         "log.brew.upgrading":
             ["tr": "$ brew upgrade %@", "en": "$ brew upgrade %@"],
-        // %@ = paket sayısı
+        // %@ = paket listesi
         "log.brew.upgraded":
-            ["tr": "✅ %@ paket güncellendi", "en": "✅ %@ packages upgraded"],
-        // %@ = hata çıktısı
+            ["tr": "✅ Güncellendi: %@", "en": "✅ Upgraded: %@"],
+        // %@ = paket listesi
         "log.brew.upgradeFailed":
-            ["tr": "❌ Güncelleme başarısız: %@", "en": "❌ Upgrade failed: %@"],
-        // %@ = servis adı
-        "log.brew.restarting":
-            ["tr": "%@ yükseltildi — çalışan süreç eskisini tuttuğu için yeniden başlatılıyor",
-             "en": "%@ was upgraded — restarting it because the running process still holds the old binary"],
+            ["tr": "❌ Güncelleme tamamlanamadı: %@ — ayrıntı güncelleme penceresinde",
+             "en": "❌ Upgrade not completed: %@ — see the upgrade window for details"],
         "log.svc.statusChecking":
             ["tr": "Servis durumları kontrol ediliyor...",
              "en": "Checking service statuses…"],
@@ -352,11 +353,11 @@ extension L10n {
             ["tr": "MariaDB başlatıldı",
              "en": "MariaDB started"],
         "log.svc.mariadbRootConfiguredTCP":
-            ["tr": "MariaDB root@localhost yapılandırıldı — root / boş şifre ile TCP bağlantısı açık",
-             "en": "MariaDB root@localhost configured — TCP access open with user root and an empty password"],
-        "log.svc.mariadbRootConfigured":
-            ["tr": "MariaDB root@localhost yapılandırıldı",
-             "en": "MariaDB root@localhost configured"],
+            ["tr": "MariaDB root@localhost parolasız girişe ayarlandı",
+             "en": "MariaDB root@localhost now signs in without a password"],
+        "log.svc.mariadbRootPasswordKept":
+            ["tr": "MariaDB root'un parolası var, dokunulmadı — phpMyAdmin'e bu parolayla girebilirsiniz",
+             "en": "MariaDB root has a password and was left as is — sign in to phpMyAdmin with that password"],
         // %@ = hata açıklaması
         "log.svc.mariadbRootConfigureFailed":
             ["tr": "MariaDB root@localhost yapılandırılamadı: %@",

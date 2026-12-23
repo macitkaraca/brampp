@@ -4,6 +4,7 @@ import AppKit
 struct ServicesTabView: View {
     @EnvironmentObject var loc: Localizer
     @EnvironmentObject var serviceManager: ServiceManager
+    @EnvironmentObject var brewUpdates: BrewUpdatesManager
 
     enum SortOption: String, CaseIterable {
         case category = "Kategori"
@@ -127,12 +128,43 @@ struct ServicesTabView: View {
     }
     
     private var legendView: some View {
-        HStack(spacing: 20) {
+        HStack(spacing: 14) {
             LegendItemView(color: .green, text: loc.t("svc.running"))
             LegendItemView(color: .red, text: loc.t("menu.stopped"))
             LegendItemView(color: .blue, text: loc.t("svc.installedState"))
             LegendItemView(color: .gray, text: loc.t("svc.notInstalled"))
-        }.font(.caption).padding()
+            Spacer(minLength: 0)
+            updateStatus
+            // Yalnızca elle: arka planda denetim yapılmaz.
+            Button(action: { Task { await brewUpdates.check(services: serviceManager.services) } }) {
+                if brewUpdates.isChecking {
+                    HStack(spacing: 5) {
+                        ProgressView().controlSize(.mini)
+                        Text(loc.t("set.updates.checking"))
+                    }
+                } else {
+                    Label(loc.t("svc.upd.check"), systemImage: "arrow.up.circle")
+                }
+            }
+            .buttonStyle(.bordered).controlSize(.small).fixedSize()
+            .disabled(brewUpdates.isBusy || serviceManager.isInstalling || !Shell.isBrewInstalled)
+            .help(loc.t("svc.upd.checkHelp"))
+        }
+        .font(.caption).padding(.horizontal).padding(.vertical, 10)
+    }
+
+    /// Son denetimin sonucu. Liste yenilenemediyse "güncel" DENMEZ.
+    @ViewBuilder
+    private var updateStatus: some View {
+        if let error = brewUpdates.checkError {
+            Label(loc.t("svc.upd.failed"), systemImage: "exclamationmark.triangle.fill")
+                .foregroundColor(.orange).lineLimit(1).help(error)
+        } else if let last = brewUpdates.lastCheck {
+            let count = brewUpdates.byService.count
+            Text(count == 0 ? loc.t("svc.upd.none") : String(format: loc.t("svc.upd.count"), count))
+                .foregroundColor(.secondary).lineLimit(1)
+                .help(String(format: loc.t("diag.lastRun"), last.formatted(date: .omitted, time: .shortened)))
+        }
     }
 }
 
@@ -181,7 +213,11 @@ struct ServiceRowView: View {
     @EnvironmentObject var loc: Localizer
     @EnvironmentObject var serviceManager: ServiceManager
     @EnvironmentObject var tunnelManager: TunnelManager
+    @EnvironmentObject var brewUpdates: BrewUpdatesManager
     let service: Service
+
+    @State private var upgradePlan: BrewUpdates.Plan?
+    @State private var isPreparing = false
 
     @State private var showApacheConfig    = false
     @State private var showNginxConfig     = false
@@ -237,8 +273,9 @@ struct ServiceRowView: View {
                     CaptionText("v\(v)")
                 }
             }
-            Spacer()
-            actionButtons
+            updateBadge
+            Spacer(minLength: 0)
+            actionButtons.layoutPriority(1)     // dar pencerede düğmeler değil, rozet kısalır
             // cloudflared satırında "tüm paylaşımları durdur". Ölçüt `activeCount`
             // DEĞİL `stoppableCount`: adres beklenirken (.starting) tünel çoktan
             // ayaktadır ve bu bekleme 45 saniyeye kadar sürebilir — tam da vazgeçmek
@@ -312,6 +349,7 @@ struct ServiceRowView: View {
             NginxPortConfigView(isPresented: $showNginxConfig)
                 .environmentObject(serviceManager)
         }
+        .brewUpgradeSheet($upgradePlan, brew: brewUpdates, serviceManager: serviceManager)
         // Veri SİLMEYEN kaldırmalar: basit iki düğmeli uyarı (değişmedi).
         .alert(uninstallAlertTitle, isPresented: $showUninstallAlert) {
             Button(loc.t("svc.uninstall"), role: .destructive) { serviceManager.uninstallService(service) }
@@ -336,6 +374,55 @@ struct ServiceRowView: View {
                 onConfirm: { serviceManager.uninstallService(service) }
             )
         }
+    }
+
+    // MARK: - Yeni sürüm
+
+    /// Son denetimde bulunan sürüm; o arada başka yoldan kurulduysa artık gösterilmez.
+    private var pendingUpdate: BrewUpdates.Package? {
+        guard service.status != .notInstalled, let p = brewUpdates.byService[service.id],
+              p.latest != service.version else { return nil }
+        return p
+    }
+
+    @ViewBuilder
+    private var updateBadge: some View {
+        if isPreparing {
+            ProgressView().controlSize(.small)
+        } else if let p = pendingUpdate {
+            let isUpdate = BrewUpdates.staysOnLine(service, version: p.latest)
+            badge(isUpdate ? String(format: loc.t("svc.upd.badge"), p.latest) : loc.t("svc.upd.moved"),
+                  short: isUpdate ? "↑ \(p.latest)" : "↑", color: isUpdate ? .blue : .orange,
+                  help: isUpdate ? String(format: loc.t("svc.upd.badgeHelp"), p.current, p.latest)
+                                 : String(format: loc.t("svc.upd.movedHelp"), service.name)) {
+                await brewUpdates.plan([p.name], serviceManager: serviceManager)
+            }
+        } else if service.id == "mariadb", serviceManager.mariaDBTablesOutdated {
+            badge(loc.t("svc.upd.tables"), short: "↑", color: .orange, help: loc.t("svc.upd.tablesHelp")) {
+                await brewUpdates.tablesPlan()
+            }
+        }
+    }
+
+    /// Rozete basmak hiçbir şeyi değiştirmez: planı hazırlar ve onay penceresini açar.
+    private func badge(_ title: String, short: String, color: Color, help: String,
+                       plan: @escaping () async -> BrewUpdates.Plan?) -> some View {
+        Button {
+            isPreparing = true
+            Task { upgradePlan = await plan(); isPreparing = false }
+        } label: {
+            ViewThatFits(in: .horizontal) {
+                ForEach([title, short], id: \.self) {
+                    Text($0).font(.caption).lineLimit(1)
+                        .padding(.horizontal, 8).padding(.vertical, 2)
+                        .background(Capsule().fill(color.opacity(0.13)))
+                }
+            }
+            .foregroundColor(color)
+        }
+        .buttonStyle(.plain)
+        .disabled(brewUpdates.isBusy || serviceManager.isInstalling)
+        .help(help).accessibilityLabel(title)       // dar pencerede yazı yalnızca "↑"
     }
 
     // MARK: - Kaldırma onayı
@@ -759,9 +846,6 @@ struct InstallationProgressSheet: View {
                     Text(serviceManager.installationTitle)
                         .font(.headline)
                     Spacer()
-                    Text(serviceManager.installationTitle.contains("Kaldır") ? "Kaldırılıyor..." : "Kuruluyor...")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
                 } else {
                     // Sonuç AÇIKÇA okunur. `installationLog.contains("✅")` gövdedeki
                     // ARA adım tiklerini bütünün başarısı sanıyordu: açıkça iptal
@@ -875,5 +959,6 @@ struct InstallationProgressSheet: View {
     ServicesTabView()
         .environmentObject(ServiceManager(consoleStore: ConsoleStore()))
         .environmentObject(TunnelManager(consoleStore: ConsoleStore()))
+        .environmentObject(BrewUpdatesManager(consoleStore: ConsoleStore()))
         .environmentObject(Localizer.shared)
 }

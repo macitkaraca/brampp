@@ -13,6 +13,8 @@ struct BrewUpdatesSettingsView: View {
     /// zaman yönetilen paketlerdir, kalanı bağlam.
     @State private var showRelated = false
     @State private var showOther = false
+    @State private var plan: BrewUpdates.Plan?
+    @State private var showProgress = false
 
     var body: some View {
         Form {
@@ -29,7 +31,12 @@ struct BrewUpdatesSettingsView: View {
                                            : loc.t("set.updates.check.btn")) {
                         Task { await brew.check(services: serviceManager.services) }
                     }
-                    .disabled(brew.isChecking || brew.isUpgrading || !Shell.isBrewInstalled)
+                    .disabled(brew.isBusy || serviceManager.isInstalling || !Shell.isBrewInstalled)
+                }
+                if let error = brew.checkError {
+                    Label(String(format: loc.t("set.brew.checkFailed"), error), systemImage: "exclamationmark.triangle.fill")
+                        .font(.caption).foregroundColor(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
                 if let t = brew.lastCheck {
                     Text(String(format: loc.t("diag.lastRun"),
@@ -40,7 +47,7 @@ struct BrewUpdatesSettingsView: View {
                 Label(loc.t("set.brewUpdates.header"), systemImage: "arrow.triangle.2.circlepath")
             }
 
-            if brew.lastCheck != nil, !brew.hasAnything {
+            if brew.lastCheck != nil, brew.checkError == nil, !brew.hasAnything {
                 Section {
                     Label(loc.t("set.updates.upToDate"), systemImage: "checkmark.circle.fill")
                         .font(.caption).foregroundColor(.green)
@@ -72,16 +79,13 @@ struct BrewUpdatesSettingsView: View {
                         Button(loc.t("set.brew.selectManaged")) {
                             brew.selection = Set(brew.managed.map(\.name))
                         }
-                        .disabled(brew.managed.isEmpty || brew.isUpgrading)
+                        .disabled(brew.managed.isEmpty || brew.isBusy)
                         Button(brew.isUpgrading ? loc.t("set.brew.upgrading")
                                                 : loc.t("set.brew.upgradeSelected")) {
-                            Task {
-                                await brew.upgradeSelected(services: serviceManager.services,
-                                                           serviceManager: serviceManager)
-                            }
+                            Task { plan = await brew.plan(brew.selection.sorted(), serviceManager: serviceManager) }
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(brew.selection.isEmpty || brew.isUpgrading)
+                        .disabled(brew.selection.isEmpty || brew.isBusy || serviceManager.isInstalling)
                     }
                 } footer: {
                     Text(loc.t("set.brew.restartNote"))
@@ -91,6 +95,11 @@ struct BrewUpdatesSettingsView: View {
             }
         }
         .formStyle(.grouped)
+        .brewUpgradeSheet($plan, brew: brew, serviceManager: serviceManager)
+        .onChange(of: brew.isUpgrading) { _, upgrading in if upgrading { showProgress = true } }
+        .sheet(isPresented: $showProgress) {
+            InstallationProgressSheet(serviceManager: serviceManager, isPresented: $showProgress)
+        }
     }
 
     // MARK: - Parçalar
@@ -147,6 +156,6 @@ struct BrewUpdatesSettingsView: View {
             }
         }
         .toggleStyle(.checkbox)
-        .disabled(brew.isUpgrading)
+        .disabled(brew.isBusy)
     }
 }

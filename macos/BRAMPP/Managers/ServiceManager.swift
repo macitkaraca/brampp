@@ -124,6 +124,8 @@ class ServiceManager: BaseManager {
     /// yapılıyordu: gövdedeki ARA adım tiklerini bütünün başarısı sanıyor ve
     /// açıkça iptal edilmiş bir PostgreSQL yapılandırması yeşil tik alıyordu.
     @Published var lastRunSucceeded: Bool? = nil
+    /// MariaDB yükseltilmiş ama `mariadb-upgrade` çalıştırılmamış — örneğin Terminal'den.
+    @Published private(set) var mariaDBTablesOutdated = false
 
     // MARK: - Kurulum Onay İstemi (interaktif y/n)
 
@@ -289,16 +291,30 @@ class ServiceManager: BaseManager {
                 if let ver = r.version { services[r.index].version = ver }
                 previousStatuses[services[r.index].id] = r.status
             }
+            readInstalledVersions()
             hasRunFullCheck = true
             log(key: "log.svc.statusUpdated", type: .success)
             persistRunningServices()
         }
     }
 
+    /// Sürümler `opt` bağlarından okunur: servis başına bir `--version` süreci gerekmez.
+    private func readInstalledVersions() {
+        for i in services.indices where services[i].type == .brewService {
+            services[i].version = PathConfig.installedKeg(services[i].brewName ?? services[i].id)?.version
+        }
+        mariaDBTablesOutdated = PathConfig.installedKeg("mariadb").map {
+            BrewUpdates.tablesAreOlder(MariaDBFiles(brewPrefix: Shell.brewPrefix).tablesVersion, than: $0.version)
+        } ?? false
+    }
+
     // MARK: - Son Çalışan Servisler (açılışta geri yükleme)
 
     /// Çıkış sürüyor — persistRunningServices'in korunan listeyi ezmesini önler.
-    private var isQuitting = false
+    var isQuitting = false
+
+    /// Kullanıcının durdurdukları. Süren bir yükseltme bunları yeniden başlatmaz.
+    var stoppedOnRequest: Set<String> = []
 
     /// Çalışan brew servislerinin ID'lerini diske yazar.
     /// Açılışta "son çalışanları başlat" modu bu listeyi kullanır.
@@ -405,11 +421,31 @@ class ServiceManager: BaseManager {
     private static let portVerifyTimeout: TimeInterval = 20
 
     private func controlService(_ service: Service, action: String, expectedStatus: ServiceStatus) {
+        guard let i = beginControl(service, action: action) else { return }
+        if action == "stop" { stoppedOnRequest.insert(service.id) } else { stoppedOnRequest.remove(service.id) }
+        Task {
+            await performControl(service, at: i, action: action, expectedStatus: expectedStatus)
+            // Yeniden başlatma, sunucu DURDURULAMADIĞI için de başarısız olur: hâlâ ayakta mı, porta bakılır.
+            if action == "restart", services[i].status != .running { await refreshStatusLight() }
+        }
+    }
+
+    /// Yükseltmenin yeniden başlatması: sonucu beklenir (`true`: yeniden yanıt veriyor) ve web sunucusu
+    /// için `webServerStarted` DUYURULMAZ — kullanıcının durdurduğu PHP'ler bu yüzden geri açılmasın.
+    func restartAndWait(_ service: Service) async -> Bool {
+        // Servisler durdurulup çıkılıyorsa sırası gelen hizmet geri açılmasın.
+        guard !isQuitting, let i = beginControl(service, action: "restart") else { return false }
+        await performControl(service, at: i, action: "restart", expectedStatus: .running, announcesStart: false)
+        return services[i].status == .running
+    }
+
+    /// Denetimler ve dönen simge — tıklamayla AYNI anda, görev başlamadan.
+    private func beginControl(_ service: Service, action: String) -> Int? {
         // Fiil çekimi TR/EN'de farklı kurulur — ARGÜMAN olarak geçirilemez.
         // Her eylemin KENDİ anahtarı vardır: begin/done/failed + Start|Stop|Restart.
         let sfx = Self.actionKeySuffix(action)
-        guard requireBrew(forKey: "log.op.service\(sfx)", [service.name]) else { return }
-        guard let i = services.firstIndex(where: { $0.id == service.id }) else { return }
+        guard requireBrew(forKey: "log.op.service\(sfx)", [service.name]) else { return nil }
+        guard let i = services.firstIndex(where: { $0.id == service.id }) else { return nil }
 
         // Spinner — brew yanıt verene kadar döner (start/restart: turuncu, stop: kırmızı)
         if action == "stop" {
@@ -418,162 +454,157 @@ class ServiceManager: BaseManager {
             services[i].isStarting = true
         }
         log(key: "log.svc.begin\(sfx)", args: [service.name], type: .command)
+        return i
+    }
 
-        Task {
-            // Fresh start'ta port çakışma kontrolü — ASENKRON (senkron `nc` ana thread'i
-            // dondururdu). Task içinde yapılır ki UI donmasın; iptal olursa spinner temizlenir.
-            if action == "start", let port = service.port, port > 0,
-               await Shell.isPortInUseAsync(port) {
-                log(key: "log.svc.portInUse", args: [service.name, "\(port)"], type: .warning)
-                services[i].isStarting = false
-                return
+    private func performControl(_ service: Service, at i: Int, action: String, expectedStatus: ServiceStatus,
+                                announcesStart: Bool = true) async {
+        let sfx = Self.actionKeySuffix(action)
+        // Fresh start'ta port çakışma kontrolü — ASENKRON (senkron `nc` ana thread'i
+        // dondururdu). Task içinde yapılır ki UI donmasın; iptal olursa spinner temizlenir.
+        if action == "start", let port = service.port, port > 0,
+           await Shell.isPortInUseAsync(port) {
+            log(key: "log.svc.portInUse", args: [service.name, "\(port)"], type: .warning)
+            services[i].isStarting = false
+            return
+        }
+
+        let brewName   = Shell.formula(service.brewName ?? service.id)
+        // start → "run" (login'de auto-start yok, sadece şu oturum)
+        let brewAction = (action == "start") ? "run" : action
+
+        // Brew komutunu konsola yaz — verboseLogging zaten full path ile logluyor,
+        // ikisi aynı anda açıksa çift log olmasın. restart aslında stop+run çalıştırır
+        // (run semantiği — login'de auto-start yok), log da bunu doğru gösterir.
+        let settings = AppSettings.load()
+        if settings.showCommandsInConsole && !settings.verboseLogging {
+            if brewAction == "restart" {
+                log("$ brew services stop \(brewName) && brew services \(Shell.startAction(brewName)) \(brewName)", type: .command)
+            } else {
+                log("$ brew services \(brewAction) \(brewName)", type: .command)
+            }
+        }
+
+        // php-fpm yapılandırması BAŞLATMADAN HEMEN ÖNCE düzeltilir — daemon'un onu
+        // okuyacağı tek an burası. `start` yalnızca servis GERÇEKTEN durmuşken düzeltir:
+        // zaten çalışan bir servise `start` demek brew'da no-op'tur, dosyayı orada
+        // değiştirmek yine "dosya yeni portu diyor, süreç eskisinde" durumunu yaratırdı.
+        if service.category == .php, service.id.hasPrefix("php@"),
+           action == "restart" || service.status != .running {
+            let ver = service.id.replacingOccurrences(of: "php@", with: "")
+            if FileHelper.exists(PathConfig.phpFpmConf(version: ver)) {
+                _ = PHPFPMConfigManager.normalize(for: ver)
+            }
+        }
+
+        // `service` tıklama anının değeridir; port ayarı ya da yukarıdaki düzeltme dosyayı o zamandan
+        // beri değiştirmiş olabilir. ESKİ portu tutan yabancı bir süreç yeni portu engellemez.
+        await updatePortsFromConfig()
+        let port = services[i].port
+
+        let r        = await Shell.brewServicesAsync(brewAction, service: brewName, port: port)
+        let combined = (r.output + " " + r.error).trimmingCharacters(in: .whitespaces)
+
+        // Brew çıktısını konsola yaz — SADECE başarılı olduğunda.
+        // Başarısız durumda aşağıda "başarısız: <hata>" olarak zaten loglanır; burada
+        // ayrıca warning yazmak aynı mesajın iki kez görünmesine yol açar.
+        if settings.showBrewOutputInConsole, r.isSuccess, !combined.isEmpty {
+            let brewOutput = combined
+                .components(separatedBy: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty
+                       && !$0.localizedCaseInsensitiveContains("Try re-running") }
+                .joined(separator: " | ")
+            if !brewOutput.isEmpty {
+                log("↳ \(brewOutput)", type: .info)
+            }
+        }
+
+        // "Zaten çalışıyor / durdurulmuş" tespiti
+        let alreadyRunning = combined.localizedCaseInsensitiveContains("already started")
+            || combined.localizedCaseInsensitiveContains("already running")
+            || combined.localizedCaseInsensitiveContains("already bootstrapped")
+
+        let alreadyStopped = action == "stop"
+            && combined.localizedCaseInsensitiveContains("is not started")
+
+        let brewSucceeded = r.isSuccess || alreadyRunning || alreadyStopped
+
+        if brewSucceeded {
+            if alreadyRunning {
+                log(key: "log.svc.alreadyRunning", args: [service.name], type: .warning)
+            } else if alreadyStopped {
+                log(key: "log.svc.alreadyStopped", args: [service.name], type: .warning)
             }
 
-            let brewName   = service.brewName ?? service.id
-            // start → "run" (login'de auto-start yok, sadece şu oturum)
-            let brewAction = (action == "start") ? "run" : action
-
-            // Brew komutunu konsola yaz — verboseLogging zaten full path ile logluyor,
-            // ikisi aynı anda açıksa çift log olmasın. restart aslında stop+run çalıştırır
-            // (run semantiği — login'de auto-start yok), log da bunu doğru gösterir.
-            let settings = AppSettings.load()
-            if settings.showCommandsInConsole && !settings.verboseLogging {
-                if brewAction == "restart" {
-                    log("$ brew services stop \(brewName) && brew services run \(brewName)", type: .command)
+            // Başlatma/restart: porta bakarak gerçek durumu doğrula
+            // Durdurma: brew sonucuna güven (port 80 gibi privileged portlar root olmadan tam ölçülemez)
+            // Apache/Nginx: HTTP veya HTTPS portlarından biri açıksa çalışıyor sayılır
+            let confirmedPort = port.flatMap { $0 > 0 ? $0 : nil }
+            if let port = confirmedPort, (action == "start" || action == "restart"), !alreadyRunning {
+                // Brew OK döndükten sonra servis henüz porta bağlanmamış olabilir.
+                //
+                // TAVAN 2,5 SANİYEYDİ VE MariaDB İÇİN YETMİYORDU: brew "Successfully ran"
+                // dedikten sonra InnoDB kurtarma ve tablo açma saniyeler sürüyor, doğrulama
+                // o bitmeden pes ediyor ve kullanıcı SAĞLIKLI bir servis için "brew başarılı
+                // ancak port yanıt vermiyor" görüyordu. Ölçüldü: Apache ve PHP-FPM pencereye
+                // sığıyor, MariaDB sığmıyor.
+                //
+                // Tavanı yükseltmek HIZLI servisler için bedelsiz — döngü port açılır açılmaz
+                // çıkar. Bedel yalnızca gerçekten bağlanamayan bir serviste ödenir ve orada
+                // 20 saniyede doğru yanıt, 2,5 saniyede yanlış yanıttan iyidir.
+                let deadline = Date().addingTimeInterval(Self.portVerifyTimeout)
+                var portOpen = false
+                while Date() < deadline {
+                    try? await Task.sleep(nanoseconds: 500_000_000)   // 500ms
+                    if await Shell.isPortInUseAsync(port) { portOpen = true; break }
+                }
+                if portOpen {
+                    services[i].status = .running
+                    previousStatuses[service.id] = .running
+                    log(key: "log.svc.startedPortActive", args: [service.name, "\(port)"], type: .success)
                 } else {
-                    log("$ brew services \(brewAction) \(brewName)", type: .command)
-                }
-            }
-
-            // php-fpm yapılandırması BAŞLATMADAN HEMEN ÖNCE düzeltilir — daemon'un onu
-            // okuyacağı tek an burası. `start` yalnızca servis GERÇEKTEN durmuşken düzeltir:
-            // zaten çalışan bir servise `start` demek brew'da no-op'tur, dosyayı orada
-            // değiştirmek yine "dosya yeni portu diyor, süreç eskisinde" durumunu yaratırdı.
-            if service.category == .php, service.id.hasPrefix("php@"),
-               action == "restart" || service.status != .running {
-                let ver = service.id.replacingOccurrences(of: "php@", with: "")
-                if FileHelper.exists(PathConfig.phpFpmConf(version: ver)) {
-                    _ = PHPFPMConfigManager.normalize(for: ver)
-                }
-            }
-
-            let r        = await Shell.brewServicesAsync(brewAction, service: brewName)
-            let combined = (r.output + " " + r.error).trimmingCharacters(in: .whitespaces)
-
-            // Brew çıktısını konsola yaz — SADECE başarılı olduğunda.
-            // Başarısız durumda aşağıda "başarısız: <hata>" olarak zaten loglanır; burada
-            // ayrıca warning yazmak aynı mesajın iki kez görünmesine yol açar.
-            if settings.showBrewOutputInConsole, r.isSuccess, !combined.isEmpty {
-                let brewOutput = combined
-                    .components(separatedBy: "\n")
-                    .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty
-                           && !$0.localizedCaseInsensitiveContains("Try re-running") }
-                    .joined(separator: " | ")
-                if !brewOutput.isEmpty {
-                    log("↳ \(brewOutput)", type: .info)
-                }
-            }
-
-            // "Zaten çalışıyor / durdurulmuş" tespiti
-            //
-            // "Bootstrap failed: 5" iki farklı anlam taşır:
-            //   • TEK BAŞINA (EALREADY)  → servis zaten bootstrap'lı, sorunsuz çalışıyor ✓
-            //   • + "Input/output error" → launchctl gerçek I/O hatası, servis BAŞLAMADI ✗
-            //   • + "Failure while executing" → plist/binary sorunu, servis BAŞLAMADI ✗
-            //
-            // "exited with 5" de aynı hata mesajında geçebilir; güvenilmez — kontrol dışı bırakıldı.
-            let isBootstrapFailed5  = combined.localizedCaseInsensitiveContains("Bootstrap failed: 5")
-            let isRealBootstrapError = isBootstrapFailed5
-                && (combined.localizedCaseInsensitiveContains("Input/output error")
-                    || combined.localizedCaseInsensitiveContains("Failure while executing"))
-
-            let alreadyRunning = combined.localizedCaseInsensitiveContains("already started")
-                || combined.localizedCaseInsensitiveContains("already running")
-                || combined.localizedCaseInsensitiveContains("already bootstrapped")
-                || (isBootstrapFailed5 && !isRealBootstrapError)
-
-            let alreadyStopped = action == "stop"
-                && combined.localizedCaseInsensitiveContains("is not started")
-
-            let brewSucceeded = r.isSuccess || alreadyRunning || alreadyStopped
-
-            if brewSucceeded {
-                if alreadyRunning {
-                    log(key: "log.svc.alreadyRunning", args: [service.name], type: .warning)
-                } else if alreadyStopped {
-                    log(key: "log.svc.alreadyStopped", args: [service.name], type: .warning)
-                }
-
-                // Başlatma/restart: porta bakarak gerçek durumu doğrula
-                // Durdurma: brew sonucuna güven (port 80 gibi privileged portlar root olmadan tam ölçülemez)
-                // Apache/Nginx: HTTP veya HTTPS portlarından biri açıksa çalışıyor sayılır
-                let confirmedPort = service.port.flatMap { $0 > 0 ? $0 : nil }
-                if let port = confirmedPort, (action == "start" || action == "restart"), !alreadyRunning {
-                    // Brew OK döndükten sonra servis henüz porta bağlanmamış olabilir.
-                    //
-                    // TAVAN 2,5 SANİYEYDİ VE MariaDB İÇİN YETMİYORDU: brew "Successfully ran"
-                    // dedikten sonra InnoDB kurtarma ve tablo açma saniyeler sürüyor, doğrulama
-                    // o bitmeden pes ediyor ve kullanıcı SAĞLIKLI bir servis için "brew başarılı
-                    // ancak port yanıt vermiyor" görüyordu. Ölçüldü: Apache ve PHP-FPM pencereye
-                    // sığıyor, MariaDB sığmıyor.
-                    //
-                    // Tavanı yükseltmek HIZLI servisler için bedelsiz — döngü port açılır açılmaz
-                    // çıkar. Bedel yalnızca gerçekten bağlanamayan bir serviste ödenir ve orada
-                    // 20 saniyede doğru yanıt, 2,5 saniyede yanlış yanıttan iyidir.
-                    let deadline = Date().addingTimeInterval(Self.portVerifyTimeout)
-                    var portOpen = false
-                    while Date() < deadline {
-                        try? await Task.sleep(nanoseconds: 500_000_000)   // 500ms
-                        if await Shell.isPortInUseAsync(port) { portOpen = true; break }
-                    }
-                    if portOpen {
-                        services[i].status = .running
-                        previousStatuses[service.id] = .running
-                        log(key: "log.svc.startedPortActive", args: [service.name, "\(port)"], type: .success)
-                    } else {
-                        // 2.5 sn sonra hâlâ port yok → brew başardı ama servis ayağa kalkmadı
-                        services[i].status = .stopped
-                        previousStatuses[service.id] = .stopped
-                        log(key: "log.svc.startedPortSilent",
-                            args: [service.name, "\(Int(Self.portVerifyTimeout))"], type: .warning)
-                    }
-                } else {
-                    // Port bilgisi yok veya zaten çalışıyordu → brew sonucuna güven
-                    services[i].status = expectedStatus
-                    previousStatuses[service.id] = expectedStatus
-                    if !alreadyRunning && !alreadyStopped {
-                        log(key: "log.svc.done\(sfx)", args: [service.name], type: .success)
-                    }
-                }
-
-                // Durdurma başarılıysa → bağımlı servisleri cascade durdur
-                if action == "stop" {
-                    stopDependentsIfNeeded(stoppedId: service.id)
-                    stopDomainProcessesIfNeeded(stoppedId: service.id)
-                }
-
-                // Web sunucusu başladıysa → bağımlı PHP-FPM'leri başlat (AppState orkestre eder)
-                if (action == "start" || action == "restart"),
-                   Self.webServerIds.contains(service.id),
-                   services[i].status == .running {
-                    events.send(.webServerStarted(serviceId: service.id))
+                    // 2.5 sn sonra hâlâ port yok → brew başardı ama servis ayağa kalkmadı
+                    services[i].status = .stopped
+                    previousStatuses[service.id] = .stopped
+                    log(key: "log.svc.startedPortSilent",
+                        args: [service.name, "\(Int(Self.portVerifyTimeout))"], type: .warning)
                 }
             } else {
-                // Hata mesajını temizle: "Try re-running..." satırlarını çıkar
-                let errorMsg = combined
-                    .components(separatedBy: "\n")
-                    .filter { !$0.isEmpty && !$0.localizedCaseInsensitiveContains("Try re-running") }
-                    .joined(separator: " | ")
-                log(key: "log.svc.failed\(sfx)", args: [service.name, errorMsg], type: .error)
-                // .error yerine .stopped: hata konsola yazıldı, UI'de butonlar görünür kalsın
-                services[i].status = .stopped
-                previousStatuses[service.id] = .stopped
+                // Port bilgisi yok veya zaten çalışıyordu → brew sonucuna güven
+                services[i].status = expectedStatus
+                previousStatuses[service.id] = expectedStatus
+                if !alreadyRunning && !alreadyStopped {
+                    log(key: "log.svc.done\(sfx)", args: [service.name], type: .success)
+                }
             }
 
-            services[i].isStarting = false
-            services[i].isStopping = false
-            persistRunningServices()
+            // Durdurma başarılıysa → bağımlı servisleri cascade durdur
+            if action == "stop" {
+                stopDependentsIfNeeded(stoppedId: service.id)
+                stopDomainProcessesIfNeeded(stoppedId: service.id)
+            }
+
+            // Web sunucusu başladıysa → bağımlı PHP-FPM'leri başlat (AppState orkestre eder)
+            if announcesStart, (action == "start" || action == "restart"),
+               Self.webServerIds.contains(service.id),
+               services[i].status == .running {
+                events.send(.webServerStarted(serviceId: service.id))
+            }
+        } else {
+            // Hata mesajını temizle: "Try re-running..." satırlarını çıkar
+            let errorMsg = combined
+                .components(separatedBy: "\n")
+                .filter { !$0.isEmpty && !$0.localizedCaseInsensitiveContains("Try re-running") }
+                .joined(separator: " | ")
+            log(key: "log.svc.failed\(sfx)", args: [service.name, errorMsg], type: .error)
+            // .error yerine .stopped: hata konsola yazıldı, UI'de butonlar görünür kalsın
+            services[i].status = .stopped
+            previousStatuses[service.id] = .stopped
         }
+
+        services[i].isStarting = false
+        services[i].isStopping = false
+        persistRunningServices()
     }
 
     func startService(_ service: Service)   { controlService(service, action: "start",   expectedStatus: .running) }
@@ -732,7 +763,23 @@ class ServiceManager: BaseManager {
         isQuitting = true
     }
 
+    /// Süren bir kurulum ya da yükseltme varsa çıkışı onaylatır: yarıda kesilen bir MariaDB
+    /// yükseltmesi sunucuyu kapalı, tablolarını uyarlanmamış bırakır.
+    func confirmQuit() -> Bool {
+        guard isInstalling, !isQuitting else { return true }
+        let loc = Localizer.shared, alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = loc.t("quit.busyTitle")
+        alert.informativeText = String(format: loc.t("quit.busyText"), installationTitle)
+        alert.addButton(withTitle: loc.t("common.cancel"))
+        alert.addButton(withTitle: loc.t("quit.anyway"))
+        guard alert.runModal() == .alertSecondButtonReturn else { return false }
+        isQuitting = true       // aynı çıkışta bir daha sorulmaz
+        return true
+    }
+
     func stopAllAndQuit() {
+        guard confirmQuit() else { return }
         func terminate() {
             BRAMPPAppDelegate.shared?.realQuit(stopServices: false) ?? NSApp.terminate(nil)
         }
@@ -763,9 +810,12 @@ class ServiceManager: BaseManager {
             // `--all` KULLANILMAZ: kullanıcının BRAMPP dışında başlattığı Homebrew
             // servislerini (postgres@13, mongodb, elasticsearch…) de durdururdu.
             // Yalnızca bu uygulamanın yönettiği ÇALIŞAN servisler durdurulur.
-            let names = runningIdx.compactMap { services.indices.contains($0) ? (services[$0].brewName ?? services[$0].id) : nil }
+            let names = runningIdx.compactMap { services.indices.contains($0) ? services[$0].brewName ?? services[$0].id : nil }
             if !names.isEmpty {
-                _ = await Shell.brewBashAsync("\(Shell.brewBin) services stop \(names.joined(separator: " ")) 2>/dev/null")
+                // Sırada bekleyen bir yeniden başlatma, durdurulan hizmeti çıkıştan sonra geri açmasın.
+                await withTaskGroup(of: Void.self) { group in
+                    for name in names { group.addTask { _ = await Shell.brewServicesAsync("stop", service: name) } }
+                }
                 // Animasyonun görünmesi + durdurmanın oturması için kısa bekle
                 try? await Task.sleep(nanoseconds: 900_000_000)
             }
@@ -787,24 +837,13 @@ class ServiceManager: BaseManager {
     /// Çıkışta domain backend (Node.js / Python / .NET) süreçlerini durdurur.
     ///
     /// `NativeProcessManager.start` süreçleri `nohup` ile arkaplanlaştırır: uygulama
-    /// kapansa da yaşamaya devam ederler. DomainManager burada erişilebilir olmadığından
-    /// domain listesi doğrudan `domains.json`'dan okunur (çıkış anında bu dosya günceldir).
+    /// kapansa da yaşamaya devam ederler.
     ///
     /// Ayarlar → Bağımlı Servisler → "Web sunucusu durduğunda domain servislerini durdur"
     /// kapalıysa kullanıcı süreçlerin bağımsız yaşamasını istiyordur — dokunulmaz.
     private func stopDomainBackendsForQuit() async {
         guard AppSettings.load().stopDomainsOnWebServerStop else { return }
-        guard let data = FileHelper.readData(PathConfig.domainsJson),
-              let list = try? JSONDecoder().decode(DomainList.self, from: data) else { return }
-
-        let backends = list.domains.filter { [Platform.nodejs, .python, .dotnet].contains($0.platform) }
-        guard !backends.isEmpty else { return }
-
-        // Önce ÇALIŞANLARI belirle (isRunning port/PID kontrolü yapar), sonra durdur.
-        var running: [Domain] = []
-        for domain in backends {
-            if await NativeProcessManager.isRunning(domain: domain) { running.append(domain) }
-        }
+        let running = await NativeProcessManager.runningDomains()
         guard !running.isEmpty else { return }
 
         log(key: "log.svc.quitStoppingDomains", args: ["\(running.count)"], type: .command)
@@ -851,6 +890,7 @@ class ServiceManager: BaseManager {
         log(key: "log.svc.installing", args: [title], type: .command)
 
         let r = await streamInstallLog(command)
+        lastRunSucceeded = r.isSuccess
         isInstalling = false
 
         if r.isSuccess {
@@ -865,6 +905,26 @@ class ServiceManager: BaseManager {
         return r.isSuccess
     }
 
+    /// Çok adımlı bir işi kurulum penceresinde yürütür. Pencere TEKİLDİR: başka bir iş sürüyorsa
+    /// `work` hiç çalışmaz.
+    @discardableResult
+    func runInInstallWindow(title: String, _ work: () async -> Bool) async -> Bool {
+        guard !isInstalling else {
+            log(key: "log.svc.installBusy", args: [installationTitle], type: .warning)
+            return false
+        }
+        isInstalling      = true
+        installationTitle = title
+        installationLog   = ""
+        let ok = await work()
+        lastRunSucceeded = ok
+        isInstalling = false
+        refreshStatus()
+        return ok
+    }
+
+    func note(_ line: String) { installationLog += line + "\n" }
+
     func installService(_ service: Service) {
         guard requireBrew(forKey: "log.op.serviceInstall", [service.name]) else { return }
         // Kurulum durumu (isInstalling / installationLog / ptyController) TEKİLDİR.
@@ -874,7 +934,6 @@ class ServiceManager: BaseManager {
         }
         guard let i = services.firstIndex(where: { $0.id == service.id }) else { return }
 
-        // streamBashPTY kendi PTY'sini oluşturur; withPTY sarması gerekmez
         let cmd = service.installCommand ?? "brew install \(service.brewName ?? service.id)"
 
         // Kurulum log penceresini başlat
@@ -890,6 +949,7 @@ class ServiceManager: BaseManager {
             let r = await streamInstallLog(cmd)
 
             services[i].isLoading = false
+            lastRunSucceeded      = r.isSuccess
             isInstalling          = false
 
             if r.isSuccess {
@@ -1069,9 +1129,12 @@ class ServiceManager: BaseManager {
         }
     }
 
-    /// MariaDB root@localhost kullanıcısını mysql_native_password auth ile yapılandırır.
+    /// MariaDB root@localhost kullanıcısını mysql_native_password auth ile, PAROLASIZ yapılandırır.
     /// Homebrew MariaDB unix_socket auth kullanır; TCP bağlantısı için (phpMyAdmin, VS Code vb.) bu adım gereklidir.
-    func configureMariaDBRoot() async {
+    ///
+    /// Var olan parolaya `removingPassword` verilmeden dokunulmaz — bkz. `MySQLClient.openRoot`.
+    @discardableResult
+    func configureMariaDBRoot(removingPassword: Bool = false) async -> MySQLClient.RootAccess {
         log(key: "log.svc.mariadbRootConfiguring", type: .info)
         let currentUser = NSUserName()
 
@@ -1087,29 +1150,26 @@ class ServiceManager: BaseManager {
                 let check = await Shell.brewBashAsync("mysqladmin -u \(currentUser) ping 2>/dev/null || mysqladmin ping 2>/dev/null")
                 if check.output.contains("alive") || check.isSuccess { started = true; break }
             }
-            guard started else { log(key: "log.svc.mariadbStartFailed", type: .error); return }
+            guard started else {
+                log(key: "log.svc.mariadbStartFailed", type: .error)
+                return .failed("brew services run mariadb")
+            }
             log(key: "log.svc.mariadbStarted", type: .success)
         }
 
-        let sql = "GRANT ALL PRIVILEGES ON *.* TO 'root'@'localhost' IDENTIFIED VIA mysql_native_password USING PASSWORD('') WITH GRANT OPTION; FLUSH PRIVILEGES;"
-        let fix = await Shell.brewBashAsync("mysql -u \(currentUser) -e \"\(sql)\" 2>&1")
-        if fix.isSuccess || fix.exitCode == 0 {
-            log(key: "log.svc.mariadbRootConfiguredTCP", type: .success)
-        } else {
-            let fix2 = await Shell.brewBashAsync("mysql -e \"\(sql)\" 2>&1")
-            if fix2.isSuccess || fix2.exitCode == 0 {
-                log(key: "log.svc.mariadbRootConfigured", type: .success)
-            } else {
-                log(key: "log.svc.mariadbRootConfigureFailed", args: [fix.error.isEmpty ? fix.output : fix.error], type: .error)
-            }
+        let access = await MySQLClient.openRoot(removingPassword: removingPassword)
+        switch access {
+        case .open:                log(key: "log.svc.mariadbRootConfiguredTCP", type: .success)
+        case .hasPassword:         log(key: "log.svc.mariadbRootPasswordKept", type: .warning)
+        case .failed(let message): log(key: "log.svc.mariadbRootConfigureFailed", args: [message], type: .error)
         }
 
         if !wasRunning {
             _ = await Shell.brewBashAsync("\(Shell.brewBin) services stop mariadb 2>&1")
             log(key: "log.svc.mariadbTempStopped", type: .info)
         }
+        return access
     }
-
 
     // MARK: - Adminer (tek dosyalı web DB yöneticisi)
 
@@ -1440,7 +1500,7 @@ class ServiceManager: BaseManager {
     /// - Parameter command: Çalıştırılacak kabuk komutu (zaten PTY-sarmalı olmalı)
     /// - Returns: `Shell.Result`
     @discardableResult
-    private func streamInstallLog(_ command: String) async -> Shell.Result {
+    func streamInstallLog(_ command: String) async -> Shell.Result {
         _installProgressLine = ""
         let controller = Shell.PTYController()
         ptyController = controller
@@ -1591,6 +1651,7 @@ class ServiceManager: BaseManager {
             try? FileManager.default.removeItem(atPath: tmpPath)
 
             services[i].isLoading = false
+            lastRunSucceeded      = r.isSuccess
             isInstalling          = false
 
             if r.isSuccess {
@@ -1644,9 +1705,9 @@ class ServiceManager: BaseManager {
         let preservedPaths = plan.preservedPaths
         let preservedNote = preservedPaths.isEmpty ? "" : """
 
-        echo "🛡  Yapılandırmalarınız korundu (silinmedi):"
+        echo "🛡  Korundu (silinmedi):"
         \(preservedPaths.map { "echo \"  \($0)\"" }.joined(separator: "\n"))
-        echo "   Paketi tekrar kurduğunuzda alan adlarınız yerinde olacak."
+        echo "   \(serviceID == "mariadb" ? "Başka bir veritabanı sunucusu da kullanıyor." : "Paketi tekrar kurduğunuzda alan adlarınız yerinde olacak.")"
         echo ""
         """
 
@@ -1795,8 +1856,8 @@ class ServiceManager: BaseManager {
     /// derken betik `var/mysql` altındaki bütün veritabanlarını siliyordu; kullanıcı ne
     /// kaybettiğini ancak silindikten sonra, log akışında görüyordu.
     ///
-    /// Saf: yalnızca servis kimliğine ve verilen Homebrew önekine bakar; dosya sistemine
-    /// DOKUNMAZ ve `Shell.brewPrefix` okumaz. Yol formülleri `PathConfig.Brew` altındadır
+    /// Yalnızca servis kimliğine ve verilen Homebrew önekine bakar; `Shell.brewPrefix` okumaz,
+    /// diske yazmaz. Diski OKUDUĞU tek yer `MariaDBFiles`tır. Yol formülleri `PathConfig.Brew` altındadır
     /// (tek tanım orada; `PathConfig` sabitleri de aynı formülleri kullanır) — böylece
     /// birim testler hayalî bir önekle çalışır, `brew --prefix` çağırmaz.
     /// Üretimdeki çağrı — Homebrew önekiyle. (Varsayılan parametre DEĞİL: varsayılan
@@ -1829,15 +1890,15 @@ class ServiceManager: BaseManager {
             // phpMyAdmin config dosyaları da temizle (brew package ayrı kaldırılır).
             // `share/phpmyadmin` ve httpd.conf düzenlemesi eskiden PLANIN DIŞINDA,
             // doğrudan betiğe gömülüydü — diyalog ikisini de hiç anmıyordu.
-            return plan([
-                .config("\(base)/etc/my.cnf"),
-                // VERİ: kullanıcının TÜM veritabanları burada. Kaldırma bunu siler.
-                .data("\(base)/var/mysql"),
+            let files = MariaDBFiles(brewPrefix: base)
+            // VERİ: kullanıcının TÜM veritabanları. Klasörü başka bir sunucu da kullanıyorsa kalır.
+            return plan(files.ownConfig.map { .config($0) } + (files.ownsData ? [.data(files.dataDir)] : []) + [
                 .config(PathConfig.Brew.phpmyadminConf(base)),
                 .config(PathConfig.Brew.phpmyadminAppConfig(base)),
                 // phpMyAdmin web kökü — paket MariaDB ile birlikte kaldırılır
                 .config(PathConfig.Brew.phpmyadminDir(base))
-            ], edited: [PathConfig.Brew.httpdConf(base)])   // phpMyAdmin include satırı çıkarılır
+            ], edited: [PathConfig.Brew.httpdConf(base)],   // phpMyAdmin include satırı çıkarılır
+               preserved: files.shared)
         case "redis":
             // Yalnızca config: `var/db/redis` altındaki dump.rdb'ye DOKUNULMAZ.
             return plan([.config("\(base)/etc/redis.conf")])

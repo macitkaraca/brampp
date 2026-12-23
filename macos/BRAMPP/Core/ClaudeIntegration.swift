@@ -41,12 +41,6 @@ enum ClaudeIntegration {
         mysqlSkillDirectory + "/SKILL.md"
     }
 
-    /// Beceri eskiden "brampp-mcp" adıyla kuruluyordu. Kurulum/kaldırma sırasında bu
-    /// klasör de silinir — yoksa kullanıcıda aynı becerinin iki kopyası kalır.
-    static var legacySkillDirectory: String {
-        NSHomeDirectory() + "/.claude/skills/brampp-mcp"
-    }
-
     /// ~/.codex
     static var codexDirectory: String {
         NSHomeDirectory() + "/.codex"
@@ -292,8 +286,7 @@ enum ClaudeIntegration {
 
     // MARK: - Beceri (Skill)
 
-    /// ~/.claude/skills/mcptools/SKILL.md dosyasını yazar (klasörü gerekirse oluşturur),
-    /// eski "brampp-mcp" kurulumunu temizler.
+    /// ~/.claude/skills/mcptools/SKILL.md dosyasını yazar (klasörü gerekirse oluşturur).
     ///
     /// Codex talimat dosyası (~/.codex/AGENTS.md) yalnızca `~/.codex` klasörü ZATEN VARSA
     /// güncellenir: bu satır arayüzde "Claude becerisi" diye etiketlidir ve Codex
@@ -314,13 +307,12 @@ enum ClaudeIntegration {
         guard FileHelper.write(BramppMySQLSkill.rendered(port: port), to: mysqlSkillPath) else {
             return .failure(error("Beceri dosyası yazılamadı: \(mysqlSkillPath)"))
         }
-        FileHelper.remove(legacySkillDirectory)
         if let err = applyCodexAgents(block: agentsBlock(port: port)) { return .failure(err) }
         return .success(())
     }
 
-    /// Beceri dosyasını siler (klasör boş kaldıysa klasörü de), eski kurulumu temizler ve
-    /// —yalnızca ~/.codex varsa— AGENTS.md'deki BRAMPP bölümünü kaldırır.
+    /// Beceri dosyasını siler (klasör boş kaldıysa klasörü de) ve —yalnızca ~/.codex
+    /// varsa— AGENTS.md'deki BRAMPP bölümünü kaldırır.
     static func removeSkill() -> Result<Void, Error> {
         guard FileHelper.remove(skillPath) else {
             return .failure(error("Beceri dosyası silinemedi: \(skillPath)"))
@@ -328,13 +320,12 @@ enum ClaudeIntegration {
         if FileHelper.exists(skillDirectory), FileHelper.contentsOfDirectory(skillDirectory).isEmpty {
             FileHelper.remove(skillDirectory)
         }
-        // Veritabanı becerisi de kaldırılır. Dosya yoksa (eski sürümden yükseltme) hata
-        // sayılmaz — kaldırma işlemi bu yüzden başarısız olmamalı.
+        // Veritabanı becerisi de kaldırılır. Dosya yoksa hata sayılmaz — kaldırma işlemi
+        // bu yüzden başarısız olmamalı.
         FileHelper.remove(mysqlSkillPath)
         if FileHelper.exists(mysqlSkillDirectory), FileHelper.contentsOfDirectory(mysqlSkillDirectory).isEmpty {
             FileHelper.remove(mysqlSkillDirectory)
         }
-        FileHelper.remove(legacySkillDirectory)
         if let err = applyCodexAgents(block: nil) { return .failure(err) }
         return .success(())
     }

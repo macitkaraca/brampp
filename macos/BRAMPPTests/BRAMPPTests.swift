@@ -408,13 +408,16 @@ final class BRAMPPTests: XCTestCase {
 
     func testLocalizer_Translation() async {
         let loc = Localizer.shared
+        // Test uygulaması gerçek tercihlere yazar: kullanıcının seçtiği dil geri konur
+        let before = loc.language
+        defer { loc.setLanguage(before) }
         loc.setLanguage(.tr)
         XCTAssertEqual(loc.t("tab.domains"), "Alan Adları")
         loc.setLanguage(.en)
         XCTAssertEqual(loc.t("tab.domains"), "Domains")
         // Bilinmeyen anahtar çökmemeli (DEBUG'da ⟨key⟩, aksi halde key döner)
         XCTAssertFalse(loc.t("bilinmeyen.anahtar.xyz").isEmpty)
-        loc.setLanguage(.system)   // testten sonra varsayılana dön
+
     }
 
     func testFileHelperMove_FailsWhenTargetExists() {
@@ -726,76 +729,6 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(cf.type, .runtime, "brew services onu yönetmez — daemon değil")
         XCTAssertEqual(cf.category, .sharing)
         XCTAssertEqual(cf.brewName, "cloudflared")
-    }
-
-
-    // MARK: - Proje eylemleri
-
-    /// CLI kurulu OLMAYABİLİR ama editör duruyordur — bu makinede `code` komutu yok,
-    /// Visual Studio Code.app var. Komuta bakan bir denetim editörü kaçırırdı.
-    func testProjectActions_FindsEditorsByAppBundleNotCLI() {
-        let kurulu = Set(["/Applications/Visual Studio Code.app", "/Applications/PhpStorm.app"])
-        let found = ProjectActions.installedEditors { kurulu.contains($0) }
-        XCTAssertEqual(found.map(\.name).sorted(), ["PhpStorm", "VS Code"])
-
-        XCTAssertTrue(ProjectActions.installedEditors { _ in false }.isEmpty,
-                      "hiçbiri kurulu değilse liste boş olmalı")
-    }
-
-    /// Tıklayınca hata veren menü ögesi, hiç olmamasından kötüdür.
-    func testProjectActions_HidesTasksWithoutTheirFileOrTool() {
-        // composer.json var ama composer kurulu değil
-        XCTAssertTrue(ProjectActions.availableTasks(
-            hasComposerJSON: true, packageJSON: nil,
-            composerInstalled: false, npmInstalled: true).isEmpty)
-
-        // composer kurulu ama projede composer.json yok
-        XCTAssertTrue(ProjectActions.availableTasks(
-            hasComposerJSON: false, packageJSON: nil,
-            composerInstalled: true, npmInstalled: true).isEmpty)
-
-        // ikisi de varsa görünür
-        let t = ProjectActions.availableTasks(
-            hasComposerJSON: true, packageJSON: nil,
-            composerInstalled: true, npmInstalled: false)
-        XCTAssertEqual(t, [.composerInstall, .composerUpdate])
-    }
-
-    /// `npm run dev` yalnızca package.json'da GERÇEKTEN dev script'i varsa gösterilmeli.
-    func testProjectActions_OnlyOffersScriptsThatExist() {
-        let pkg = """
-        {"name":"x","scripts":{"build":"vite build","dev":"vite","lint":"eslint ."}}
-        """
-        let tasks = ProjectActions.availableTasks(
-            hasComposerJSON: false, packageJSON: pkg,
-            composerInstalled: false, npmInstalled: true)
-        XCTAssertEqual(tasks.first, .npmInstall)
-        XCTAssertTrue(tasks.contains(.npmScript("dev")))
-        XCTAssertTrue(tasks.contains(.npmScript("build")))
-        XCTAssertFalse(tasks.contains(.npmScript("serve")), "olmayan script önerilmemeli")
-
-        // scripts bloğu olmayan package.json → yalnızca install
-        let bare = ProjectActions.availableTasks(
-            hasComposerJSON: false, packageJSON: "{\"name\":\"x\"}",
-            composerInstalled: false, npmInstalled: true)
-        XCTAssertEqual(bare, [.npmInstall])
-    }
-
-    /// Yaygın script'ler üste gelmeli — menüde "dev" aranırken dibe düşmesin.
-    func testProjectActions_OrdersCommonScriptsFirst() {
-        let pkg = """
-        {"scripts":{"zebra":"x","build":"x","dev":"x","alpha":"x"}}
-        """
-        let s = ProjectActions.npmScripts(inPackageJSON: pkg)
-        XCTAssertEqual(Array(s.prefix(2)), ["dev", "build"])
-        XCTAssertEqual(Array(s.suffix(2)), ["alpha", "zebra"], "gerisi alfabetik")
-    }
-
-    /// Bozuk package.json çökertmemeli — kullanıcının dosyası her zaman geçerli değil.
-    func testProjectActions_SurvivesMalformedPackageJSON() {
-        XCTAssertTrue(ProjectActions.npmScripts(inPackageJSON: "{ bozuk").isEmpty)
-        XCTAssertTrue(ProjectActions.npmScripts(inPackageJSON: "").isEmpty)
-        XCTAssertTrue(ProjectActions.npmScripts(inPackageJSON: "[]").isEmpty)
     }
 
     // MARK: - Teşhis
@@ -1363,46 +1296,267 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(ClaudeIntegration.applyAgentsBlock(nil, to: text, at: state), text)
     }
 
-    // MARK: - db_query salt-okunur filtresi
+    // MARK: - db_query: SQL sınırı
 
-    /// Kara listedeki tehlikeli kelimeler, gizlendikleri yerden de yakalanmalı.
-    func testDBQuery_ReadOnlyFilter_RejectsWrites() {
-        let cases = [
-            "WITH d AS (DELETE FROM users RETURNING *) SELECT count(*) FROM d",
-            "SELECT 1 INTO OUTFILE '/tmp/x'",
-            "SELECT 1 INTO DUMPFILE '/tmp/x'",
-            "SELECT 1 /*!50701 DELETE FROM users */",
-            "   wItH d AS (dElEtE FROM x RETURNING *) SELECT 1",
-            "SET autocommit = 0",
-            "SELECT 1; DROP TABLE users",
-        ]
-        for sql in cases {
-            let body = MCPServer.sqlScanBody(sql)
-            XCTAssertNotNil(MCPServer.readOnlySQLViolation(body),
-                            "reddedilmeliydi: \(sql)")
+    /// Kabul edilen ifadenin düzeyi; reddedildiyse `nil`.
+    private func sqlAccess(_ sql: String, _ engine: SQLGate.Engine = .mysql) -> SQLGate.Access? {
+        if case .accepted(_, let access, _) = SQLGate.inspect(sql, engine: engine) { return access }
+        return nil
+    }
+
+    /// Meşru okumalar bayrak istememeli — özellikle tehlikeli kelimeyi dizge, fonksiyon adı ya
+    /// da "CHARACTER SET" bağlamında taşıyanlar. `SELECT REPLACE(…)` reddedilip istemciye yıkıcı
+    /// bayrak öneriliyordu.
+    func testSQLGate_ReadsPassWithoutFlags() {
+        for sql in ["SELECT 1+1 AS toplam", "  (SELECT 1) UNION (SELECT 2)", "SELECT 'delete me' AS note",
+                    "SELECT updated_at FROM t OFFSET 5", "SELECT REPLACE(url,'http:','https:') FROM t",
+                    "SELECT * FROM t WHERE id = 1 FOR UPDATE", "WITH t AS (SELECT 1 AS n) SELECT n FROM t",
+                    "WITH t AS (SELECT REPLACE(a,'x','y') FROM u) SELECT * FROM t FOR  UPDATE",
+                    "SHOW CREATE TABLE users", "SHOW CHARACTER SET LIKE 'utf8%'", "SELECT @@character_set_client",
+                    "DESCRIBE users", "EXPLAIN SELECT 1", "EXPLAIN DELETE FROM users", "ANALYZE FORMAT=JSON SELECT 1",
+                    "-- açıklama\r\n/* blok */ SELECT 1;", "SELECT 1; -- sonda yorum", "SELECT 'a;b' AS x"] {
+            XCTAssertEqual(sqlAccess(sql), .read, "okuma sayılmalı: \(sql)")
+        }
+        for sql in ["SELECT $$a;b$$, $t$ ' $t$, E'\\';', data #> '{a;b}' FROM t", "SELECT date'2026-01-01', foo$$bar FROM t",
+                    "SELECT 1 /* dış /* iç ; */ hâlâ yorum ; */", "SELECT '\\', 'x;y'"] {
+            XCTAssertEqual(sqlAccess(sql, .postgres), .read, "okuma sayılmalı: \(sql)")
         }
     }
 
-    /// Meşru okuma sorguları yanlış pozitif üretmemeli — özellikle tehlikeli
-    /// kelimeyi DİZGE içinde ya da "CHARACTER SET" bağlamında taşıyanlar.
-    func testDBQuery_ReadOnlyFilter_AllowsReads() {
-        let cases = [
-            "SELECT 1+1 AS toplam",
-            "WITH t AS (SELECT 1 AS n) SELECT n FROM t",
-            "SELECT 'delete me' AS note",
-            "SELECT updated_at FROM t OFFSET 5",
-            "SHOW CHARACTER SET",
-            "SHOW CHARACTER SET LIKE 'utf8%'",
-            "SELECT @@character_set_client",
-            "SHOW DATABASES",
-            "DESCRIBE users",
-            "EXPLAIN SELECT 1",
-        ]
-        for sql in cases {
-            let body = MCPServer.sqlScanBody(sql)
-            XCTAssertNil(MCPServer.readOnlySQLViolation(body),
-                         "geçmeliydi ama '\(MCPServer.readOnlySQLViolation(body) ?? "")' engelledi: \(sql)")
+    /// **Bir satır güncellemek ile bir tabloyu düşürmek aynı izne bağlanamaz.**
+    func testSQLGate_SeparatesRoutineWritesFromDataLoss() {
+        for sql in ["INSERT INTO users (name) VALUES ('a')", "UPDATE users SET name = 'b' WHERE id = 1",
+                    "REPLACE INTO users (id, name) VALUES (1, 'c')", "insert into t select * from u -- delete",
+                    "WITH a AS (SELECT 1 n) UPDATE t, a SET t.x = a.n", "ANALYZE UPDATE t SET x = 1"] {
+            XCTAssertEqual(sqlAccess(sql), .write, "sıradan yazma sayılmalı: \(sql)")
         }
+        for sql in ["DELETE FROM users WHERE id = 1", "DROP TABLE users", "DROP/**/TABLE users", "TRUNCATE users",
+                    "ALTER TABLE users ADD COLUMN x INT", "CREATE TABLE t (id INT)", "GRANT ALL ON *.* TO 'x'@'localhost'",
+                    "SET GLOBAL read_only = 0", "CALL temizle()", "EXECUTE IMMEDIATE 'DROP TABLE t'",
+                    "WITH a AS (SELECT 1 n) DELETE FROM t WHERE id IN (SELECT n FROM a)", "ANALYZE DELETE FROM t",
+                    "DESC ANALYZE DELETE FROM t", "SELECT1", "bilinmeyen komut"] {
+            XCTAssertEqual(sqlAccess(sql), .destructive, "ayrıca allow_destructive istemeli: \(sql)")
+        }
+        for sql in ["WITH d AS (DELETE FROM users RETURNING *) SELECT count(*) FROM d", "EXPLAIN ANALYSE DELETE FROM t",
+                    "MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN DELETE", "DO $$ BEGIN DELETE FROM t; END $$",
+                    // Salt-okunur işlem bunları durdurmaz: EXPLAIN okuma sayılır, işlevler tablo değiştirmez.
+                    "EXPLAIN ANALYZE CREATE TABLE y AS SELECT 1", "EXPLAIN (\"analyze\") SELECT * INTO y FROM t",
+                    "SELECT pg_terminate_backend(5)", "SELECT \"pg_reload_conf\"()", "SELECT pg_stat_reset()"] {
+            XCTAssertEqual(sqlAccess(sql, .postgres), .destructive, "ayrıca allow_destructive istemeli: \(sql)")
+        }
+        XCTAssertEqual(sqlAccess("MERGE INTO t USING s ON t.id = s.id WHEN MATCHED THEN UPDATE SET x = 1", .postgres), .write)
+        for sql in ["EXPLAIN INSERT INTO t VALUES (1)", "EXPLAIN SELECT 'into' FROM t", "SELECT * FROM pg_replication_slots",
+                    "SELECT pid FROM pg_stat_activity"] {
+            XCTAssertEqual(sqlAccess(sql, .postgres), .read, sql)
+        }
+        // NO_BACKSLASH_ESCAPES açık bir sunucuda ilk dizge `'\'`dir ve silme çalışır.
+        XCTAssertEqual(sqlAccess("WITH a AS (SELECT '\\' AS x) DELETE FROM t WHERE 'UPDATE'='UPDATE'"), .destructive)
+        XCTAssertEqual(sqlAccess("WITH a AS (SELECT 1) SELECT * FROM kayit WHERE islem = 'delete'"), .read)
+        XCTAssertEqual(sqlAccess("INSERT INTO kayit(islem) VALUES ('delete')"), .write)
+    }
+
+    /// Dosyaya ulaşan ifade HİÇBİR bayrakla kabul edilmez. `LOAD_FıLE` (noktasız ı) dahil:
+    /// MariaDB fonksiyon adını harf dönüştürerek arar ve onunla da dosyayı okur (denendi).
+    func testSQLGate_RefusesFileAccessWhateverTheFlags() {
+        for sql in ["SELECT LOAD_FILE('/etc/hosts')", "SELECT load_file/**/('/etc/hosts')", "SELECT LOAD_FıLE('/etc/hosts')",
+                    "SELECT `LOÀD_FİLE`('/etc/hosts')", "INSERT INTO t SELECT LOAD_FILE('/etc/hosts')",
+                    "SELECT 1 INTO OUTFILE '/tmp/x'", "SELECT 1 INTO/**/DUMPFILE '/tmp/x'", "SELECT 1 /*! INTO OUTFILE '/tmp/x' */",
+                    // Sürüm numarası kelimeye BİTİŞİK: ikisi de çalışıyordu (biri okudu, biri yazdı).
+                    "SELECT /*!50000LOAD_FILE('/etc/hosts')*/", "SELECT 1 INTO /*M!100000OUTFILE '/tmp/x'*/",
+                    "SELECT '\\', /*!50000LOAD_FILE('/etc/hosts')*/, '\\'",
+                    "LOAD DATA LOCAL INFILE '/etc/hosts' INTO TABLE t", "INSTALL SONAME 'x'", "SET GLOBAL general_log_file = '/tmp/x.php'"] {
+            XCTAssertNil(sqlAccess(sql), "reddedilmeliydi: \(sql)")
+        }
+        for sql in ["SELECT pg_read_file('/etc/hosts')", "SELECT \"pg_read_binary_file\"('/etc/hosts')", "SELECT pg_ls_dir('/')",
+                    "SELECT lo_import('/etc/hosts')", "COPY t FROM '/etc/hosts'", "COPY t TO PROGRAM 'sh'",
+                    "SELECT U&\"pg_re\\0061d_file\"('/etc/hosts')", "SELECT query_to_xml('SELECT pg_read_' || 'file(''/x'')', true, false, '')"] {
+            XCTAssertNil(sqlAccess(sql, .postgres), "reddedilmeliydi: \(sql)")
+        }
+        // Benzeyen adlar ve yolu yalnızca OKUMAK engellenmez.
+        XCTAssertEqual(sqlAccess("SELECT load_files, outfile_id, 'dosya_yolu' FROM t"), .read)
+        XCTAssertEqual(sqlAccess("SELECT @@general_log_file"), .read)
+    }
+
+    /// İkinci ifade nerede saklanırsa saklansın. İlk ikisi eski ayrıştırıcıyı geçiyordu: MariaDB
+    /// `--`dan sonra BOŞLUK arar ve `/*M! */` gövdesini çalıştırır. PostgreSQL'de tek ifadeyi
+    /// sunucu zorlamaz, sınır ayrıştırıcının kendisidir: emin olunamayan metin de reddedilir.
+    func testSQLGate_RefusesASecondStatementHoweverItIsHidden() {
+        for sql in ["SELECT 1--1; DROP TABLE t", "SELECT 1 /*M! ; DROP TABLE t */", "SELECT 1 /*!50000 ; DROP TABLE t */",
+                    "SELECT 1 -- x\r\n; DROP TABLE t", "SELECT 1 # x\n; DROP TABLE t", "SELECT 'a''b'; DROP TABLE t",
+                    "INSERT INTO a SELECT * FROM b; DROP TABLE b", "/*! DROP TABLE t */", "/*M!100000 DROP TABLE t */ SELECT 1",
+                    // Sunucuya göre YORUM olan bir gövdedeki tırnak, ardından gelen DELETE'i saklıyordu.
+                    "ANALYZE /*!999999 INSERT \" */ DELETE FROM t WHERE id=1 /*!999999 \" */",
+                    "\\! touch /tmp/x", "USE mysql", "", " ;; "] {
+            XCTAssertNil(sqlAccess(sql), "reddedilmeliydi: \(sql)")
+        }
+        for sql in ["SELECT '\\'; DROP TABLE t; --'", "SELECT 1 # 2; DROP TABLE t", "SELECT $$ ' $$; DROP TABLE t; --'",
+                    "SELECT 1 -- x\r; DROP TABLE t", "SELECT 1 /* /* */ */; DROP TABLE t",
+                    "SELECT E'a'\n'\\'' ; DROP TABLE t; --'",      // satır sonuyla SÜREN kaçışlı dizge
+                    "SELECT 1E'\\'' ; DROP TABLE t; --'",          // sayı + E'…'
+                    "SELECT 1a$$; DROP TABLE t; --$$",              // PostgreSQL 14: 1 + "a$$" adı
+                    "SELECT $1$$'$$ ; DROP TABLE t; --'", "SELECT 'kapanmamış", "SELECT $a$ kapanmamış $b$"] {
+            XCTAssertNil(sqlAccess(sql, .postgres), "reddedilmeliydi: \(sql)")
+        }
+        // Dizgedeki `/*!` yorum değildir: CSS ve JS lisans satırları böyle başlar.
+        XCTAssertEqual(sqlAccess("INSERT INTO sayfa(css) VALUES ('/*! normalize */ body{}')"), .write)
+        // Yordam gövdesindeki `;` MySQL'de geçer: orada tek ifadeyi sunucu zorlar (`PREPARE`).
+        XCTAssertEqual(sqlAccess("CREATE PROCEDURE p() BEGIN SELECT 1; SELECT 2; END"), .destructive)
+    }
+
+    /// Kullanıcının SQL'i istemciye METİN olarak ulaşmamalı: `\!` istemcinin KABUK komutudur ve
+    /// yalnızca okuma izniyle çalışıyordu; Türkçe harfler de argümanda ayrışıp bozuk yazılıyordu.
+    func testSQLGate_ScriptCarriesTheStatementOnlyAsHex() throws {
+        let sql = "SELECT 'Şişli' AS ad \\! touch /tmp/x"
+        let read = SQLGate.mysqlScript(sql: sql, access: .read, timeoutSeconds: 60, isMariaDB: true)
+        XCTAssertTrue(read.utf8.allSatisfy { $0 < 0x80 }, "betik saf ASCII olmalı")
+        XCTAssertFalse(read.contains("\\") || read.contains("touch"), "SQL metni betiğe sızdı")
+        let hex = try XCTUnwrap(read.range(of: "(?<=X')[0-9a-f]+(?=')", options: .regularExpression).map { Array(read[$0].utf8) })
+        let bytes = stride(from: 0, to: hex.count, by: 2).map { UInt8(String(decoding: hex[$0..<$0 + 2], as: UTF8.self), radix: 16)! }
+        XCTAssertEqual(String(decoding: bytes, as: UTF8.self), sql)
+        XCTAssertTrue(read.contains("START TRANSACTION READ ONLY;") && read.contains("max_statement_time = 60;"))
+        // Sunucudaki satır sınırı saklı işlevlerin içindeki döngüleri de keser: `SELECT toplam()`
+        // sessizce yanlış sayı döndürür. Sınır istemcinin çıktısında uygulanır (`readLimit`).
+        XCTAssertFalse(read.contains("sql_select_limit"))
+        XCTAssertEqual(SQLGate.readLimit(rows: 100).lines, 102, "sütun adları + 'daha var' satırı")
+
+        let write = SQLGate.mysqlScript(sql: "UPDATE t SET a=1", access: .write, timeoutSeconds: 5, isMariaDB: false)
+        XCTAssertFalse(write.contains("READ ONLY"))
+        XCTAssertTrue(write.contains("max_execution_time = 5000;") && write.hasSuffix("COMMIT;\n"))
+    }
+
+    /// Yazma "çalıştırıldı" ile yetinmemeli: `WHERE`i hiçbir satırı tutmayan UPDATE de başarılıdır.
+    /// Boş metinli satır da bir satırdır; "0 satır" demek kaydı yok sanmaktır.
+    func testSQLGate_RendersRowsAndAffectedCounts() {
+        func yaz(_ out: String) -> String { SQLGate.renderMySQL(out, access: .write, rowLimit: 10) }
+        let isaret = "brampp-rowcount\tROW_COUNT()\tLAST_INSERT_ID()\t@@warning_count\nbrampp-rowcount"
+        XCTAssertEqual(yaz("\(isaret)\t0\t0\t0\n"), "0 satır etkilendi")
+        XCTAssertTrue(yaz("\(isaret)\t3\t41\t1\n").hasPrefix("3 satır etkilendi, son eklenen id: 41, 1 uyarı"))
+        XCTAssertEqual(yaz("id\n7\n\(isaret)\t-1\t7\t0\n"), "id\n7\n(1 satır)\nson eklenen id: 7")
+        // Sütun adları gelmezse (my.cnf'te `silent`) uygulama ÇÖKMEMELİ — yazma çoktan işlenmiştir
+        XCTAssertEqual(yaz("brampp-rowcount\t2\t0\t0\n"), "2 satır etkilendi")
+
+        func oku(_ out: String, _ limit: Int = 10) -> String { SQLGate.renderMySQL(out, access: .read, rowLimit: limit) }
+        XCTAssertEqual(oku("id\tad\n1\tŞişli\n"), "id\tad\n1\tŞişli\n(1 satır)")
+        XCTAssertEqual(oku("ad\n\n"), "ad\n\n(1 satır)")
+        XCTAssertEqual(oku("ad\nsonu CR\r\nb\n"), "ad\nsonu CR\r\nb\n(2 satır)")
+        XCTAssertEqual(oku(""), "0 satır")
+        XCTAssertTrue(oku("n\n1\n2\n3\n", 2).hasPrefix("n\n1\n2\n(ilk 2 satır; daha fazla satır var"))
+        XCTAssertTrue(oku("n\n" + String(repeating: "x", count: 9_000) + "\n").contains("…[+1000 karakter]"))
+        let uzun = oku("n\n" + String(repeating: String(repeating: "y", count: 7_000) + "\n", count: 10))
+        XCTAssertTrue(uzun.count < 61_000 && uzun.contains("(ilk 8 satır; yanıt çok uzadı"))
+        XCTAssertTrue(SQLGate.renderMySQL("n\n1\n", access: .read, rowLimit: 10, cut: true).contains("(ilk 1 satır; yanıt çok uzadı"),
+                      "bayt sınırında kesilen çıktı eksiksiz sanılmamalı")
+    }
+
+    /// İstemciler sayıyı ve doğru/yanlışı METİN olarak da gönderiyor. Sessizce yok saymak
+    /// varsayılanı uygulatırdı: süre uzamaz, `"false"` denilen veritabanı yine de oluşurdu.
+    func testMCPArguments_AreBroughtToTheSchemaType() throws {
+        let schema: [String: Any] = ["properties": ["n": ["type": "integer"], "b": ["type": "boolean"], "s": ["type": "string"]]]
+        func typed(_ json: String) throws -> [String: Any] {
+            let a = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+            return try MCPServer.typed(a, schema: schema).get()
+        }
+        for (gelen, beklenen) in [("600", 600), ("\"600\"", 600), ("50.0", 50), ("\" -3 \"", -3)] {
+            XCTAssertEqual(try typed("{\"n\": \(gelen)}")["n"] as? Int, beklenen, gelen)
+        }
+        for (gelen, beklenen) in [("true", true), ("\"false\"", false), ("\"True\"", true), ("0", false)] {
+            XCTAssertEqual(try typed("{\"b\": \(gelen)}")["b"] as? Bool, beklenen, gelen)
+        }
+        XCTAssertNil(try typed(#"{"n": null}"#)["n"], "null, gönderilmemiş demektir")
+        XCTAssertEqual(try typed(#"{"s": "600", "bilinmeyen": 1.5}"#)["s"] as? String, "600")
+        for bozuk in [#"{"n": "çok"}"#, #"{"n": 50.5}"#, #"{"b": "belki"}"#] {
+            XCTAssertThrowsError(try typed(bozuk), bozuk)
+        }
+    }
+
+    /// psql'in hizalı çıktısı 30 bin karakterlik tek bir hücreyle boşluğa boğuluyor, çok satırlı hücre
+    /// de birkaç satır sayılıyordu: `OFFSET 5` ile süren istemci veri atlıyordu.
+    func testSQLGate_PostgresAnswerCountsRecordsNotLines() {
+        let f = SQLGate.pgField, r = SQLGate.pgRecord
+        func oku(_ s: String, _ limit: Int = 5, cut: Bool = false) -> String { SQLGate.renderPostgres(s, rowLimit: limit, cut: cut) }
+        XCTAssertEqual(oku("id\(f)metin\(r)1\(f)a\nb\tc\\d\(r)2\(f)NULL\(r)(2 rows)\n"), "id\tmetin\n1\ta\\nb\\tc\\\\d\n2\tNULL\n(2 satır)")
+        XCTAssertEqual(oku("id\(r)1\(r)2\(r)(2 rows)\nINSERT 0 2\n", 1),
+                       "id\n1\n(ilk 1 satır; daha fazla satır var — max_rows ile artırın ya da LIMIT/OFFSET kullanın)\nINSERT 0 2")
+        XCTAssertEqual(oku("UPDATE 0\n"), "UPDATE 0")
+        XCTAssertTrue(oku("column_name\(r)(0 rows)\n").hasSuffix("(0 satır)"), "db_describe boş tabloyu bundan anlar")
+        XCTAssertEqual(oku("a\(r)1\(r)2\(r)", 1, cut: true).components(separatedBy: "\n").count, 3, "kesik çıktının sonu veri sayılmamalı")
+        let uzun = oku("a\(r)" + String(repeating: "x", count: 30_000) + "\(r)kisa\(r)(2 rows)\n")
+        XCTAssertTrue(uzun.contains("\nkisa\n") && uzun.count < 9_000, "uzun hücre kırpılmalı, diğer satırlar kalmalı")
+    }
+
+    /// Hata, SORGUYU YAZANA ait olmalı: istemci bizim betiğimizi basıp onun satır numarasını veriyor.
+    func testSQLGate_ErrorTextPointsAtTheCallersStatement() {
+        let stderr = "mysql: Deprecated program name. It will be removed\n--------------\nEXECUTE brampp_stmt\n--------------\n\n"
+            + "ERROR 1054 (42S22) at line 5: Unknown column 'x' in 'SELECT'\n"
+        XCTAssertEqual(SQLGate.mysqlError(stderr), "ERROR 1054 (42S22): Unknown column 'x' in 'SELECT'")
+        XCTAssertTrue(SQLGate.mysqlError(stderr, keepLine: true).contains("at line 5"), "dökümde satır numarası gerekli")
+        XCTAssertEqual(SQLGate.mysqlError("mysql: Deprecated program name. x\nbaşka bir sorun\n"), "başka bir sorun")
+    }
+
+    /// Veritabanı araçları SQL'i komut satırına YAZMAMALI — bütün sorun oradan geliyordu.
+    func testMCPDatabaseTools_NeverPutSQLOnTheClientCommandLine() throws {
+        let kaynak = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/MCPServer.swift") }?.text)
+            .components(separatedBy: "\n")
+            .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+        XCTAssertNil(kaynak.range(of: #""(mysql|mariadb) -|-N -e |2>/dev/null \|\| mysql "#, options: .regularExpression),
+                     "mysql istemcisi yalnızca MySQLClient üzerinden, standart girdiyle çalıştırılmalı")
+        let istemci = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/MySQLClient.swift") }?.text)
+        XCTAssertTrue(istemci.contains("\"--batch\", \"--binary-mode\"") && istemci.contains("+ Self.plainOutput"))
+        XCTAssertTrue(istemci.contains("--default-character-set=utf8mb4"))
+
+        // Veritabanı sekmesindeki geri yükleme de: `.sql` içindeki `\\!` satırı kabuk komutudur.
+        let sekme = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/DatabaseTabView.swift") }?.text)
+        XCTAssertTrue(sekme.contains("--binary-mode \\(shSingleQuote(target)) < \\(inFile)"))
+    }
+
+    /// Tire serbest (arayüz `my-shop` oluşturabiliyor), BAŞTA değil: seçenek sanılırdı.
+    func testMCPIdentifier_AllowsAHyphenButNotFirst() {
+        for ad in ["shop", "my-shop", "_x", "2026_yedek", "a-b-c"] { XCTAssertTrue(MCPServer.isSafeIdentifier(ad), ad) }
+        for ad in ["", "-shop", "--help", "a b", "a`b", "a'b", "a;b", "shop\n", "mağaza", "a/b"] {
+            XCTAssertFalse(MCPServer.isSafeIdentifier(ad), ad)
+        }
+    }
+
+    // MARK: - Shell: metin sınırı
+
+    /// Alt sürece giden ve ondan gelen metin bozulmamalı. `Process` ARGÜMANI ayrıştırır, standart
+    /// girdi ayrıştırmaz; bozuk tek bir bayt da çıktının tamamını sildirmemeli.
+    func testShell_KeepsTextIntactInBothDirections() {
+        let metin = "Şişli Işık Ğöçü 🚀\n\n"
+        let r = Shell.run("/bin/cat", timeout: 10, input: .data(Data(metin.utf8)), trim: false)
+        XCTAssertEqual(Array(r.output.utf8), Array(metin.utf8))
+        XCTAssertEqual(Shell.run("/bin/cat", timeout: 10, input: .data(Data(metin.utf8))).output, "Şişli Işık Ğöçü 🚀")
+
+        let bozuk = Shell.run("/usr/bin/printf", arguments: ["bir\\n\\376iki\\n"], timeout: 10)
+        XCTAssertEqual(bozuk.output, "bir\n\u{FFFD}iki")
+        XCTAssertEqual(Shell.run("/usr/bin/printf", arguments: ["\\376iki"]).output, "\u{FFFD}iki")
+        XCTAssertFalse(Shell.run("/bin/cat", timeout: 10, input: .file("/yok/boyle/dosya")).isSuccess)
+    }
+
+    /// Milyonlarca satırlık bir sonuç belleğe çekilmemeli: sınırda süreç durur, gelen TAM satırlar
+    /// başarıyla döner. Tek büyük satır ise kesilmiş sayılmaz.
+    func testShell_StopsTheProcessAtTheOutputLimit() {
+        let satir = Shell.run("/usr/bin/yes", timeout: 20, trim: false, limit: .init(lines: 5, bytes: 1_000_000_000))
+        XCTAssertTrue(satir.isSuccess && satir.isCut && !satir.isTimeout)
+        XCTAssertTrue(satir.output.hasPrefix("y\ny\ny\ny\ny\n") && satir.output.hasSuffix("y\n"))
+
+        let bayt = Shell.run("/usr/bin/yes", arguments: ["0123456789"], timeout: 20, trim: false,
+                             limit: .init(lines: .max, bytes: 100_000))
+        XCTAssertTrue(bayt.isCut && bayt.output.utf8.count < 400_000 && bayt.output.hasSuffix("9\n"))
+
+        let tek = Shell.run("/bin/sh", arguments: ["-c", "echo ad; head -c 300000 /dev/zero | tr '\\0' x; echo"],
+                            timeout: 20, trim: false, limit: .init(lines: 102, bytes: 1_000))
+        XCTAssertFalse(tek.isCut, "tek satırlık sonuç eksiksizdir")
+        XCTAssertEqual(tek.output.utf8.count, 300_004)
+
+        let hata = Shell.run("/bin/sh", arguments: ["-c", "echo a; exit 3"], timeout: 20, limit: .init(lines: 9, bytes: 9))
+        XCTAssertEqual(hata.exitCode, 3, "sınıra ulaşılmadıysa çıkış kodu korunmalı")
+    }
+
+    /// Finder'dan açılan uygulamanın ortamında dil yoktur; alt süreçler latin1/C varsayar.
+    func testShellEnvironment_AlwaysCarriesAUTF8Locale() {
+        let env = Shell.shellEnv
+        XCTAssertNotNil(env["LANG"] ?? env["LC_ALL"] ?? env["LC_CTYPE"])
     }
 
     // MARK: - Redis INFO ayrıştırma
@@ -3253,44 +3407,101 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertFalse(TunnelManager.digFoundAddress(in: ";; connection timed out\n"))
     }
 
-    // MARK: - Alias sırası onarımı
+    // MARK: - Alias sırası
 
-    /// Kullanıcının makinesindeki GERÇEK dosya: eğik çizgisiz Alias önce geliyor,
-    /// bu yüzden Apache AH00671 veriyor.
-    func testAliasOrder_DetectsTheRealBrokenFile() {
-        let broken = """
-        # phpMyAdmin Global Alias
-        Alias /phpmyadmin /opt/homebrew/share/phpmyadmin
-        Alias /phpmyadmin/ /opt/homebrew/share/phpmyadmin/
-        """
-        XCTAssertTrue(Diagnostics.aliasOrderIsWrong(broken, prefix: "/phpmyadmin"))
+    /// Apache Alias'ları yazıldıkları sırada dener ve eğik çizgisiz olan (`/phpmyadmin`)
+    /// eğik çizgilinin ÖNEKİDİR: önce yazılırsa ikincisi hiç eşleşmez ve `configtest`
+    /// AH00671 verir. Şablon bir kez bu sırayla yayınlandı; sıra burada sabitlenir.
+    func testAliasOrder_TemplatesPutTheSlashedAliasFirst() throws {
+        for (config, prefix) in [(VHostTemplates.phpmyadminConfig(), "/phpmyadmin"),
+                                 (VHostTemplates.adminerApacheConfig(), "/adminer")] {
+            // Yorumlar atlanır: şablonun kendi açıklaması "Alias" kelimesini geçiriyor.
+            let lines = config.components(separatedBy: .newlines)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.hasPrefix("#") }
+            let slashed = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("Alias \(prefix)/ ") }, prefix)
+            let bare    = try XCTUnwrap(lines.firstIndex { $0.hasPrefix("Alias \(prefix) ") }, prefix)
+            XCTAssertLessThan(slashed, bare, "\(prefix): eğik çizgisiz Alias önce geliyor")
+        }
     }
 
-    /// Güncel şablon onarım İSTEMEMELİ; istese her açılışta gereksiz bir yeniden
-    /// yazma ve Apache reload'u tetiklenirdi.
-    func testAliasOrder_CurrentTemplateNeedsNoRepair() {
-        XCTAssertFalse(Diagnostics.aliasOrderIsWrong(VHostTemplates.phpmyadminConfig(),
-                                                     prefix: "/phpmyadmin"))
-        XCTAssertFalse(Diagnostics.aliasOrderIsWrong(VHostTemplates.adminerApacheConfig(),
-                                                     prefix: "/adminer"))
+    // MARK: - phpMyAdmin ve Adminer yalnızca bu Mac'ten
+
+    /// Kural KLASÖRDE durmalı ve başka bir `Require` onun yerine geçmemeli: adrese bağlıyken
+    /// `/phpmyadmin/index.php/` yazan ağdaki herkes giriyordu.
+    func testDatabaseTools_ApacheRuleSitsOnTheDirectory() {
+        let rule = VHostTemplates.localBrowserOnly
+        for needed in ["<RequireAll>", "Require local", "-z %{HTTP:Cf-Ray} && -z %{HTTP:X-Forwarded-For}", "%{HTTP_HOST} =~"] {
+            XCTAssertTrue(rule.contains(needed), needed)
+        }
+        XCTAssertFalse(rule.contains("granted"))
+
+        for config in [VHostTemplates.phpmyadminConfig(), VHostTemplates.adminerApacheConfig()] {
+            let parts = config.components(separatedBy: rule)
+            XCTAssertEqual(parts.count, 2)
+            XCTAssertTrue(parts[1].hasPrefix("\n</Directory>"), "kural <Directory> içinde değil")
+            XCTAssertFalse(parts.contains { $0.contains("Require local") || $0.contains("granted") })
+        }
     }
 
-    /// YORUM satırları sayılmamalı. Şablonun kendi açıklaması "Alias" kelimesini
-    /// geçiriyor; sayılsaydı doğru sıralı her dosya bozuk görünürdü.
-    func testAliasOrder_IgnoresComments() {
-        let s = """
-        # Alias /phpmyadmin burada yanlış sırada olurdu
-        Alias /phpmyadmin/ /x/
-        Alias /phpmyadmin /x
-        """
-        XCTAssertFalse(Diagnostics.aliasOrderIsWrong(s, prefix: "/phpmyadmin"))
+    /// nginx `if`i iç konuma devretmez: kural her aracın kendi konumunda da içindeki `.php`
+    /// konumunda da ilk satır olmalı.
+    func testDatabaseTools_NginxRuleIsInEveryLocation() {
+        let config = NginxConfigManager.buildMainConfig(sslAvailable: true, adminerAvailable: true)
+        XCTAssertTrue(config.contains("$brampp_outsider {\n        default      1;"))
+
+        let lines = config.components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+        let tools = lines.indices.filter { ["location /phpmyadmin {", "location /adminer {"].contains(lines[$0]) }
+        XCTAssertEqual(tools.count, 4)      // iki sunucu bloğunda iki araç
+        let rule = "allow 127.0.0.1; allow ::1; deny all; if ($brampp_outsider) { return 403; }"
+        for i in tools {
+            XCTAssertEqual(lines[i + 1], rule)
+            XCTAssertEqual(Array(lines[(i + 4)...(i + 5)]), ["location ~ \\.php$ {", rule])
+        }
     }
 
-    /// Alias'lardan biri yoksa onarılacak bir sıra da yoktur — elle yazılmış bir
-    /// dosyayı "bozuk" sayıp üzerine yazmak, kullanıcının yapılandırmasını silerdi.
-    func testAliasOrder_IncompleteFileIsNotRepairable() {
-        XCTAssertFalse(Diagnostics.aliasOrderIsWrong("Alias /phpmyadmin /x", prefix: "/phpmyadmin"))
-        XCTAssertFalse(Diagnostics.aliasOrderIsWrong("", prefix: "/phpmyadmin"))
+    // MARK: - MariaDB root parolası
+
+    /// Parola hangi giriş yönteminde olursa olsun görülmeli; görülmezse sormadan silinir.
+    func testMariaDBRoot_RecognizesAPasswordInEveryLoginMethod() {
+        let native = #""plugin":"mysql_native_password","authentication_string""#
+        for (priv, expected) in [
+            // Yeni kurulum: parola yok, yalnızca unix soketi
+            (#"{\#(native):"invalid","auth_or":[{},{"plugin":"unix_socket"}]}"#, false),
+            (#"{\#(native):""}"#, false),
+            (#"{\#(native):"*943B7A4E"}"#, true),
+            (#"{"plugin":"unix_socket","auth_or":[{\#(native):"*943B7A4E"},{}]}"#, true),
+            ("okunamayan kayıt", true)
+        ] {
+            XCTAssertEqual(MySQLClient.hasPassword(priv), expected, priv)
+        }
+    }
+
+    // MARK: - .NET şablonu
+
+    /// Şablon dolu klasöre kurulmaz: `Program.cs` ve `appsettings.json` eziliyordu.
+    func testDotnetStart_NeverPutsTheTemplateOverExistingFiles() {
+        let plain = "dotnet run --no-launch-profile"
+        XCTAssertEqual(DomainManager.dotnetStart(files: [], command: plain), .template)
+        XCTAssertEqual(DomainManager.dotnetStart(files: [".git", ".env"], command: nil), .template)
+        XCTAssertEqual(DomainManager.dotnetStart(files: ["Magaza.sln", "src"], command: plain), .refuse)
+        XCTAssertEqual(DomainManager.dotnetStart(files: ["Magaza.sln", "src"], command: "dotnet run"), .refuse)
+        XCTAssertEqual(DomainManager.dotnetStart(files: ["Uygulama.dll", "appsettings.json"], command: nil), .refuse)
+        XCTAssertEqual(DomainManager.dotnetStart(files: ["Magaza.sln", "src"], command: "dotnet run --no-launch-profile --project src/Web"), .run)
+        XCTAssertEqual(DomainManager.dotnetStart(files: ["App.fsproj"], command: plain), .run)
+    }
+
+    // MARK: - Site grupları
+
+    /// Ana alan adı listede yoksa kardeşler birleşmez; adı yalnızca benzeyen site gruba girmez.
+    func testSiteRows_PutSubdomainsUnderTheShortestListedDomain() {
+        let names = ["demo.magaza.test", "blog.test", "api.magaza.test", "v2.api.magaza.test", "magaza.test",
+                     "a.yok.test", "b.yok.test", "eskimagaza.test"]
+        let rows = SiteRow.rows(of: names.map { Domain(name: $0, platform: .php) })
+        // Alt alan adı girintili; noktalı virgül grubun sonu
+        XCTAssertEqual(rows.map { ($0.isSubdomain ? "  " : "") + $0.domain.name + ($0.isLast ? ";" : "") },
+                       ["magaza.test", "  demo.magaza.test", "  api.magaza.test", "  v2.api.magaza.test;",
+                        "blog.test;", "a.yok.test;", "b.yok.test;", "eskimagaza.test;"])
     }
 
     /// Süreç denetimi DÜZENLİ İFADE olmamalı. `pgrep -f` deseni ERE sayar; yolunda
@@ -3347,37 +3558,125 @@ final class BRAMPPTests: XCTestCase {
 
     // MARK: - Homebrew paket güncellemeleri
 
-    /// `brew outdated --verbose` biçimi. Sürümler olmadan kullanıcı "neyi neye
-    /// yükseltiyorum" sorusunu yanıtlayamaz; yalnızca ad göstermek bu yüzden yetmiyordu.
-    func testBrewOutdated_ParsesNameAndVersions() {
-        let out = """
-        httpd (2.4.62) < 2.4.63
-        php@8.3 (8.3.13, 8.3.14) < 8.3.15
+    /// Gerçek `brew outdated --formula --json=v2` çıktısının biçimi. Sabitlenen paket listeye
+    /// GİRMEZ: kullanıcı onu bilerek tutuyor, brew de yükseltmez.
+    func testBrewOutdated_ReadsTheJSONAnswer() throws {
+        let json = """
+        {"formulae":[
+          {"name":"httpd","installed_versions":["2.4.70"],"current_version":"2.4.72","pinned":false,"pinned_version":null},
+          {"name":"shivammathur/php/php@8.1","installed_versions":["8.1.33","8.1.34"],"current_version":"8.1.35","pinned":false,"pinned_version":null},
+          {"name":"redis","installed_versions":["8.0.1"],"current_version":"8.12.2","pinned":true,"pinned_version":"8.0.1"}
+        ],"casks":[]}
         """
-        let p = BrewUpdates.parseOutdated(out)
-        XCTAssertEqual(p.count, 2)
-        XCTAssertEqual(p[0], .init(name: "httpd", current: "2.4.62", latest: "2.4.63"))
-        XCTAssertEqual(p[1].current, "8.3.13, 8.3.14", "birden çok kurulu sürüm korunmalı")
-        XCTAssertEqual(p[1].latest, "8.3.15")
+        let p = try XCTUnwrap(BrewUpdates.parseOutdated(json))
+        XCTAssertEqual(p, [.init(name: "httpd", current: "2.4.70", latest: "2.4.72"),
+                           .init(name: "shivammathur/php/php@8.1", current: "8.1.33, 8.1.34", latest: "8.1.35")])
+        XCTAssertEqual(p[1].formula, "php@8.1", "tap öneki eşleşmeyi bozmamalı")
     }
 
-    /// `!=` biçimi de güncellenebilir demektir (kurulu sürüm ileri gitmiş olabilir).
-    /// Ayrıştırılamayan satır ATILMAZ: paketi hiç görmemek, sürümsüz görmekten kötü.
-    func testBrewOutdated_HandlesNotEqualFormAndBareNames() {
-        let p = BrewUpdates.parseOutdated("mariadb (11.4.2) != 11.4.3\nredis\n")
-        XCTAssertEqual(p.count, 2)
-        XCTAssertEqual(p[0].latest, "11.4.3")
-        XCTAssertEqual(p[1], .init(name: "redis", current: "", latest: ""))
+    /// Okunamayan yanıt "her şey güncel" DEMEK DEĞİLDİR.
+    func testBrewOutdated_AnUnreadableAnswerIsNotUpToDate() {
+        XCTAssertNil(BrewUpdates.parseOutdated(""))
+        XCTAssertNil(BrewUpdates.parseOutdated("Error: Cannot download non-corrupt formula.jws.json"))
+        XCTAssertEqual(BrewUpdates.parseOutdated(#"{"formulae":[],"casks":[]}"#), [])
+    }
+
+    /// Gerçek `brew upgrade --dry-run --formula mariadb` çıktısı: bağımlılıklar istenen paketten
+    /// ÖNCE gelir. Sabitlenen ve kullanımdan kalkan paketlerin listesi plana girmemeli.
+    func testBrewPreview_ListsEveryPackageThatWillChange() {
+        let out = """
+        ==> Would install 1 dependency:
+        libyeni 2.1 (300KB)
+        ==> Would upgrade 3 dependencies:
+        simdjson  5.1.1    -> 5.5.0
+        xz        5.8.4    -> 5.8.5
+        groonga   16.1.5_2 -> 16.2.0_1
+        ==> Would run `brew cleanup` which has not been run in the last 30 days
+        Disable this behaviour by setting `HOMEBREW_NO_INSTALL_CLEANUP=1`.
+        Hide these hints with `HOMEBREW_NO_ENV_HINTS=1` (see `man brew`).
+        ==> Would upgrade 1 requested outdated package
+        mariadb 13.0.2_1 -> 13.1.2_1 (64.2MB)
+        ==> Would upgrade 1 dependent
+        php@8.3 8.3.36_1 -> 8.3.38 (21.8MB)
+        ==> 1 Pinned formula
+        redis 8.0.1 -> 8.12.2
+        ==> 1 Deprecated or disabled package
+        node@22 (deprecated)
+        ==> 1 homebrew/core formula that would build from source
+        groonga
+        """
+        let p = BrewUpdates.parsePreview(out)
+        XCTAssertEqual(p.packages.map(\.name), ["libyeni", "simdjson", "xz", "groonga", "mariadb", "php@8.3"])
+        XCTAssertEqual(p.packages[0], .init(name: "libyeni", current: "", latest: "2.1"))
+        XCTAssertEqual(p.packages[4], .init(name: "mariadb", current: "13.0.2_1", latest: "13.1.2_1"))
+        XCTAssertEqual(p.builtFromSource, ["groonga"])
+        XCTAssertEqual(BrewUpdates.parsePreview("bambaşka bir biçim\n"), .init())
+    }
+
+    /// Dökümün yazamadığı üç şey bilinir ve söylenir, uyarılar atlanır; başka her ileti yedeği başarısız yapar.
+    func testDumpGaps_SeparateTheKnownFromTheFatal() {
+        let bilinen = MySQLClient.DumpGaps("""
+        WARNING: option --ssl-verify-server-cert is disabled, because of an insecure passwordless login.
+        Warning: /opt/homebrew/opt/mariadb/bin/mariadb-dump: unknown variable 'loose-x=1'
+        mariadb-dump: Couldn't execute 'SHOW FIELDS FROM `eski`': View 'a.eski' references invalid table(s) (1356)
+        mariadb-dump: Cannot use --dump-history for table `tv` with transaction-precise history
+        mariadb-dump: Couldn't execute 'SHOW FUNCTION STATUS WHERE Db = 'a'': Column count of mysql.proc is wrong. Expected 22, found 21. Please use mariadb-upgrade to fix this error (1805)
+
+        """)
+        XCTAssertEqual(bilinen.skipped.count, 1)
+        XCTAssertEqual(bilinen.history, ["tv"])
+        XCTAssertTrue(bilinen.routines)
+        XCTAssertEqual(bilinen.fatal, [])
+
+        for ileti in ["mariadb-dump: Error 145: Table './a/t' is marked as crashed",
+                      "mariadb-dump: Couldn't execute 'show events': Column count of mysql.event is wrong (1805)"] {
+            XCTAssertEqual(MySQLClient.DumpGaps(ileti).fatal, [ileti])
+        }
+        XCTAssertEqual(MySQLClient.DumpGaps(""), MySQLClient.DumpGaps("\n"))
+    }
+
+    /// `my.cnf`teki `[client] default-character-set=utf8` dökümü de bağlar ve emojileri sessizce `?` yapar.
+    func testEveryDump_ForcesUTF8() throws {
+        let dokenler = try appSourceFiles().filter { $0.text.contains("\"--single-transaction\", \"--routines\"") || $0.text.contains("\"mysqldump -u") }
+        XCTAssertEqual(dokenler.count, 3, "yükseltme yedeği, MCP dışa aktarımı, Veritabanı sekmesi")
+        for dosya in dokenler {
+            // Seçenek DÖKÜM komutunun kendisinde aranır: aynı dosyalardaki sorgu ve geri yükleme de onu içerir.
+            XCTAssertNotNil(dosya.text.range(of: #"("--default-character-set=utf8mb4", "--(comments|single-transaction)"|mysqldump -u root --default-character-set=utf8mb4 )"#,
+                                             options: .regularExpression), dosya.path)
+        }
+    }
+
+    /// Site hangi paketten çalışıyorsa o: ayarda Python 3.13 yazsa da venv 3.12'yle kurulmuş olabilir.
+    func testRuntimeKegs_ComeFromTheFilesInUse() {
+        XCTAssertEqual(NativeProcessManager.runtimeKegs(in: """
+        p501
+        ftxt
+        n/bin/bash
+        p502
+        ftxt
+        n/opt/homebrew/Cellar/python@3.12/3.12.16/Frameworks/Python.framework/Versions/3.12/Resources/Python.app/Contents/MacOS/Python
+        ftxt
+        n/opt/homebrew/Cellar/openssl@3/3.6.0/lib/libssl.3.dylib
+        ftxt
+        n/Users/ben/Sites/a.local/venv/lib/python3.12/site-packages/x.so
+        """), [.init(formula: "python@3.12", version: "3.12.16")])
+        XCTAssertEqual(NativeProcessManager.runtimeKegs(in: "n/usr/local/Cellar/dotnet/10.0.101/libexec/dotnet\nn/usr/local/Cellar/node@22/22.1.0/bin/node"),
+                       [.init(formula: "dotnet", version: "10.0.101"), .init(formula: "node@22", version: "22.1.0")])
+        XCTAssertEqual(NativeProcessManager.runtimeKegs(in: "n/Users/ben/.nvm/versions/node/v22.1.0/bin/node\nn/opt/homebrew/Cellar/node-build/5.4/bin/x"), [],
+                       "Homebrew dışındaki Node'u brew yükseltmesi değiştirmez")
+    }
+
+    func testBrewReason_ShowsTheErrorNotTheProgress() {
+        XCTAssertEqual(BrewUpdates.reason(output: "Updated 2 taps", error: "==> Updating Homebrew...\nError: Fetching /opt/homebrew failed!\nson satır"),
+                       "Fetching /opt/homebrew failed!")
+        XCTAssertEqual(BrewUpdates.reason(output: "", error: "Komut zaman aşımına uğradı"), "Komut zaman aşımına uğradı")
+        XCTAssertEqual(BrewUpdates.reason(output: "", error: ""), "")
     }
 
     /// Asıl mesele: 49 paketlik bir listede `httpd` ile `jadx` aynı yerde duruyordu.
     /// Yönetilen / bağımlılık / diğer ayrımı bunu çözüyor.
     func testBrewSplit_SeparatesManagedFromNoise() {
-        let pkgs = BrewUpdates.parseOutdated("""
-        httpd (1) < 2
-        apr-util (1) < 2
-        jadx (1) < 2
-        """)
+        let pkgs = ["httpd", "apr-util", "jadx"].map { BrewUpdates.Package(name: $0, current: "1", latest: "2") }
         let s = BrewUpdates.split(pkgs, managed: ["httpd"], dependencies: ["apr-util"])
         XCTAssertEqual(s.managed.map(\.name), ["httpd"])
         XCTAssertEqual(s.related.map(\.name), ["apr-util"])
@@ -3393,13 +3692,167 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertFalse(names.contains("jadx"))
     }
 
-    /// Yalnızca ÇALIŞAN servisler yeniden başlatılmalı: durmuş bir servisi yükseltmek
-    /// onu başlatmak için gerekçe değil, kullanıcı onu bilerek durdurmuş olabilir.
-    func testBrewRestart_OnlyTouchesRunningServices() {
-        let ids = BrewUpdates.servicesNeedingRestart(after: ["httpd", "mariadb"],
-                                                     runningServiceIDs: ["httpd"],
-                                                     services: Service.defaultServices)
-        XCTAssertEqual(ids, ["httpd"])
+    /// `php@8.5`, `php`in takma adıyken kurulduysa `php` paketini yükseltmek onu 8.6 yapar ve
+    /// 8.5'i ortadan kaldırır. Yükseltme BAŞLATILAMAMALI ve çıkış yolu yazılmalı.
+    func testBrewUpdate_NeverReplacesAVersionedService() throws {
+        let php85 = try XCTUnwrap(Service.defaultServices.first { $0.id == "php@8.5" })
+        let alias = PathConfig.Keg(formula: "php", version: "8.5.8")
+        let to86  = [BrewUpdates.Package(name: "php", current: "8.5.8", latest: "8.6.1")]
+        let to859 = [BrewUpdates.Package(name: "php", current: "8.5.8", latest: "8.5.9")]
+
+        XCTAssertEqual(BrewUpdates.update(for: php85, keg: alias, in: to86)?.latest, "8.6.1", "satırda işaret görünmeli")
+        XCTAssertEqual(BrewUpdates.replacement(by: to86, services: [php85], kegs: ["php@8.5": alias]),
+                       .replaces(service: "PHP 8.5", package: "php", version: "8.6.1",
+                                 command: "brew services stop php && brew install php@8.5"))
+        XCTAssertNil(BrewUpdates.replacement(by: to859, services: [php85], kegs: ["php@8.5": alias]))
+        // brew önizlemede takma adı yazarsa da yakalanmalı.
+        XCTAssertNotNil(BrewUpdates.replacement(by: [.init(name: "php@8.5", current: "8.5.8", latest: "8.6.1")],
+                                                services: [php85], kegs: ["php@8.5": alias]))
+
+        // Kendi paketinden çalışan 8.5 için `php`in ne yaptığı önemsizdir.
+        let own = PathConfig.Keg(formula: "php@8.5", version: "8.5.13")
+        XCTAssertNil(BrewUpdates.update(for: php85, keg: own, in: to86))
+        XCTAssertNil(BrewUpdates.replacement(by: to86, services: [php85], kegs: ["php@8.5": own]))
+
+        // Süreci olmayan bir çalışma ortamında durdurulacak bir şey yok.
+        let net10 = try XCTUnwrap(Service.defaultServices.first { $0.id == "dotnet@10" })
+        XCTAssertEqual(BrewUpdates.replacement(by: [.init(name: "dotnet", current: "10.0.1", latest: "11.0.0")],
+                                               services: [net10], kegs: ["dotnet@10": .init(formula: "dotnet", version: "10.0.1")]),
+                       .replaces(service: net10.name, package: "dotnet", version: "11.0.0", command: "brew install dotnet@10"))
+    }
+
+    func testStaysOnLine_ComparesWholeNumbers() {
+        func service(_ id: String) -> Service { Service(id: id, name: id, category: .database, type: .brewService) }
+        XCTAssertTrue(BrewUpdates.staysOnLine(service("mariadb"), version: "13.1.2_1"))
+        XCTAssertTrue(BrewUpdates.staysOnLine(service("postgresql@17"), version: "17.7"))
+        XCTAssertFalse(BrewUpdates.staysOnLine(service("python@3.1"), version: "3.12.4"), "3.1, 3.12 değildir")
+        XCTAssertFalse(BrewUpdates.staysOnLine(service("dotnet@10"), version: "11.0.100"))
+    }
+
+    /// `mariadb-upgrade` yalnızca ilk iki sayı değişince gerekir (13.0 → 13.1). Not yoksa karar verilmez.
+    func testTablesAreOlder_OnlyAcrossAReleaseLine() {
+        XCTAssertTrue(BrewUpdates.tablesAreOlder("13.0.2-MariaDB", than: "13.1.2_1"))
+        XCTAssertTrue(BrewUpdates.tablesAreOlder("9.9.1-MariaDB", than: "13.0.2"), "sayı olarak karşılaştırılmalı")
+        XCTAssertFalse(BrewUpdates.tablesAreOlder("13.1.1-MariaDB", than: "13.1.2_1"))
+        XCTAssertFalse(BrewUpdates.tablesAreOlder("13.1.2-MariaDB", than: "13.0.2"))
+        XCTAssertFalse(BrewUpdates.tablesAreOlder(nil, than: "13.1.2_1"))
+        XCTAssertFalse(BrewUpdates.tablesAreOlder("", than: "13.1.2_1"))
+    }
+
+    /// `brew upgrade` bağımsız değişkensiz ÇAĞRILMAMALI (her paketi yükseltirdi) ve denetim
+    /// önce listeyi yenilemeli (yoksa haftalarca "güncel" der).
+    func testBrewUpdates_AlwaysNamesPackagesAndRefreshesTheList() throws {
+        let kaynak = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/BrewUpdatesManager.swift") }?.text)
+        XCTAssertTrue(kaynak.contains(#"arguments: ["update"]"#))
+        XCTAssertTrue(kaynak.contains(#"["upgrade", "--dry-run", "--formula"] + plan.names"#))
+        XCTAssertTrue(kaynak.contains("if !plan.names.isEmpty {\n            log(key: \"log.brew.upgrading\""))
+    }
+
+    // MARK: - Homebrew kurulum düzeni
+
+    /// Hayalî bir Homebrew öneki kurar; `bağ → hedef` çiftleri simgesel bağdır.
+    private func brewTree(files: [String] = [], dirs: [String] = [], links: [String: String] = [:]) throws -> String {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("brew-\(UUID().uuidString)").path
+        addTeardownBlock { try? FileManager.default.removeItem(atPath: base) }
+        for dir in dirs + files.map({ ($0 as NSString).deletingLastPathComponent }) + links.keys.map({ ($0 as NSString).deletingLastPathComponent }) {
+            try FileManager.default.createDirectory(atPath: "\(base)/\(dir)", withIntermediateDirectories: true)
+        }
+        for file in files { try Data().write(to: URL(fileURLWithPath: "\(base)/\(file)")) }
+        for (link, target) in links { try FileManager.default.createSymbolicLink(atPath: "\(base)/\(link)", withDestinationPath: target) }
+        return base
+    }
+
+    func testInstalledKeg_ReadsTheOptLink() throws {
+        let base = try brewTree(links: ["opt/mariadb": "../Cellar/mariadb/13.0.2_1", "opt/php@8.5": "../Cellar/php/8.5.8"])
+        XCTAssertEqual(PathConfig.installedKeg("mariadb", brewPrefix: base), .init(formula: "mariadb", version: "13.0.2_1"))
+        XCTAssertEqual(PathConfig.installedKeg("php@8.5", brewPrefix: base), .init(formula: "php", version: "8.5.8"))
+        XCTAssertNil(PathConfig.installedKeg("nginx", brewPrefix: base))
+        XCTAssertEqual(PathConfig.installedKegs(brewPrefix: base),
+                       ["mariadb": .init(formula: "mariadb", version: "13.0.2_1"), "php@8.5": .init(formula: "php", version: "8.5.8")])
+        XCTAssertEqual(PathConfig.installedKegs(brewPrefix: base + "/yok"), [:])
+    }
+
+    func testTapFormula_NamesOnlyPackagesFromOutsideHomebrew() throws {
+        let base = try brewTree(dirs: ["Cellar/httpd/2.4.70", "Cellar/php@8.1/8.1.33", "Cellar/nginx/1.31.8"])
+        try #"{"source":{"tap":"homebrew/core"}}"#.write(toFile: "\(base)/Cellar/httpd/2.4.70/INSTALL_RECEIPT.json", atomically: true, encoding: .utf8)
+        try #"{"source":{"tap":"shivammathur/php"}}"#.write(toFile: "\(base)/Cellar/php@8.1/8.1.33/INSTALL_RECEIPT.json", atomically: true, encoding: .utf8)
+        XCTAssertNil(PathConfig.tapFormula(.init(formula: "httpd", version: "2.4.70"), brewPrefix: base))
+        XCTAssertNil(PathConfig.tapFormula(.init(formula: "nginx", version: "1.31.8"), brewPrefix: base), "makbuz yoksa sorulmaz")
+        XCTAssertEqual(PathConfig.tapFormula(.init(formula: "php@8.1", version: "8.1.33"), brewPrefix: base), "shivammathur/php/php@8.1")
+    }
+
+    /// 13.1.2_1'den önceki düzen.
+    func testMariaDBFiles_OldLayout() throws {
+        let base = try brewTree(files: ["etc/my.cnf", "var/mysql/aria_log_control"], dirs: ["Cellar/mariadb/13.0.2_1"])
+        let f = MariaDBFiles(brewPrefix: base)
+        XCTAssertEqual(f.dataDir, "\(base)/var/mysql")
+        XCTAssertEqual(f.settingsDir, "\(base)/etc/my.cnf.d")
+        XCTAssertEqual(f.ownConfig, ["\(base)/etc/my.cnf"])
+        XCTAssertTrue(f.ownsData)
+    }
+
+    /// Yükseltilmiş kurulum: `var/mariadb` eski klasöre bağdır, eski my.cnf `shared.cnf` ile okunur.
+    /// Bağ ayrı silinmeli; veri klasörü önce giderse bağ kırılır ve betik "zaten yok" der.
+    func testMariaDBFiles_UpgradedLayoutKeepsUsingTheOldFolder() throws {
+        let base = try brewTree(files: ["etc/my.cnf", "etc/mariadb/my.cnf", "var/mysql/aria_log_control"],
+                                links: ["var/mariadb": "mysql", "etc/mariadb/my.cnf.d/shared.cnf": "../../my.cnf"])
+        let f = MariaDBFiles(brewPrefix: base)
+        XCTAssertEqual(f.dataDir, "\(base)/var/mysql")
+        XCTAssertEqual(f.settingsDir, "\(base)/etc/my.cnf.d")
+        let plan = ServiceManager.uninstallPlan(forServiceID: "mariadb", brewPrefix: base)
+        XCTAssertEqual(plan.dataPaths, ["\(base)/var/mysql"])
+        let link = try XCTUnwrap(plan.allPaths.firstIndex(of: "\(base)/var/mariadb"))
+        XCTAssertLessThan(link, try XCTUnwrap(plan.allPaths.firstIndex(of: "\(base)/var/mysql")))
+    }
+
+    /// Sıfırdan yeni düzen: BRAMPP'ın ayar dosyası sunucunun OKUDUĞU klasöre yazılmalı.
+    func testMariaDBFiles_FreshNewLayout() throws {
+        let base = try brewTree(files: ["etc/mariadb/my.cnf", "etc/mariadb/my.cnf.d/.keep", "var/mariadb/aria_log_control"])
+        let f = MariaDBFiles(brewPrefix: base)
+        XCTAssertEqual(f.dataDir, "\(base)/var/mariadb")
+        XCTAssertEqual(f.settingsDir, "\(base)/etc/mariadb/my.cnf.d")
+        XCTAssertEqual(f.ownConfig, ["\(base)/etc/mariadb"])
+        XCTAssertEqual(f.shared, [])
+    }
+
+    /// MySQL'in ya da `mariadb@11.8`in verisi MariaDB kaldırılırken SİLİNMEMELİ.
+    func testMariaDBUninstall_NeverDeletesAnotherServersDatabases() throws {
+        let mysql = try brewTree(files: ["etc/my.cnf", "etc/mariadb/my.cnf", "var/mysql/mysql.ibd", "var/mariadb/aria_log_control"],
+                                 dirs: ["Cellar/mysql/9.6.0"])
+        let a = ServiceManager.uninstallPlan(forServiceID: "mariadb", brewPrefix: mysql)
+        XCTAssertEqual(a.dataPaths, ["\(mysql)/var/mariadb"])
+        XCTAssertFalse(a.allPaths.contains("\(mysql)/var/mysql") || a.allPaths.contains("\(mysql)/etc/my.cnf"))
+        XCTAssertEqual(Set(a.preservedPaths), ["\(mysql)/var/mysql", "\(mysql)/etc/my.cnf"])
+
+        let sibling = try brewTree(files: ["etc/my.cnf", "var/mysql/aria_log_control"], dirs: ["Cellar/mariadb@11.8/11.8.4"])
+        let b = ServiceManager.uninstallPlan(forServiceID: "mariadb", brewPrefix: sibling)
+        XCTAssertEqual(b.dataPaths, [], "ortak veri klasörü silinmemeli")
+        XCTAssertFalse(b.destroysData)
+        XCTAssertTrue(b.preservedPaths.contains("\(sibling)/var/mysql"))
+        let script = ServiceManager.uninstallScript(serviceID: "mariadb", serviceName: "MariaDB", brewName: "mariadb", brewPrefix: sibling)
+        XCTAssertFalse(script.contains("rm -rf \"\(sibling)/var/mysql\""))
+    }
+
+    func testMariaDBFiles_ReadsTheTablesVersionThroughTheRealFolder() throws {
+        let base = try brewTree(files: ["var/mysql/aria_log_control"], links: ["var/mariadb": "mysql"])
+        XCTAssertNil(MariaDBFiles(brewPrefix: base).tablesVersion)
+        try "13.0.2-MariaDB\n".write(toFile: "\(base)/var/mysql/mariadb_upgrade_info", atomically: true, encoding: .utf8)
+        XCTAssertEqual(MariaDBFiles(brewPrefix: base).tablesVersion, "13.0.2-MariaDB")
+    }
+
+    /// Günlük silinmez: aylar öncesinin hatası, bugünkü başarısızlığın nedeni diye gösterilmemeli.
+    func testMariaDBErrors_OnlyThoseWrittenAfterTheRestart() throws {
+        let base = try brewTree(files: ["var/mysql/aria_log_control"])
+        let log = """
+        2026-11-14  7:21:38 38099 [ERROR] Column count of mysql.proc is wrong
+        2026-12-23  9:59:59 0 [ERROR] eski
+        2026-12-23 10:00:00 0 [Note] InnoDB: Buffer pool
+        2026-12-23 10:00:01 0 [ERROR] InnoDB: Unable to lock ./ibdata1
+        """
+        try log.write(toFile: "\(base)/var/mysql/mac.err", atomically: true, encoding: .utf8)
+        let start = try XCTUnwrap(DateComponents(calendar: Calendar(identifier: .gregorian), year: 2026, month: 12, day: 23, hour: 10).date)
+        XCTAssertEqual(MariaDBFiles(brewPrefix: base).errors(since: start),
+                       ["2026-12-23 10:00:01 0 [ERROR] InnoDB: Unable to lock ./ibdata1"])
     }
 
     // MARK: - /etc/hosts modeli (HostsFile)
@@ -3420,8 +3873,8 @@ final class BRAMPPTests: XCTestCase {
                        "host adları harf duyarsızdır")
     }
 
-    /// Eski sürümlerin yazdığı yalnızca-IPv4 satırları EKSİK sayılmalı ve onarımda
-    /// yalnızca eksik satır eklenmeli.
+    /// Yalnızca IPv4 satırı olan ad EKSİK sayılmalı (AAAA sorgusu dosyadan çıkıp bekler)
+    /// ve yazımda yalnızca eksik satır eklenmeli.
     func testHostsFile_IPv4OnlyEntryIsReportedAndCompleted() {
         let legacy = "127.0.0.1\tlocalhost\n127.0.0.1\tblog.local\n"
         XCTAssertEqual(HostsFile.missingAddresses(legacy, name: "blog.local"), ["::1"])
@@ -3552,9 +4005,8 @@ final class BRAMPPTests: XCTestCase {
     }
 
     /// **Her hosts dosyası okunup bayt bayt geri yazılabilmeli.** UTF-8 ile okunduğunda
-    /// yorumunda tek bir Latin-1 harfi olan dosya hiç yazılamıyor, onarım şeridi ise
-    /// "eksik" demeye devam ediyordu — düzeltilemeyen bir uyarı. Eski `>>` yolu baytlarla
-    /// çalıştığı için bu bir gerilemeydi.
+    /// yorumunda tek bir Latin-1 harfi olan dosya hiç yazılamıyordu — o makinede hiçbir
+    /// alan adı oluşturulamazdı. Eski `>>` yolu baytlarla çalıştığı için bu bir gerilemeydi.
     func testHostsFile_NonUTF8AndUTF8CommentsRoundTripByteForByte() throws {
         var latin1 = Data("127.0.0.1\tlocalhost\n# caf".utf8); latin1.append(0xE9); latin1.append(contentsOf: Array("\n".utf8))
         let utf8 = Data("# Türkçe yorum — ünlü ✓\n127.0.0.1\tlocalhost\n".utf8)
@@ -3610,12 +4062,84 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertTrue(tmpTarget.hasPrefix("/private/tmp/"), tmpTarget)
         XCTAssertEqual(HostsFile.plan(path: tmpTarget, adding: ["b.test"], removing: []), .unsafeDir)
 
-        guard case let .write(oldHash, newData, newHash) = plan(["b.test"], ["a.test"]) else {
+        // **Tamamlama tek başına yazım gerektirmez** — yoksa eksiği olan her makinede ilgisiz
+        // işlemler parola sorardı. Yazım zaten yapılacaksa eksiklerin HEPSİ aynı parolayla gelir.
+        func completing(_ add: [String], _ rm: [String], _ also: [String]) -> HostsFile.Plan {
+            HostsFile.plan(path: file, adding: add, removing: rm, completing: also, requireRootOwnedDir: false)
+        }
+        XCTAssertEqual(completing(["a.test"], [], ["c.test", "d.test"]), .unchanged)
+        guard case let .write(_, together, _, done) = completing(["b.test"], [], ["A.TEST", "c.test"]) else {
+            return XCTFail("yazılacak bir değişiklik bekleniyordu")
+        }
+        XCTAssertEqual(String(decoding: together, as: UTF8.self),
+                       "127.0.0.1\ta.test\n::1\ta.test\n127.0.0.1\tb.test\n::1\tb.test\n127.0.0.1\tc.test\n::1\tc.test\n",
+                       "yalnızca EKSİK satırlar eklenmeli")
+        XCTAssertEqual(done, ["c.test"], "istenmeden tamamlananlar kullanıcıya söylenir")
+        // Çıkarılan ad, çağıranın bayat listesiyle geri gelmemeli.
+        guard case let .write(_, gone, _, _) = completing([], ["a.test"], ["a.test"]) else {
+            return XCTFail("silme bekleniyordu")
+        }
+        XCTAssertEqual(String(decoding: gone, as: UTF8.self), "")
+
+        guard case let .write(oldHash, newData, newHash, _) = plan(["b.test"], ["a.test"]) else {
             return XCTFail("yazılacak bir değişiklik bekleniyordu")
         }
         XCTAssertEqual(oldHash, HostsFile.sha256(complete))
         XCTAssertEqual(newHash, HostsFile.sha256(newData))
         XCTAssertEqual(String(decoding: newData, as: UTF8.self), "127.0.0.1\tb.test\n::1\tb.test\n")
+    }
+
+    /// **Kullanıcının bilerek ayırdığı satır geri yazılmamalı.** Canlı siteye bakmak için yoruma
+    /// alınan ya da sanal makineye yönlendirilen ad, başka bir alan adı eklenirken sessizce
+    /// yerel kopyaya dönüyordu. Doğrudan istenen ad ise yine yazılır.
+    func testHostsFile_CompletionLeavesHandMadeOverridesAlone() throws {
+        let hosts = "127.0.0.1\tlocalhost\n# 127.0.0.1 canli.test\n#::1\tCANLI.test\n10.0.0.7 vm.test www.vm.test\n"
+            + "# 2. sunucu notu eksik.test için\nfe80::1%lo0 bag.test\n"
+        XCTAssertEqual(HostsFile.setAside(hosts, among: ["canli.test", "VM.test", "eksik.test", "bag.test", "localhost"]),
+                       ["canli.test", "vm.test", "bag.test"])
+
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("brampp-aside-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: file) }
+        try hosts.write(toFile: file, atomically: true, encoding: .utf8)
+        guard case let .write(_, data, _, done) = HostsFile.plan(path: file, adding: ["yeni.test"], removing: [],
+                                                                 completing: ["canli.test", "vm.test", "eksik.test"],
+                                                                 requireRootOwnedDir: false) else { return XCTFail("yazım bekleniyordu") }
+        XCTAssertEqual(done, ["eksik.test"])
+        XCTAssertEqual(String(decoding: data, as: UTF8.self),
+                       hosts + "127.0.0.1\tyeni.test\n::1\tyeni.test\n127.0.0.1\teksik.test\n::1\teksik.test\n")
+        XCTAssertTrue(HostsFile.updating(hosts, adding: ["canli.test"], removing: []).hasSuffix("127.0.0.1\tcanli.test\n::1\tcanli.test\n"))
+    }
+
+    /// Metinler "birini devre dışı bırakıp yeniden etkinleştirin, hepsinin satırları birlikte yazılır"
+    /// diyor; eksik satırın arayüzdeki tek yolu bu olduğundan söz tutulmalı.
+    func testTogglingOneDomain_CompletesTheLinesOfAll() throws {
+        let enabled = ["a.test", "b.test", "c.test"]
+        for start in ["127.0.0.1\tlocalhost\n",                                              // hiçbirinin satırı yok
+                      "127.0.0.1\tlocalhost\n127.0.0.1\ta.test\n127.0.0.1\tb.test\n"] {     // yalnızca IPv4
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent("hosts-\(UUID().uuidString)").path
+            defer { try? FileManager.default.removeItem(atPath: file) }
+            try Data(start.utf8).write(to: URL(fileURLWithPath: file))
+            for (adding, removing) in [([String](), ["a.test"]), (["a.test"], [])] {
+                guard case let .write(_, data, _, _) = HostsFile.plan(path: file, adding: adding, removing: removing,
+                                                                      completing: enabled, requireRootOwnedDir: false) else { continue }
+                try data.write(to: URL(fileURLWithPath: file))
+            }
+            XCTAssertEqual(HostsFile.namesMissingAnyAddress(try XCTUnwrap(HostsFile.read(file)).text, names: enabled), [], start)
+        }
+    }
+
+    /// **Tamamlama listesi, sıra BEKLENDİKTEN sonra okunmalı.** Parola penceresi açıkken kapatılan
+    /// ya da silinen alan adının satırları, öncesinde alınmış listeyle geri yazılıyordu.
+    /// Kök yetkisi gerektirdiği için uçtan uca koşturulamaz; sıra kaynakta sabitlenir.
+    func testHostsWrite_ReadsTheDomainListAfterWaitingForItsTurn() throws {
+        let text = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/DomainManager.swift") }?.text)
+        let body = text[try XCTUnwrap(text.range(of: "private func applyHosts(")).upperBound...]
+        let turn = try XCTUnwrap(body.range(of: "hostsWriteInProgress = true"))
+        let list = try XCTUnwrap(body.range(of: "let completing = enabledHostNames"))
+        let loop = try XCTUnwrap(body.range(of: "for attempt in 1...attempts"))
+        XCTAssertTrue(turn.upperBound < loop.lowerBound && loop.upperBound < list.lowerBound)
+        // Liste yazıma da VERİLMELİ: verilmese derlenir, ama "hepsinin satırları birlikte yazılır" sözü bozulurdu.
+        XCTAssertTrue(body[list.upperBound...].prefix(400).contains("completing: completing)"))
     }
 
     /// **Büyük hosts dosyası arayüzü kilitlememeli.** Reklam engelleyici listeleri 100 binlerce
@@ -3672,6 +4196,78 @@ final class BRAMPPTests: XCTestCase {
         }
         XCTAssertTrue(MCPServer.createDomainFailureMessage(.hostsNotWritten, name: "a.test")
                         .contains("Hiçbir dosya veya kayıt oluşturulmadı"))
+    }
+
+    /// **Teşhis, eksik satırı ADIYLA söylemeli.** Eskiden "dosya okunuyor" demekle yetiniyordu:
+    /// satırı silinmiş bir site "sunucu bulunamadı" verirken panel her şey yolunda diyordu.
+    func testDiagnostics_HostsFindingNamesTheMissingDomains() {
+        let ok = Diagnostics.hostsFinding(missing: [], checked: 3)
+        XCTAssertEqual(ok.level, .pass)
+        XCTAssertTrue(ok.detail.contains("3"), ok.detail)
+
+        let warn = Diagnostics.hostsFinding(missing: ["b.test", "a.test"], checked: 5)
+        XCTAssertEqual(warn.level, .warn)
+        XCTAssertTrue(warn.detail.contains("a.test, b.test"), warn.detail)
+        XCTAssertTrue(warn.remedy?.contains("yeniden etkinleştirin") == true, "ne yapılacağı söylenmeli")
+
+        // Elle ayrılmış ad eksik sayılmaz: tamamlama ona dokunmaz, uyarı da hiç kapanmazdı.
+        let aside = Diagnostics.hostsFinding(missing: [], checked: 3, setAside: ["vm.test"])
+        XCTAssertEqual(aside.level, .pass)
+        XCTAssertTrue(aside.detail.contains("2/3") && aside.detail.contains("vm.test"), aside.detail)
+
+        let many = Diagnostics.hostsFinding(missing: (1...9).map { "s\($0).test" }, checked: 9)
+        XCTAssertTrue(many.detail.contains("(+3)"), many.detail)
+
+        XCTAssertEqual(Diagnostics.hostsFinding(missing: nil, checked: 0).level, .fail)
+        // Hiç ad denetlenmediyse "hepsi kayıtlı" DENMEMELİ — denetlenmemiş bir şey doğrulanmış
+        // gibi görünürdü (domains.json okunamadığında da buraya düşülür).
+        XCTAssertFalse(Diagnostics.hostsFinding(missing: [], checked: 0).detail.contains("hepsi"))
+    }
+
+    /// **MCP "etkinleştirildi" derken hosts hatasını gizlememeli.** İstemci bu yanıtı "site
+    /// açılıyor" diye okur; satır yazılamadıysa ad hiç çözülmez.
+    func testMCPToggleMessage_SaysWhenTheHostsEntryIsMissing() {
+        let ok = MCPServer.domainToggledMessage(name: "a.test", enabled: true, hostsOK: true)
+        XCTAssertFalse(ok.contains("hosts"), ok)
+        let bad = MCPServer.domainToggledMessage(name: "a.test", enabled: true, hostsOK: false)
+        XCTAssertTrue(bad.contains("etkinleştirildi") && bad.contains("/etc/hosts"), bad)
+        XCTAssertTrue(bad.contains("açılmaz"), "sonucu da söylemeli: \(bad)")
+        let off = MCPServer.domainToggledMessage(name: "a.test", enabled: false, hostsOK: false)
+        XCTAssertTrue(off.contains("sunulmuyor"), "kapatma BAŞARILI — satır kalması onu geçersiz kılmaz: \(off)")
+        // Aynı çağrıyı tekrarlamak eksik satırı yeniden dener; "kapatıp açın" demek vhost'u sildirirdi
+        XCTAssertTrue(bad.contains("tekrarlayın") && !bad.contains("devre dışı"), bad)
+        XCTAssertEqual(MCPServer.domainToggledMessage(name: "a.test", enabled: true, hostsOK: true, already: true), "'a.test' zaten etkin")
+    }
+
+    /// **Geri yükleme ve içe aktarma hosts satırlarını KENDİSİ yazmalı.**
+    ///
+    /// İkisi de kayıtları toplu getirir ama hosts'a dokunmaz. Bu iş eskiden ayrı bir onarım
+    /// şeridine kalıyordu; şerit kaldırıldığında bağlantı unutulsa yeni bir Mac'te geri
+    /// yüklenen sitelerin TAMAMI açılmazdı ve hiçbir şey sebebini söylemezdi.
+    /// Kök yetkisi gerektirdiği için uçtan uca koşturulamaz; bağlantı kaynakta sabitlenir.
+    func testRestoreAndImport_WriteHostsEntriesForTheDomainsTheyBring() throws {
+        let files = try appSourceFiles()
+        func code(_ name: String) throws -> String {
+            // "/" ŞART: "SettingsView.swift" sonekini BrewUpdatesSettingsView.swift da taşır.
+            let text = try XCTUnwrap(files.first { $0.path.hasSuffix("/" + name) }?.text, name)
+            return text.components(separatedBy: "\n")
+                .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }
+                .joined(separator: "\n")
+        }
+        let sheet = try code("ContentView.swift")
+        XCTAssertTrue(sheet.contains("manager.importDomains { applyRecords() }"),
+                      "içe aktarma, kayıtları uygulayan ortak yoldan geçmiyor")
+        let restore = try XCTUnwrap(sheet.range(of: "private func performRestore"))
+        XCTAssertTrue(sheet[restore.upperBound...].prefix(400).contains("applyRecords("),
+                      "geri yükleme, kayıtları uygulayan ortak yoldan geçmiyor")
+        let settings = try code("SettingsView.swift")
+        let hook = try XCTUnwrap(settings.range(of: "onImport: {"))
+        let body = settings[hook.upperBound...].prefix(300)
+        let load  = try XCTUnwrap(body.range(of: "loadDomains()"))
+        let write = try XCTUnwrap(body.range(of: "writeHostsForEnabledDomains()"),
+                                  "gelen alan adlarının hosts satırları yazılmıyor")
+        XCTAssertLessThan(load.lowerBound, write.lowerBound,
+                          "satırlar, GELEN liste yüklendikten sonra yazılmalı")
     }
 
     /// CryptoKit özeti, betiğin `shasum -a 256` ile hesapladığıyla AYNI biçimde olmalı —
@@ -3884,8 +4480,7 @@ final class BRAMPPTests: XCTestCase {
     ///
     /// `stopShareBeforeVHostChange` yalnızca cloudflared SIGKILL'den sağ çıktığında `false`
     /// döner — yani herkese açık adres HÂLÂ YAYINDA. Üstüne vhost silinirse o adres
-    /// varsayılan siteyi sunmaya başlar; localhost kökü, phpMyAdmin ve Adminer dâhil.
-    /// `Require local` de korumaz, çünkü istek loopback'ten geliyor.
+    /// varsayılan siteyi, yani localhost kökünü sunmaya başlar.
     ///
     /// Üç çağıran var ve koruma uzun süre yalnızca birinde vardı. Bu test dördüncüsü
     /// eklendiğinde aynı sessiz açığın tekrarlanmasını engeller.
@@ -4072,57 +4667,6 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertTrue(body.contains("func abandon()"),
                       "başarısızlık yollarında kaydı geri alan bir yol yok — "
                     + "dosyasız bir kayıt kalırdı")
-    }
-
-    // MARK: - SQL ayrıcalık sınıflandırması
-
-    /// **Bir satır güncellemek ile bir tabloyu düşürmek aynı izne bağlanamaz.**
-    ///
-    /// Eskiden tek bir `allow_write` anahtarı vardı ve açıldığında hiçbir denetim
-    /// kalmıyordu — `INSERT` ile `DROP DATABASE` aynı bayrağa bağlıydı. Referans MySQL
-    /// MCP sunucuları da bu ayrımı yapıyor (INSERT/UPDATE ayrı, DELETE ve DDL ayrı).
-    func testSQLClass_SeparatesRoutineWritesFromDataLoss() {
-        func sinifi(_ sql: String) -> MCPServer.SQLClass {
-            MCPServer.classifySQL(MCPServer.sqlScanBody(sql)).0
-        }
-
-        // Okuma
-        for sql in ["SELECT * FROM users",
-                    "SHOW TABLES",
-                    "DESCRIBE users",
-                    "EXPLAIN SELECT 1",
-                    "SHOW CREATE TABLE users",          // CREATE geçer ama saf okumadır
-                    "SHOW CHARACTER SET"] {             // SET geçer ama saf okumadır
-            XCTAssertEqual(sinifi(sql), .read, "okuma sayılmalı: \(sql)")
-        }
-
-        // Sıradan yazma — allow_write yeter
-        for sql in ["INSERT INTO users (name) VALUES ('a')",
-                    "UPDATE users SET name = 'b' WHERE id = 1",
-                    "REPLACE INTO users (id, name) VALUES (1, 'c')"] {
-            XCTAssertEqual(sinifi(sql), .write, "sıradan yazma sayılmalı: \(sql)")
-        }
-
-        // Veri/şema kaybettirenler — ayrıca allow_destructive ister
-        for sql in ["DELETE FROM users WHERE id = 1",
-                    "DROP TABLE users",
-                    "TRUNCATE TABLE users",
-                    "ALTER TABLE users ADD COLUMN x INT",
-                    "CREATE TABLE t (id INT)",
-                    "GRANT ALL ON *.* TO 'x'@'localhost'"] {
-            XCTAssertEqual(sinifi(sql), .dangerous, "tehlikeli sayılmalı: \(sql)")
-        }
-
-        // Dizge içindeki kelime sınıfı YÜKSELTMEZ — yoksa zararsız sorgular engellenirdi.
-        XCTAssertEqual(sinifi("SELECT * FROM logs WHERE action = 'delete'"), .read)
-        XCTAssertEqual(sinifi("SELECT 'drop table' AS note"), .read)
-
-        // Karışık gövde EN TEHLİKELİ sınıfa düşer: INSERT var diye zayıflatılmaz.
-        XCTAssertEqual(sinifi("INSERT INTO a SELECT * FROM b; DROP TABLE b"), .dangerous)
-
-        // Dosya sistemine ulaşan fonksiyonlar yazma izniyle bile açılmaz.
-        XCTAssertEqual(sinifi("SELECT LOAD_FILE('/etc/passwd')"), .dangerous)
-        XCTAssertEqual(sinifi("SELECT * FROM users INTO OUTFILE '/tmp/x'"), .dangerous)
     }
 
     // MARK: - MCP izin tablosu

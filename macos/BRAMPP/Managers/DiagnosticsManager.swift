@@ -27,67 +27,6 @@ final class DiagnosticsManager: BaseManager {
         return (name, pid)
     }
 
-    // MARK: - Alias sırası onarımı
-
-    /// Onarılabilecek companion yapılandırmaları — (yol, Alias öneki, güncel içerik).
-    private var repairableConfigs: [(path: String, prefix: String, content: String)] {
-        [(PathConfig.phpmyadminConf, "/phpmyadmin", VHostTemplates.phpmyadminConfig()),
-         (PathConfig.adminerConf,    "/adminer",    VHostTemplates.adminerApacheConfig())]
-    }
-
-    /// Eski Alias sırasını taşıyan, BRAMPP'ın kendi yazdığı bir dosya var mı?
-    var canRepairAliasOrder: Bool {
-        repairableConfigs.contains { c in
-            guard let text = FileHelper.readString(c.path) else { return false }
-            return Diagnostics.aliasOrderIsWrong(text, prefix: c.prefix)
-        }
-    }
-
-    /// Bozuk sıralı dosyaları güncel şablonla yeniden yazar.
-    ///
-    /// PAYLAŞILAN Apache yapılandırmasına dokunuyoruz, o yüzden üç koruma birlikte:
-    /// önce `.brampp.bak` yedeği, sonra `configtest`, geçmezse YEDEKTEN GERİ DÖNÜŞ.
-    /// Denetimin "sihirbaz configtest'siz, yedeksiz, geri alınamaz yazıyor" bulgusu
-    /// tam da bunun yokluğuydu; yeni bir yazıcı eklerken aynı hatayı tekrarlamıyoruz.
-    func repairAliasOrder() async {
-        guard !isRunning else { return }
-        isRunning = true
-        defer { isRunning = false }
-
-        var restored: [(String, String)] = []      // (yol, eski içerik)
-        var rewritten = 0
-
-        for c in repairableConfigs {
-            guard let old = FileHelper.readString(c.path),
-                  Diagnostics.aliasOrderIsWrong(old, prefix: c.prefix) else { continue }
-            guard FileHelper.write(old, to: c.path + ".brampp.bak") else {
-                log(key: "log.diag.repairBackupFailed", args: [c.path], type: .error)
-                continue
-            }
-            guard FileHelper.write(c.content, to: c.path) else {
-                log(key: "log.diag.repairWriteFailed", args: [c.path], type: .error)
-                continue
-            }
-            restored.append((c.path, old))
-            rewritten += 1
-        }
-
-        guard rewritten > 0 else { return }
-
-        let test = await Shell.brewBashAsync("apachectl configtest 2>&1")
-        if Diagnostics.configVerdict(server: "Apache", output: test.output,
-                                     exitOK: test.isSuccess).level == .fail {
-            for (path, old) in restored { _ = FileHelper.write(old, to: path) }
-            log(key: "log.diag.repairRolledBack", type: .error)
-            await run()
-            return
-        }
-
-        _ = await Shell.brewBashAsync("\(PathConfig.brew) services restart httpd 2>&1")
-        log(key: "log.diag.repaired", args: ["\(rewritten)"], type: .success)
-        await run()
-    }
-
     func run() async {
         guard !isRunning else { return }
         isRunning = true
@@ -224,9 +163,10 @@ final class DiagnosticsManager: BaseManager {
         //
         // Raporlamak bu itirazların hiçbirine maruz değil ve asıl değeri zaten veriyor:
         // kullanıcı neyin kaldığını görüyor, kararı kendi veriyor.
-        if let data = FileHelper.readData(PathConfig.domainsJson),
-           let list = try? JSONDecoder().decode(DomainList.self, from: data) {
-            let known = Set(list.domains.map { $0.name.lowercased() })
+        let records = FileHelper.readData(PathConfig.domainsJson)
+            .flatMap { try? JSONDecoder().decode(DomainList.self, from: $0) }?.domains
+        if let records {
+            let known = Set(records.map { $0.name.lowercased() })
             var orphans: [String] = []
             for dir in [PathConfig.vhostsDir, PathConfig.nginxSitesAvailableDir] {
                 for file in FileHelper.contentsOfDirectory(dir) where file.hasSuffix(".conf") {
@@ -251,15 +191,16 @@ final class DiagnosticsManager: BaseManager {
         }
 
         // ── /etc/hosts ──────────────────────────────────────────────────────
-        if let hosts = FileHelper.readString("/etc/hosts") {
-            out.append(.init(id: "hosts", title: "/etc/hosts", level: .pass,
-                             detail: "\(hosts.components(separatedBy: .newlines).count) satır, okunabilir",
-                             remedy: nil))
-        } else {
-            out.append(.init(id: "hosts", title: "/etc/hosts", level: .fail,
-                             detail: "okunamadı",
-                             remedy: "Alan adları bu dosyaya yazılır; okunamıyorsa hiçbiri çözülmez."))
-        }
+        // Okuma, yazımla AYNI koddan geçer (`HostsFile`) ve ana iş parçacığı dışındadır:
+        // reklam engelleyici hosts dosyaları birkaç MB'tır.
+        let enabledNames = (records ?? []).filter(\.isEnabled).map(\.name)
+        let (missingHosts, asideHosts) = await Task.detached(priority: .userInitiated) { () -> ([String]?, [String]) in
+            guard let text = HostsFile.read()?.text else { return (nil, []) }
+            let missing = HostsFile.namesMissingAnyAddress(text, names: enabledNames)
+            let aside = missing.isEmpty ? [] : HostsFile.setAside(text, among: missing)
+            return (missing.filter { !aside.contains($0.lowercased()) }, Array(aside))
+        }.value
+        out.append(Diagnostics.hostsFinding(missing: missingHosts, checked: enabledNames.count, setAside: asideHosts))
 
         findings = Diagnostics.sorted(out)
         log(key: summary == .pass ? "log.diag.clean" : "log.diag.issues",

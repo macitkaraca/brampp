@@ -46,6 +46,7 @@ struct DatabaseTabView: View {
     /// MariaDB root@localhost TCP erişimi yapılandırılmış mı?
     /// nil = henüz kontrol edilmedi / bilinmiyor (MariaDB çalışmıyor).
     @State private var rootTCPConfigured: Bool? = nil
+    @State private var isAskingRootPassword = false
 
     private var isPhpMyAdminInstalled: Bool {
         PathConfig.isPhpMyAdminInstalled
@@ -184,6 +185,7 @@ struct DatabaseTabView: View {
         } message: { db in
             Text(String(format: loc.t("db.deleteConfirm"), db))
         }
+        .rootPasswordAlert(isPresented: $isAskingRootPassword) { configureRoot(removingPassword: true) }
         .alert(loc.t("db.adminer.removeTitle"), isPresented: $showAdminerRemoveAlert) {
             Button(loc.t("common.cancel"), role: .cancel) { }
             Button(loc.t("common.remove"), role: .destructive) { serviceManager.uninstallAdminer() }
@@ -537,8 +539,11 @@ struct DatabaseTabView: View {
                         infoRow("Host", value: "127.0.0.1")
                         infoRow("Port", value: "3306")
                         infoRow(loc.t("db.user"), value: "root")
-                        infoRow(loc.t("db.password"), value: loc.t("db.empty"))
-                        infoRow(loc.t("db.command"), value: "mysql -u root")
+                        // root'un parolası varsa ya da TCP'ye kapalıysa bu iki satır yanlış olurdu.
+                        if rootTCPConfigured != false {
+                            infoRow(loc.t("db.password"), value: loc.t("db.empty"))
+                            infoRow(loc.t("db.command"), value: "mysql -u root")
+                        }
 
                         Divider()
 
@@ -564,13 +569,7 @@ struct DatabaseTabView: View {
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             } else {
-                                Button(action: {
-                                    Task {
-                                        await serviceManager.configureMariaDBRoot()
-                                        // Yapılandırma bittiğinde satır anında yeşile dönsün
-                                        await checkMariaDBRootTCP()
-                                    }
-                                }) {
+                                Button(action: { configureRoot() }) {
                                     Label(loc.t("db.mariaTCPConfig"), systemImage: "wrench.and.screwdriver")
                                         .font(.caption)
                                 }
@@ -729,18 +728,25 @@ struct DatabaseTabView: View {
 
     /// root@localhost TCP erişiminin ZATEN yapılandırılmış olup olmadığını ölçer.
     ///
-    /// SetupWizardView.checkMariaDBRootAuthAsync ile AYNI teknik: unix_socket auth TCP
-    /// üzerinden çalışmadığından, TCP + boş parola ile bağlanabilmek hem "şifresiz"
-    /// hem "native auth" demektir. Yalnızca MariaDB çalışırken anlamlıdır — servis
-    /// durmuşken bağlantı zaten kurulamaz, bu yüzden sonuç "yapılandırılmamış" değil
-    /// bilinmiyor (nil) bırakılır; aksi halde mevcut yapılandırma yok sanılırdı.
+    /// Yalnızca MariaDB çalışırken anlamlıdır — servis durmuşken bağlantı zaten kurulamaz, bu
+    /// yüzden sonuç "yapılandırılmamış" değil bilinmiyor (nil) bırakılır; aksi halde mevcut
+    /// yapılandırma yok sanılırdı.
     private func checkMariaDBRootTCP() async {
         guard selectedDB == .mariadb, dbService?.status == .running else {
             rootTCPConfigured = nil
             return
         }
-        let tcpTest = await Shell.bashAsync("mysql --no-defaults -u root --password= -h 127.0.0.1 --connect-timeout=3 -e 'SELECT 1' 2>/dev/null")
-        rootTCPConfigured = tcpTest.isSuccess
+        rootTCPConfigured = await MySQLClient.isRootOpen()
+    }
+
+    private func configureRoot(removingPassword: Bool = false) {
+        Task {
+            let access = await serviceManager.configureMariaDBRoot(removingPassword: removingPassword)
+            isAskingRootPassword = access == .hasPassword
+            // Yapılandırma bittiğinde satır anında yeşile dönsün, liste dolsun
+            await checkMariaDBRootTCP()
+            if access == .open { loadDatabases() }
+        }
     }
 
     // MARK: - Redis Panel
@@ -946,7 +952,7 @@ struct DatabaseTabView: View {
                 // --single-transaction: InnoDB'de tutarlı anlık görüntü (tabloları kilitlemez)
                 // --routines --triggers: saklı yordamlar ve tetikleyiciler de dökülsün
                 result = await Shell.brewBashAsync(
-                    "mysqldump -u root --single-transaction --routines --triggers \(shSingleQuote(name)) > \(out)"
+                    "mysqldump -u root --default-character-set=utf8mb4 --single-transaction --routines --triggers \(shSingleQuote(name)) > \(out)"
                 )
             case .redis:
                 isBackupBusy = false
@@ -1053,7 +1059,9 @@ struct DatabaseTabView: View {
                 fi
                 # Çıkış kodu KOŞULDAN DEĞİL, komutun kendisinden alınır — gerekçe için
                 # PostgreSQL dalındaki nota bakın.
-                mysql -u root \(shSingleQuote(target)) < \(inFile)
+                # --binary-mode: dosyadaki `\\!` ya da `system` satırı istemcinin KABUK komutudur;
+                # indirilmiş bir .sql, kullanıcının adına komut çalıştırabilirdi.
+                mysql -u root --default-character-set=utf8mb4 --binary-mode \(shSingleQuote(target)) < \(inFile)
                 rc=$?
                 if [ "$rc" -eq 0 ]; then
                     exit 0
