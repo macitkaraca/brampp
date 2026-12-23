@@ -1,6 +1,6 @@
 # MCP tool contract
 
-**Version 1.0**
+**Version 1.1**
 
 The tools an assistant sees. A build may implement a subset — a Linux build with no
 Homebrew equivalent for some service can omit it — but a tool that *is* present must
@@ -33,7 +33,7 @@ earlier session would otherwise still reach them.
 | `stop_app` | write, destructive |
 | `app_status` | read |
 
-Creating or changing a domain writes a vhost, an `/etc/hosts` entry and a certificate. All three must succeed or none of them may be left behind.
+Creating a domain writes an `/etc/hosts` entry, a certificate and a vhost; the hosts entry is written first. If it, the site folder or the vhost cannot be written, no record and no vhost may be left behind, and the hosts lines added for that name must be rolled back; they may stay only if the user declines that prompt. The site folder and the certificate may stay. Only a user answering on screen may choose to continue without the hosts entry. If the certificate cannot be issued, the domain is created over plain HTTP. Enabling an existing domain completes even if the hosts entry cannot be written, and the answer must say so.
 
 ### Services
 
@@ -56,8 +56,28 @@ Starting and stopping must verify that the process on the port is the one being 
 | `db_export` | write |
 | `db_import` | write, destructive |
 | `db_query` | read, destructive |
+| `db_tables` | read |
+| `db_describe` | read |
 
-`db_query` is read-only unless `allow_write` is set. Statements that modify data or reach the filesystem are refused even then — the boundary is not advisory.
+`db_query` runs **one** statement, at one of three levels:
+
+| Level | Statements | Requires |
+| --- | --- | --- |
+| read | `SELECT`, `SHOW`, `DESCRIBE`, `EXPLAIN`, `TABLE`, `VALUES`, `WITH` — a `WITH` or `EXPLAIN ANALYZE` that contains a data-changing statement takes that statement's level | read permission; runs in a read-only transaction whatever the flags |
+| write | `INSERT`, `UPDATE`, `REPLACE`, `MERGE` | write permission and `allow_write` |
+| destructive | everything else (`DELETE`, DDL, `GRANT`, unknown keywords) | write permission, `allow_write` **and** `allow_destructive` |
+
+Statements that reach the filesystem (`LOAD_FILE`, `INTO OUTFILE`, `LOAD DATA`, `COPY`, `pg_read_file`, `lo_import`…) are refused whatever the flags. So are MySQL's versioned comments (`/*! … */`), because whether their content runs depends on the server version. The destructive level is not a sandbox: a stored routine created there can reach whatever the server can.
+
+On PostgreSQL a read-only transaction does not stop `EXPLAIN ANALYZE CREATE TABLE … AS`, or functions such as `pg_terminate_backend` and `pg_reload_conf`. Those are at the destructive level.
+
+An implementation must not rely on parsing alone:
+
+- The statement must never reach the client program as text — not on its command line and not as script input. `mysql` runs shell commands given as `\!`, and argument encoding differs per platform. On MySQL/MariaDB, send it as a hex literal and let the server compile it with `PREPARE`, which accepts a single statement.
+- A read-only transaction is a second barrier, not the first: MariaDB 13 executes `DROP TABLE` inside one.
+- Text is UTF-8 in both directions, independent of the process locale.
+
+A successful write reports the affected row count.
 
 ### Logs
 

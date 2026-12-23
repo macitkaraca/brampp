@@ -21,14 +21,15 @@
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">Yüzey</span>
-      <h2>23 araç, beş alan</h2>
+      <h2>25 araç, beş alan</h2>
       <p class="lede">Her alanın kendi izin ayarı var; asistanın nereye kadar uzanacağına siz karar veriyorsunuz.</p>
     </div>
     <div class="stats">
       <div class="stat"><span class="num">8</span><span class="lbl">Alan adı aracı</span></div>
-      <div class="stat"><span class="num">4</span><span class="lbl">Servis aracı</span></div>
-      <div class="stat"><span class="num">5</span><span class="lbl">Veritabanı aracı</span></div>
+      <div class="stat"><span class="num">5</span><span class="lbl">Servis aracı</span></div>
+      <div class="stat"><span class="num">7</span><span class="lbl">Veritabanı aracı</span></div>
       <div class="stat"><span class="num">2</span><span class="lbl">Günlük aracı</span></div>
+      <div class="stat"><span class="num">3</span><span class="lbl">Paylaşım aracı</span></div>
     </div>
     <div class="tscroll">
       <table class="cmp">
@@ -38,17 +39,17 @@
               <td><code>list_domains</code>, <code>create_domain</code>, <code>update_domain</code>, <code>set_domain_enabled</code>, <code>health_check</code>, <code>start_app</code>, <code>stop_app</code>, <code>app_status</code></td>
               <td>Her platformda alan adı oluşturma ve düzenleme, etkinleştirme/devre dışı bırakma, sağlık denetimi ve alan adının arkasındaki gözetlenen uygulama sunucusunu denetleme.</td></tr>
           <tr><th scope="row">Servisler</th>
-              <td><code>service_status</code>, <code>start_service</code>, <code>stop_service</code>, <code>restart_service</code></td>
-              <td>Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL ve Redis — arayüzün kullandığı port sahipliği denetimlerinin aynısıyla.</td></tr>
+              <td><code>service_status</code>, <code>start_service</code>, <code>stop_service</code>, <code>restart_service</code>, <code>install_service</code></td>
+              <td>Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL, Redis ve Servisler sekmesindeki diğerleri — arayüzde görünen durumun aynısı. Eksik bir servis kurulabilir de.</td></tr>
           <tr><th scope="row">Veritabanları</th>
-              <td><code>db_list</code>, <code>db_create</code>, <code>db_query</code>, <code>db_export</code>, <code>db_import</code></td>
-              <td>Veritabanı listeleme ve oluşturma, tek bir SQL ifadesi çalıştırma, <code>.sql</code> yedeği alma ve geri yükleme.</td></tr>
+              <td><code>db_list</code>, <code>db_create</code>, <code>db_tables</code>, <code>db_describe</code>, <code>db_query</code>, <code>db_export</code>, <code>db_import</code></td>
+              <td>Veritabanı listeleme ve oluşturma, tabloları listeleme ve sütunlarını gösterme, tek bir SQL ifadesi çalıştırma, <code>.sql</code> yedeği alma ve geri yükleme.</td></tr>
           <tr><th scope="row">Günlükler</th>
               <td><code>read_log</code>, <code>read_domain_log</code></td>
-              <td>Servis günlükleri ile alan adı başına erişim ve hata günlükleri; asistan tahmin etmek yerine teşhis koyabilsin diye. <code>read_log</code> düzeye, metne ve zamana göre süzer; canlı tampon yerine diskteki günlük dosyayı da okuyabilir.</td></tr>
+              <td>BRAMPP'ın kendi konsolu ile alan adı başına hata, erişim ve uygulama günlükleri; asistan tahmin etmek yerine teşhis koyabilsin diye. <code>read_log</code> düzeye, metne ve zamana göre süzer; canlı tampon yerine diskteki günlük dosyayı da okuyabilir.</td></tr>
           <tr><th scope="row">Paylaşım</th>
               <td><code>list_shares</code>, <code>start_share</code>, <code>stop_share</code></td>
-              <td>Cloudflare Quick Tunnel açarak yerel siteye geçici, herkese açık bir adres verir. <b>Varsayılanı Erişim yok</b> — diğer tüm alanlardan farklı, çünkü bu araçlar siteyi açık internete çıkarır.</td></tr>
+              <td>Cloudflare Quick Tunnel açarak yerel siteye geçici, herkese açık bir adres verir. <b>Varsayılanı İzin yok</b> — diğer tüm alanlardan farklı, çünkü bu araçlar siteyi açık internete çıkarır.</td></tr>
         </tbody>
       </table>
     </div>
@@ -60,17 +61,17 @@
     <div class="shead">
       <span class="eyebrow">İzinler</span>
       <h2>İzin vermediğiniz araç hiç görünmez</h2>
-      <p class="lede">Dört alanın her biri bağımsız olarak Erişim yok, Okuma ya da Okuma + yazma değerine ayarlanır.</p>
+      <p class="lede">Beş alanın her biri bağımsız olarak İzin yok, Okuma ya da Okuma + Yazma değerine ayarlanır.</p>
     </div>
     <div class="perms">
-      <span>Alan bazlı: <b>Erişim yok</b></span>
+      <span>Alan bazlı: <b>İzin yok</b></span>
       <span><b>Okuma</b></span>
       <span><b>Okuma + yazma</b></span>
       <span>İzin verilmeyen araçlar istemciye <b>hiç görünmez</b></span>
     </div>
     <p class="para">Süzme bilerek iki kez yapılır. İzin vermediğiniz bir araç <code>tools/list</code> yanıtına hiç konmaz, yani asistan onun varlığını öğrenmez ve denemeye karar edemez. Yine de o araç için bir çağrı gelirse sınırda reddedilir. Yalnızca gizlemek arayüz kolaylığı olurdu; yalnızca reddetmek kurulumunuzun biçimini sızdırırdı. İkisini birden yapmak, bunu bir öneri değil bir sınır hâline getiriyor.</p>
     <h3 class="sub-h">Siz izin verene kadar SQL salt okunurdur</h3>
-    <p class="para"><code>db_query</code> öntanımlı olarak <code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code> ve <code>WITH</code> kabul eder. Veriyi değiştiren her şey açık bir <code>allow_write</code> ister — o durumda bile gövdesinde yazmayı bir CTE arkasına saklayan ifadeler ya da dosya sistemine uzanan işlevleri (<code>LOAD_FILE</code>, <code>pg_read_file</code>, <code>lo_import</code>) çağıranlar doğrudan reddedilir. Yedek alma ve geri yükleme yolları mutlak olmalı, <code>.sql</code> ile bitmeli ve kabuk meta karakteri içermemelidir.</p>
+    <p class="para"><code>db_query</code> öntanımlı olarak <code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code> ve <code>WITH</code> kabul eder. <code>INSERT</code>, <code>UPDATE</code> ve <code>REPLACE</code> için <code>allow_write</code>; <code>DELETE</code>, <code>DROP</code>, <code>ALTER</code>, <code>CREATE</code> ve veri ya da şema kaybettirebilecek diğer ifadeler için ayrıca <code>allow_destructive</code> gerekir. İkisi de veritabanları alanında yazma izni ister. Bir CTE arkasına saklanan yazma, gövdesine göre değerlendirilir. Dosya işlemi adı geçen ifadeler (<code>LOAD_FILE</code>, <code>pg_read_file</code>, <code>lo_import</code>) hiçbir bayrakla çalışmaz. Yine de iki bayrak birlikte tam bir koruma sağlamaz: istemcinin yazdığı bir saklı yordam dosyalara ulaşabilir. Yedek alma ve geri yükleme yolları mutlak olmalı, <code>.sql</code> ile bitmeli ve kabuk meta karakteri içermemelidir.</p>
     <p class="para">Araçların tam dökümü için <a href="{{UP}}guides/mcp-local-dev/">yerel geliştirme için MCP rehberine</a> bakın; orada izin kapsamlarının araç sayısından neden daha önemli olduğu anlatılıyor.</p>
   </div>
 </section>
@@ -83,9 +84,9 @@
     </div>
     <ol class="steps">
       <li><b>BRAMPP'ta Ayarlar → MCP</b> bölümünü açın ve sunucuyu açın. Yalnızca <code>127.0.0.1</code> adresine bağlanır ve siz açana kadar kapalıdır.</li>
-      <li><b>Dört izni</b> rahat ettiğiniz seviyeye getirin. Hepsini salt okunur bırakmak makul bir başlangıçtır.</li>
+      <li><b>Beş izni</b> rahat ettiğiniz seviyeye getirin. Hepsini salt okunur bırakmak makul bir başlangıçtır.</li>
       <li><b>İstemcinizi bağlayın.</b> Claude Code tek bir CLI komutuyla; Claude Desktop ve ChatGPT Codex aynı paneldeki tek tıklık yapılandırma düğmesiyle bağlanır.</li>
-      <li><b>"BRAMPP'ı girişte başlat"</b> seçeneğini açın — bunu her gün kullanıyorsanız işe yarar; sunucu yalnızca uygulama çalışırken yanıt verir ve bu, "asistanım araçları neden görmüyor" anını ortadan kaldırır.</li>
+      <li><b>"Girişte BRAMPP'i başlat"</b> seçeneğini açın — bunu her gün kullanıyorsanız işe yarar; sunucu yalnızca uygulama çalışırken yanıt verir ve bu, "asistanım araçları neden görmüyor" anını ortadan kaldırır.</li>
     </ol>
     <p class="endpoint">Uç nokta: <code>http://127.0.0.1:8765/mcp</code> — POST üzerinden JSON-RPC 2.0, yalnızca loopback, öntanımlı kapalı.</p>
     <div class="clients">

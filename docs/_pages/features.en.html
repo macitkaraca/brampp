@@ -10,7 +10,7 @@
     <div class="shead">
       <span class="eyebrow">Services</span>
       <h2>Start, stop, and actually know the state</h2>
-      <p class="lede">Six services, one list, live status. The part that took the longest to get right is not starting them — it is reporting the truth about them.</p>
+      <p class="lede">The whole stack in one list, with live status. The part that took the longest to get right is not starting them — it is reporting the truth about them.</p>
     </div>
     <div class="tscroll">
       <table class="cmp">
@@ -26,7 +26,7 @@
       </table>
     </div>
     <h3 class="sub-h">Status you can trust</h3>
-    <p class="para">Every status line combines three checks: is the process alive, is the port answering, and does the PID on that port actually belong to the service. That third one matters more than it sounds — a stale PID file or a different process squatting on port 80 is exactly the situation where a naive check says "running" and your browser says otherwise.</p>
+    <p class="para">Every status line comes from launchd and from whether the service's port answers. To see which process holds the Apache and Nginx ports, open <b>Services → Diagnostics</b>. That matters when another program of yours is using port 80: the port answers, but not with your sites. Processes that run as root, such as macOS's own Apache, do not show up there; for those, run <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code> in Terminal.</p>
     <p class="para">Stopping is equally careful: BRAMPP verifies port ownership before it signals anything, so it will never kill a process that merely looks like yours. If a service dies on its own, you get a notification instead of finding out from a failed request.</p>
     <div class="callout"><p><b>Dependencies are resolved for you.</b> Starting a Node, Python or .NET domain also starts the web server in front of it — and if that server is Nginx running a domain with an Apache companion, that gets started too. Services that are not installed are reported as such rather than silently failing.</p></div>
   </div>
@@ -42,7 +42,7 @@
     <div class="grid">
       <div class="card"><span class="ico" aria-hidden="true">🐘</span><h3>PHP</h3><p>Pick the PHP version <i>per domain</i>. A legacy project stays on 8.1 while the new one runs 8.4, and neither knows the other exists.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🟩</span><h3>Node.js</h3><p>Express, Next.js or anything that listens on a port. BRAMPP puts a reverse proxy in front and supervises the process.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django and Flask templates, each with its own virtual environment created at domain-creation time.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django and Flask templates, each with its own virtual environment, created the first time the app starts.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🟪</span><h3>ASP.NET Core</h3><p>Kestrel behind Apache or Nginx, with the proxy headers set correctly so the app sees the real scheme and host.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">📄</span><h3>Static &amp; SPA</h3><p>Plain static sites, or single-page apps with history-mode fallback so deep links resolve instead of 404ing.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔀</span><h3>Apache or Nginx, per domain</h3><p>Not a global setting. One project on Apache, the next on Nginx, both running at once — see the <a href="{{UP}}guides/apache-nginx-together/">guide on running them together</a>.</p></div>
@@ -57,7 +57,7 @@
       <h2>The padlock, locally, without the yellow warnings</h2>
       <p class="lede">A self-signed certificate is rejected no matter how carefully you configure the server. BRAMPP takes the other route: a local certificate authority.</p>
     </div>
-    <p class="para">One click sets up <code>mkcert</code>, installs its CA into the macOS system trust store — that is the single password prompt you will see — and issues a certificate for each domain you create. Browsers then trust those certificates the way they trust a public one, because the authority that signed them is genuinely trusted on your machine.</p>
+    <p class="para">One click sets up <code>mkcert</code>, adds its CA to your login keychain as a trusted root — macOS asks once for your own account password — and issues a certificate for each domain you create. The administrator password is a separate prompt, for <code>/etc/hosts</code> when a domain is added or removed. Browsers then trust those certificates the way they trust a public one, because the authority that signed them is genuinely trusted on your machine.</p>
     <p class="para">Each domain also gets an HTTP→HTTPS redirect, so <code>http://myproject.test</code> lands on the secure address rather than serving a second, subtly different version of your site. The full story — including why <code>.local</code> is a trap on macOS and what to use instead — is in the <a href="{{UP}}guides/local-https/">local HTTPS guide</a>.</p>
 </div>
 </section>
@@ -74,7 +74,7 @@
       <li><b>Export</b> with <code>mysqldump --single-transaction --routines --triggers</code> — a consistent snapshot that does not lock InnoDB tables, keeping stored routines and triggers.</li>
       <li><b>Import</b> a <code>.sql</code> file into a target database, creating it first if it does not exist.</li>
       <li><b>A partial dump is never left behind.</b> If an export fails the incomplete file is deleted — a corrupt backup is worse than no backup, because you only discover it when you need it.</li>
-      <li><b>Web clients</b> — phpMyAdmin and Adminer install from inside the app if you want them.</li>
+      <li><b>Web clients</b> — phpMyAdmin and Adminer install from inside the app if you want them. Both answer only this Mac's browser, even while a site is shared.</li>
       <li><b>Config editors</b> for <code>my.cnf</code>, <code>postgresql.conf</code> and <code>redis.conf</code>, with a backup written before every save.</li>
     </ul>
     <h3 class="sub-h">Redis, with numbers</h3>
@@ -92,8 +92,8 @@
     <div class="grid">
       <div class="card"><span class="ico" aria-hidden="true">🌍</span><h3>Put a running site on a temporary address</h3><p>One click gives you an <code>https://…trycloudflare.com</code> link — to show a client, or to open the site on your phone. No Cloudflare account. If nothing is running behind it the share is <b>refused</b>: a link that serves visitors a 502 is worse than no link at all. Delete the domain and the share closes with it.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">⤵️</span><h3>Update and restart</h3><p>No opening the image and dragging. The new version is copied next to the app <i>while it is still running</i>, so after quitting only two renames remain and the moment where no application exists is measured in milliseconds. The old version is not deleted but <b>moved aside</b> — removed once the new one has launched and stayed alive, put back if it has not. Your Homebrew services keep running, and <b>no administrator password is ever asked for</b>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📦</span><h3>Homebrew packages, with the noise separated</h3><p><code>brew outdated</code> counts every formula on the machine — fifty on a typical developer's, where <code>httpd</code> and <code>php</code> are lost between <code>cocoapods</code> and <code>jadx</code>. Its own tab splits them three ways: what BRAMPP manages, what those depend on, and everything else it does not touch. Select what you want and upgrade that; a running service that was upgraded is restarted, because an upgrade replaces the binary while the running process keeps the old one.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🩺</span><h3>Environment diagnostics — and repair</h3><p>Ports, configuration validity, certificate trust and <code>/etc/hosts</code> on one screen. If an unexpected process holds a port, it names the process and the PID. When it recognises a fault it <b>offers to repair it</b>: back up the file, run <code>configtest</code>, restore from the backup if that fails — no work touching shared configuration should happen without all three.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📦</span><h3>Homebrew packages, with the noise separated</h3><p><code>brew outdated</code> counts every formula on the machine — fifty on a typical developer's, where <code>httpd</code> and <code>php</code> are lost between <code>cocoapods</code> and <code>jadx</code>. Its own tab splits them three ways: what BRAMPP manages, what those depend on, and everything else it does not touch. Select what you want, or press <b>Check versions</b> on the Services tab. A confirmation sheet then lists every package that will change and every service that will restart; nothing is upgraded until you agree. MariaDB is backed up first and its tables are adapted afterwards. Running services that were upgraded are restarted, because an upgrade replaces the binary while the running process keeps the old one.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🩺</span><h3>Environment diagnostics</h3><p>Ports, configuration validity, certificate trust and <code>/etc/hosts</code> on one screen. If another program of yours holds an Apache or Nginx port, it names the process and the PID. Problems come with <b>the step that fixes them</b>, configuration warnings with the server's own message, and enabled domains missing their hosts entry are listed. Diagnostics itself changes nothing.</p></div>
     </div>
   </div>
 </section>
@@ -107,11 +107,11 @@
     <div class="grid">
       <div class="card"><span class="ico" aria-hidden="true">🧩</span><h3>PHP extension manager</h3><p>26 curated extensions per PHP version — 17 built into PHP, the other 9 installed through PECL — xdebug, redis, imagick and the rest, toggled with one click. Plus quick settings for the values in <code>php.ini</code> you actually change.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🧯</span><h3>App server supervisor</h3><p>Node, Python and .NET apps run under a zero-dependency supervisor: automatic restart on crash, combined logs, and a stop that checks port ownership before signalling.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Setup wizard</h3><p>Apache ports, PHP-FPM, the mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin — configured in order, installing only what you approve, printing every command it runs to the console.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Logs in the app</h3><p>Apache, Nginx, PHP-FPM and per-domain access and error logs, readable without hunting through <code>/opt/homebrew/var/log</code>.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Setup wizard</h3><p>Apache ports, PHP-FPM, the mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin — configured in order, installing only what you approve, reporting every step in the console. An existing MariaDB root password is never removed without asking.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Logs in the app</h3><p>Apache, PHP-FPM and per-domain access and error logs, readable without hunting through <code>/opt/homebrew/var/log</code>.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🗃️</span><h3>Honest backups</h3><p>One click backs up domains, settings, vhosts, SSL certificates and php.ini files. Incomplete backups are detected and flagged — never silently restored as though they were whole.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Menu bar</h3><p>The stack in your menu bar: start and stop services, open the main window, launch at login, crash notifications. Turkish and English, switchable while running.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP server</h3><p>A local Model Context Protocol endpoint with 23 tools behind per-area permissions, off by default. Details on the <a href="{{UP}}mcp/">MCP page</a>.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP server</h3><p>A local Model Context Protocol endpoint with 25 tools behind per-area permissions, off by default. Details on the <a href="{{UP}}mcp/">MCP page</a>.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">📡</span><h3>Share a site, temporarily</h3><p>One click opens a Cloudflare Quick Tunnel and hands you a public <code>trycloudflare.com</code> address — for showing a client, or for opening the site on your phone. No Cloudflare account. The sheet says plainly what becomes public before you start, and every tunnel closes when BRAMPP quits.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">⏱️</span><h3>PHP profiler</h3><p>Drives Xdebug's profile mode without editing <code>php.ini</code> by hand, collects the cachegrind output in one folder and lists it. Trigger mode is the default — profiling every request costs hundreds of megabytes in minutes and a visibly slower site, so only requests you mark get measured.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔄</span><h3>Update check</h3><p>BRAMPP asks GitHub whether a newer release exists and tells you. It does not install anything behind your back.</p></div>

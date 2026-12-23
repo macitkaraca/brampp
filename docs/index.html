@@ -41,7 +41,7 @@
   "description": "Free, open-source XAMPP/MAMP alternative for macOS. Manages Apache, Nginx, MariaDB/MySQL, PostgreSQL, Redis, PHP, Node.js, Python and ASP.NET Core local development services via Homebrew, with local domains and automatic HTTPS.",
   "url": "https://macitkaraca.github.io/brampp/",
   "downloadUrl": "https://github.com/macitkaraca/brampp/releases/latest",
-  "softwareVersion": "1.6",
+  "softwareVersion": "2.07",
   "license": "https://opensource.org/licenses/MIT",
   "author": {
     "@type": "Organization",
@@ -79,7 +79,7 @@
     "https://macitkaraca.github.io/brampp/assets/en/logs.webp",
     "https://macitkaraca.github.io/brampp/assets/en/settings.webp"
   ],
-  "dateModified": "2026-07-26",
+  "dateModified": "2026-12-23",
   "sameAs": [
     "https://github.com/macitkaraca/brampp"
   ]
@@ -112,7 +112,7 @@
       "name": "Is the app signed and notarized?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. Releases are signed with a Developer ID Application certificate and notarized by Apple; the ticket is stapled to both the DMG and the app, so it verifies even if the first launch happens offline. The project is fully open source and you can build it yourself with one xcodebuild command."
+        "text": "Yes. Releases are signed with a Developer ID Application certificate and notarized by Apple; the ticket is stapled to both the DMG and the app, so it verifies even if the first launch is offline. Run spctl -a -vvv -t exec /Applications/BRAMPP.app and you should see source=Notarized Developer ID. The project is fully open source — build it yourself if you prefer."
       }
     },
     {
@@ -120,7 +120,7 @@
       "name": "What asks for my password?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Only /etc/hosts edits (adding 127.0.0.1 myproject.test and ::1 myproject.test). Each operation asks separately and shows the exact command first."
+        "text": "For /etc/hosts edits (adding or removing 127.0.0.1 myproject.test and ::1 myproject.test) and for clearing a log file; you are asked at that moment. Installing Homebrew itself also asks for it. When the local certificate authority is trusted, macOS asks once for your own account password, not an administrator's."
       }
     },
     {
@@ -152,7 +152,7 @@
       "name": "Can AI tools like Claude control BRAMPP?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes — enable the built-in MCP server (Settings → MCP) and any MCP-capable client gets 23 tools: list/create/update domains, start/stop app servers, service status and start/stop/restart, read BRAMPP and per-domain logs, list/create databases, run read-only SQL, and dump &amp; restore with mysqldump/pg_dump. Per-area permissions (Domains, Services, Databases, Logs, Sharing) let you grant no access, read or read + write — tools you disallow never appear to the client. It binds to 127.0.0.1 only and is off by default."
+        "text": "Yes — enable the built-in MCP server (Settings → MCP) and any MCP-capable client gets 25 tools: list/create/update domains, start/stop app servers, service status, install and start/stop/restart, read BRAMPP and per-domain logs, list/create databases, list and describe tables, run SQL (read-only by default), dump & restore with mysqldump/pg_dump, and share a site (off by default). Per-area permissions (Domains, Services, Databases, Logs, Sharing) let you grant no access, read or read + write — tools you disallow never appear to the client. It binds to 127.0.0.1 only and is off by default."
       }
     },
     {
@@ -160,7 +160,7 @@
       "name": "How do I uninstall?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Quit BRAMPP, delete the app and remove ~/Library/Application Support/BRAMPP. Your Homebrew services and site folders remain untouched."
+        "text": "Quit BRAMPP, delete the app and remove ~/Library/Application Support/BRAMPP. That folder also holds your backups, including the MariaDB dumps taken before an upgrade; move them first if you want to keep them. Your Homebrew services and site folders remain untouched."
       }
     }
   ]
@@ -685,7 +685,7 @@ pre code{white-space:pre;overflow-wrap:normal}
   </h1>
   <p class="tag">One native app driving the Homebrew services you <b>already have</b> — local domains, automatic HTTPS, databases, app servers, and a temporary public address when you need to show someone. No bundled binaries, no second copy of anything.</p>
   <div class="cta" id="heroCta">
-    <a class="btn btn-primary" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ Download BRAMPP.dmg</a>
+    <a class="btn btn-primary" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ Download BRAMPP</a>
     <a class="btn btn-ghost" href="https://github.com/macitkaraca/brampp">★ View on GitHub</a>
   </div>
   <p class="trust"><b>Free</b> · <b>MIT</b> · <b>macOS 14+</b> · <b>Apple Silicon</b></p>
@@ -746,7 +746,7 @@ pre code{white-space:pre;overflow-wrap:normal}
           <tr><th scope="row">Databases</th><td>XAMPP: MariaDB · MAMP: MySQL</td><td class="win">MariaDB/MySQL, PostgreSQL, Redis</td></tr>
           <tr><th scope="row">Local HTTPS</th><td>Manual pain</td><td class="win">Automatic via mkcert</td></tr>
           <tr><th scope="row"><code>brew upgrade</code> friendly</th><td>Not really</td><td class="win">That's the whole point</td></tr>
-          <tr><th scope="row">AI assistant access</th><td>—</td><td class="win">Built-in MCP server, 23 tools</td></tr>
+          <tr><th scope="row">AI assistant access</th><td>—</td><td class="win">Built-in MCP server, 25 tools</td></tr>
           <tr><th scope="row">End-to-end arm64</th><td>Varies by product and installer</td><td class="win">The app <i>and</i> every service it manages, natively</td></tr>
           <tr><th scope="row">Price</th><td>XAMPP free · MAMP PRO paid</td><td class="win">Free, MIT, open source</td></tr>
         </tbody>
@@ -773,7 +773,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       <div class="card"><span class="ico" aria-hidden="true">🗄️</span><h3>Databases without the CLI</h3><p>Create and drop databases, dump and restore, phpMyAdmin / Adminer installers, plus <code>my.cnf</code>, <code>postgresql.conf</code> and <code>redis.conf</code> editors with safe writes.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🍏</span><h3>Native arm64, end to end</h3><p>BRAMPP.app is a native Apple Silicon binary on macOS 14+, and so are the services it manages: <code>httpd</code>, <code>php-fpm</code>, <code>mariadbd</code> and <code>redis-server</code> all come from Homebrew's arm64 bottles. App and stack, native all the way down — no Rosetta, no emulation layer.</p></div>
     </div>
-    <p class="secmore"><a class="btn btn-ghost" href="features/">All 12 features →</a></p>
+    <p class="secmore"><a class="btn btn-ghost" href="features/">All features →</a></p>
   </div>
 </section>
 
@@ -783,20 +783,20 @@ pre code{white-space:pre;overflow-wrap:normal}
     <div class="shead">
       <span class="eyebrow">Screenshots</span>
       <h2>A tour of the app</h2>
-      <p class="lede">Six tabs. No terminal required — but every command it runs is printed first.</p>
+      <p class="lede">Five tabs and Settings. No terminal required — and the console shows what BRAMPP is doing.</p>
     </div>
     <div class="tour">
       <figure>
         <div class="frame"><img src="assets/en/domains.webp" alt="BRAMPP domains tab — local domains with platform badges, SSL and live state" width="1500" height="953" loading="lazy"></div>
-        <figcaption><span class="n">01 — Domains</span><b>Every local site in one list.</b> Platform badge, per-domain PHP version, Apache or Nginx, SSL padlock and live running state. The default <code>localhost</code> card shows both web servers' ports at a glance, and <i>+ New Domain</i> sets up vhost, <code>/etc/hosts</code>, site folder and sample project in one step.</figcaption>
+        <figcaption><span class="n">01 — Domains</span><b>Every local site in one list.</b> Platform badge, per-domain PHP version, Apache or Nginx, SSL padlock and live running state. Subdomains sit under their main domain. The default <code>localhost</code> card shows both web servers' ports at a glance, and <i>+ New Domain</i> sets up vhost, <code>/etc/hosts</code>, site folder and sample project in one step.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="assets/en/services.webp" alt="BRAMPP services tab — Homebrew services grouped by category with live status" width="1500" height="953" loading="lazy"></div>
-        <figcaption><span class="n">02 — Services</span><b>The whole stack, grouped by category.</b> Web servers, PHP-FPM versions, runtimes, databases and cache — one-click start/stop, live port badges, Apache/Nginx config panels and phpMyAdmin / Adminer installers right on the service row. Services you don't have can be hidden or installed from here.</figcaption>
+        <figcaption><span class="n">02 — Services</span><b>The whole stack, grouped by category.</b> Web servers, PHP-FPM versions, runtimes, databases and cache — one-click start/stop, live port badges, Apache/Nginx config panels and phpMyAdmin / Adminer installers right on the service row. <i>Check versions</i> shows newer Homebrew versions next to each service. Services you don't have can be hidden or installed from here.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="assets/en/database.webp" alt="BRAMPP database tab — connection info, root TCP access state and database list" width="1500" height="815" loading="lazy"></div>
-        <figcaption><span class="n">03 — Database</span><b>Copy-ready connection info.</b> BRAMPP detects whether <code>root@localhost</code> TCP access is already configured and offers the one-click fix only when it's actually needed. Create, drop, dump and restore databases, and open phpMyAdmin or Adminer without remembering a URL.</figcaption>
+        <figcaption><span class="n">03 — Database</span><b>Copy-ready connection info.</b> BRAMPP detects whether <code>root@localhost</code> TCP access is already configured and offers the one-click fix only when it's actually needed. Create, drop, dump and restore databases, and open phpMyAdmin or Adminer without remembering a URL — both answer only this Mac's browser.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="assets/en/phpExtensions.webp" alt="BRAMPP PHP extensions tab — per-version extension manager" width="1500" height="953" loading="lazy"></div>
@@ -804,7 +804,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       </figure>
       <figure>
         <div class="frame"><img src="assets/en/logs.webp" alt="BRAMPP logs tab — combined live log viewer" width="1500" height="953" loading="lazy"></div>
-        <figcaption><span class="n">05 — Logs</span><b>Apache, Nginx, PHP-FPM and app logs in one place.</b> Live tail included — no <code>tail -f</code> gymnastics across five terminal tabs.</figcaption>
+        <figcaption><span class="n">05 — Logs</span><b>Apache and PHP-FPM logs in one place</b>, and each domain's own logs from its row. Live tail included — no <code>tail -f</code> gymnastics across five terminal tabs.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="assets/en/settings.webp" alt="BRAMPP settings — built-in MCP server with status, endpoint URL and access permissions" width="1120" height="1256" loading="lazy"></div>
@@ -823,9 +823,9 @@ pre code{white-space:pre;overflow-wrap:normal}
       <p class="lede">Requirements: macOS 14 Sonoma or newer, Apple Silicon, and Homebrew — the wizard helps you install Homebrew if it's missing.</p>
     </div>
     <ol class="steps">
-      <li><b>Download and drag.</b> Grab <code>BRAMPP.dmg</code> from <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> and drag BRAMPP.app to Applications.</li>
+      <li><b>Download and drag.</b> Grab <code>BRAMPP-&lt;version&gt;.dmg</code> from <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> and drag BRAMPP.app to Applications.</li>
       <li><b>Open it.</b> The app is Developer ID signed and notarized by Apple, so macOS runs it without any extra step.</li>
-      <li><b>Run the setup wizard.</b> It configures Apache ports, PHP-FPM, the mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin — installing only what you approve, showing every command in the console.</li>
+      <li><b>Run the setup wizard.</b> It configures Apache ports, PHP-FPM, the mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin — installing only what you approve, reporting every step in the console.</li>
       <li><b>Create your first domain.</b> <i>+ New Domain</i> → pick a name and platform → open <code>https://myproject.test</code> in your browser.</li>
     </ol>
     <p class="secmore"><a class="btn btn-ghost" href="install/">Requirements &amp; troubleshooting →</a></p>
@@ -842,9 +842,10 @@ pre code{white-space:pre;overflow-wrap:normal}
     </div>
     <div class="stats">
       <div class="stat"><span class="num">8</span><span class="lbl">Domain tools</span></div>
-      <div class="stat"><span class="num">4</span><span class="lbl">Service tools</span></div>
-      <div class="stat"><span class="num">5</span><span class="lbl">Database tools</span></div>
+      <div class="stat"><span class="num">5</span><span class="lbl">Service tools</span></div>
+      <div class="stat"><span class="num">7</span><span class="lbl">Database tools</span></div>
       <div class="stat"><span class="num">2</span><span class="lbl">Log tools</span></div>
+      <div class="stat"><span class="num">3</span><span class="lbl">Sharing tools</span></div>
     </div>
     <p class="endpoint">Endpoint: <code>http://127.0.0.1:8765/mcp</code> — bound to loopback only, off by default, and SQL is read-only unless you explicitly allow writes.</p>
     <p class="secmore"><a class="btn btn-ghost" href="mcp/">How the MCP server works →</a></p>
@@ -864,12 +865,12 @@ pre code{white-space:pre;overflow-wrap:normal}
       <p style="margin-top:22px"><a href="guides/local-https/" style="color:var(--amber-hi)">How local HTTPS works →</a></p>
       <details><summary>Will it fight my existing Homebrew setup?</summary><p>No — it <i>is</i> your Homebrew setup. BRAMPP never installs a parallel copy of anything.</p></details>
       <details><summary>Is the app signed and notarized?</summary><p>Yes. Releases are signed with a Developer ID Application certificate and notarized by Apple; the ticket is stapled to both the DMG and the app, so it verifies even if the first launch is offline. Run <code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code> and you should see <code>source=Notarized Developer ID</code>. The project is fully open source — build it yourself if you prefer.</p></details>
-      <details><summary>What asks for my password?</summary><p>Only <code>/etc/hosts</code> edits (adding <code>127.0.0.1 myproject.test</code> and <code>::1 myproject.test</code>). Each operation asks separately and shows the exact command first.</p></details>
+      <details><summary>What asks for my password?</summary><p>For <code>/etc/hosts</code> edits (adding or removing <code>127.0.0.1 myproject.test</code> and <code>::1 myproject.test</code>) and for clearing a log file; you are asked at that moment. Installing Homebrew itself also asks for it. When the local certificate authority is trusted, macOS asks once for your own account password, not an administrator's.</p></details>
       <details><summary>Can BRAMPP run my Node.js / Python / ASP.NET app?</summary><p>Yes — each app runs under a zero-dependency supervisor with auto-restart and combined logs, behind Apache or Nginx as a reverse proxy (WebSocket, SSE, HTTP/2 and gRPC options included). You can declare service dependencies (e.g. MariaDB + Redis) that start automatically first.</p></details>
       <details><summary>Which PHP versions are supported?</summary><p>PHP 8.1, 8.2, 8.3, 8.4 and 8.5 side by side — each domain can pin its own version, and the extension manager works per version.</p></details>
       <details><summary>Which Macs does BRAMPP run on?</summary><p>Apple Silicon only. The shipped build is a native <code>arm64</code> binary and requires macOS 14 (Sonoma) or newer — Intel Macs are not supported. The Homebrew prefix (<code>/opt/homebrew</code>) is detected automatically.</p></details>
-      <details><summary>Can AI tools like Claude control BRAMPP?</summary><p>Yes — enable the built-in MCP server (Settings → MCP) and any MCP-capable client gets 23 tools: list/create/update domains, start/stop app servers, service status and start/stop/restart, read BRAMPP and per-domain logs, list/create databases, run read-only SQL, and dump &amp; restore with mysqldump/pg_dump. Per-area permissions (Domains, Services, Databases, Logs, Sharing) let you grant <i>no access</i>, <i>read</i> or <i>read + write</i> — tools you disallow never appear to the client. It binds to <code>127.0.0.1</code> only and is off by default.</p></details>
-      <details><summary>How do I uninstall?</summary><p>Quit BRAMPP, delete the app and remove <code>~/Library/Application Support/BRAMPP</code>. Your Homebrew services and site folders remain untouched.</p></details>
+      <details><summary>Can AI tools like Claude control BRAMPP?</summary><p>Yes — enable the built-in MCP server (Settings → MCP) and any MCP-capable client gets 25 tools: list/create/update domains, start/stop app servers, service status, install and start/stop/restart, read BRAMPP and per-domain logs, list/create databases, list and describe tables, run SQL (read-only by default), dump &amp; restore with mysqldump/pg_dump, and share a site (off by default). Per-area permissions (Domains, Services, Databases, Logs, Sharing) let you grant <i>no access</i>, <i>read</i> or <i>read + write</i> — tools you disallow never appear to the client. It binds to <code>127.0.0.1</code> only and is off by default.</p></details>
+      <details><summary>How do I uninstall?</summary><p>Quit BRAMPP, delete the app and remove <code>~/Library/Application Support/BRAMPP</code>. That folder also holds your backups, including the MariaDB dumps taken before an upgrade; move them first if you want to keep them. Your Homebrew services and site folders remain untouched.</p></details>
     </div>
   </div>
 </section>

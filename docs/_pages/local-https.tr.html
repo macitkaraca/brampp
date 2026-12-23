@@ -78,6 +78,6 @@ printf '127.0.0.1\tuygulamam.test\n::1\tuygulamam.test\n' | sudo tee -a /etc/hos
 <p>Sonra sanal sunucuyu bu iki dosyaya yönlendirip sunucuyu yeniden yüklersiniz. Zorluk bunu bir kez yapmakta değil — on birinci projede yapmakta, hangi sertifikanın hangi vhost'a ait olduğunu hatırlamakta ve projeler gelip giderken hosts dosyasını dürüst tutmakta.</p>
 
 <h2>BRAMPP bunu nasıl yapıyor</h2>
-<p><a href="{{UP}}">BRAMPP</a> alan adı eklediğinizde aynı adımları sizin için yürütüyor: vhost'u oluşturuyor, sertifikayı mkcert ile üretiyor, hosts kaydını ekliyor ve doğru web sunucusunu yeniden yüklüyor. Hiçbir şey gizli değil — çalıştırdığı her komut konsola anında yazılıyor ve üretilen sertifikalar inceleyebileceğiniz, başka yerde kullanabileceğiniz sıradan mkcert dosyaları.</p>
+<p><a href="{{UP}}">BRAMPP</a> alan adı eklediğinizde bunları sizin için yapıyor: hosts kaydını ekliyor, sertifikayı mkcert ile üretiyor, vhost'u oluşturuyor ve doğru web sunucusunu yeniden yüklüyor. Bir fark var: otoriteyi Sistem yerine oturum anahtar zincirinize ekliyor, bu yüzden macOS yönetici parolasını değil, kendi hesabınızın parolasını soruyor. Yönetici parolası <code>/etc/hosts</code> için soruluyor. Hiçbir şey gizli değil — her adım konsola anında yazılıyor ve üretilen sertifikalar inceleyebileceğiniz, başka yerde kullanabileceğiniz sıradan mkcert dosyaları.</p>
 <p>MIT lisanslı, ücretsiz ve açık kaynak; kendi Apache'sini, PHP'sini ya da MySQL'ini paketlemiyor, makinenizde zaten kurulu Homebrew servislerini yönetiyor.</p>
 <a class="backlink" href="{{UP}}">← BRAMPP'e dön</a>

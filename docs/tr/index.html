@@ -42,7 +42,7 @@
   "description": "macOS için ücretsiz, açık kaynak XAMPP/MAMP alternatifi. Apache, Nginx, MariaDB/MySQL, PostgreSQL, Redis, PHP, Node.js, Python ve ASP.NET Core yerel geliştirme servislerini Homebrew üzerinden yönetir; yerel alan adları ve otomatik HTTPS sunar.",
   "url": "https://macitkaraca.github.io/brampp/tr/",
   "downloadUrl": "https://github.com/macitkaraca/brampp/releases/latest",
-  "softwareVersion": "1.6",
+  "softwareVersion": "2.07",
   "license": "https://opensource.org/licenses/MIT",
   "author": {
     "@type": "Organization",
@@ -79,7 +79,7 @@
     "https://macitkaraca.github.io/brampp/assets/tr/logs.webp",
     "https://macitkaraca.github.io/brampp/assets/tr/settings.webp"
   ],
-  "dateModified": "2026-07-26",
+  "dateModified": "2026-12-23",
   "sameAs": [
     "https://github.com/macitkaraca/brampp"
   ]
@@ -112,7 +112,7 @@
       "name": "Uygulama imzalı ve noter onaylı mı?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Evet. Yayın sürümleri Developer ID Application sertifikasıyla imzalanır ve Apple noter onayından geçer; bilet hem DMG'ye hem uygulamaya zımbalanır, böylece ilk açılışta internet olmasa bile doğrulanır. Proje tümüyle açık kaynaktır, tek bir xcodebuild komutuyla kendiniz de derleyebilirsiniz."
+        "text": "Evet. Yayın sürümleri Developer ID Application sertifikasıyla imzalanır ve Apple noter onayından geçer; bilet hem DMG'ye hem uygulamaya zımbalanır, böylece ilk açılışta internet olmasa bile doğrulanır. spctl -a -vvv -t exec /Applications/BRAMPP.app komutu source=Notarized Developer ID demeli. Proje tümüyle açık kaynaktır; dilerseniz kendiniz derleyin."
       }
     },
     {
@@ -120,7 +120,7 @@
       "name": "Şifremi ne için soruyor?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yalnızca /etc/hosts düzenlemeleri için (127.0.0.1 projem.test ve ::1 projem.test satırlarını eklemek gibi). Her işlem ayrı ayrı sorar ve çalıştırılacak komutu önce gösterir."
+        "text": "/etc/hosts düzenlemeleri (127.0.0.1 projem.test ve ::1 projem.test satırlarını eklemek ya da kaldırmak) ve bir günlük dosyasını temizlemek için; parola tam o anda sorulur. Homebrew'un kendisini kurmak da parola ister. Yerel sertifika otoritesine güvenirken macOS bir kez kendi hesabınızın parolasını sorar; bu yönetici parolası değildir."
       }
     },
     {
@@ -152,7 +152,7 @@
       "name": "Claude gibi yapay zekâ araçları BRAMPP'i kullanabilir mi?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Evet — yerleşik MCP sunucusunu açtığınızda (Ayarlar → MCP) MCP destekleyen her istemci 19 araca kavuşur: alan adı listeleme/oluşturma/güncelleme, uygulama sunucusu başlat/durdur, servis durumu ve başlat/durdur/yeniden başlat, BRAMPP ve alan adı loglarını okuma, veritabanı listeleme/oluşturma, salt-okunur SQL, mysqldump/pg_dump ile yedekleme ve geri yükleme. Alan bazlı izinlerle (Alan Adları, Servisler, Veritabanları, Loglar, Paylaşım) her alana izin yok, okuma ya da okuma + yazma verilir — izin vermediğiniz araçlar istemcide hiç görünmez. Yalnızca 127.0.0.1 üzerinden dinler ve varsayılan olarak kapalıdır."
+        "text": "Evet — yerleşik MCP sunucusunu açtığınızda (Ayarlar → MCP) MCP destekleyen her istemci 25 araca kavuşur: alan adı listeleme/oluşturma/güncelleme, uygulama sunucusu başlat/durdur, servis durumu, kurma ve başlat/durdur/yeniden başlat, BRAMPP ve alan adı loglarını okuma, veritabanı listeleme/oluşturma, tabloları listeleme ve inceleme, SQL (varsayılanı salt okunur), mysqldump/pg_dump ile yedekleme ve geri yükleme, site paylaşımı (varsayılanı kapalı). Alan bazlı izinlerle (Alan Adları, Servisler, Veritabanları, Loglar, Paylaşım) her alana izin yok, okuma ya da okuma + yazma verilir — izin vermediğiniz araçlar istemcide hiç görünmez. Yalnızca 127.0.0.1 üzerinden dinler ve varsayılan olarak kapalıdır."
       }
     },
     {
@@ -160,7 +160,7 @@
       "name": "Nasıl kaldırırım?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "BRAMPP'ten çıkın, uygulamayı silin ve ~/Library/Application Support/BRAMPP klasörünü kaldırın. Homebrew servisleriniz ve site klasörleriniz olduğu gibi kalır."
+        "text": "BRAMPP'ten çıkın, uygulamayı silin ve ~/Library/Application Support/BRAMPP klasörünü kaldırın. Yedekleriniz de o klasördedir (MariaDB güncellenmeden önce alınanlar dahil); saklamak istiyorsanız önce taşıyın. Homebrew servisleriniz ve site klasörleriniz olduğu gibi kalır."
       }
     }
   ]
@@ -685,7 +685,7 @@ pre code{white-space:pre;overflow-wrap:normal}
   </h1>
   <p class="tag"><b>Zaten kurulu olan</b> Homebrew servislerinizi süren tek bir native uygulama — yerel alan adları, otomatik HTTPS, veritabanları, uygulama sunucuları ve birine göstermeniz gerektiğinde geçici bir herkese açık adres. Paketlenmiş ikili yok, hiçbir şeyin ikinci kopyası yok.</p>
   <div class="cta" id="heroCta">
-    <a class="btn btn-primary" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ BRAMPP.dmg indir</a>
+    <a class="btn btn-primary" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ BRAMPP'ı indir</a>
     <a class="btn btn-ghost" href="https://github.com/macitkaraca/brampp">★ GitHub'da görüntüle</a>
   </div>
   <p class="trust"><b>Ücretsiz</b> · <b>MIT</b> · <b>macOS 14+</b> · <b>Apple Silicon</b></p>
@@ -746,7 +746,7 @@ pre code{white-space:pre;overflow-wrap:normal}
           <tr><th scope="row">Veritabanları</th><td>XAMPP: MariaDB · MAMP: MySQL</td><td class="win">MariaDB/MySQL, PostgreSQL, Redis</td></tr>
           <tr><th scope="row">Yerel HTTPS</th><td>Elle, zahmetli</td><td class="win">mkcert ile otomatik</td></tr>
           <tr><th scope="row"><code>brew upgrade</code> uyumu</th><td>Pek değil</td><td class="win">Zaten bütün mesele bu</td></tr>
-          <tr><th scope="row">Yapay zekâ erişimi</th><td>—</td><td class="win">Yerleşik MCP sunucusu, 23 araç</td></tr>
+          <tr><th scope="row">Yapay zekâ erişimi</th><td>—</td><td class="win">Yerleşik MCP sunucusu, 25 araç</td></tr>
           <tr><th scope="row">Uçtan uca arm64</th><td>Ürüne ve kuruluma göre değişir</td><td class="win">Uygulama <i>ve</i> yönettiği tüm servisler, native</td></tr>
           <tr><th scope="row">Fiyat</th><td>XAMPP ücretsiz · MAMP PRO ücretli</td><td class="win">Ücretsiz, MIT, açık kaynak</td></tr>
         </tbody>
@@ -773,7 +773,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       <div class="card"><span class="ico" aria-hidden="true">🗄️</span><h3>Terminalsiz veritabanı</h3><p>Veritabanı oluşturma ve silme, yedekleme ve geri yükleme, phpMyAdmin / Adminer kurucuları, ayrıca güvenli yazmalı <code>my.cnf</code>, <code>postgresql.conf</code> ve <code>redis.conf</code> panelleri.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🍏</span><h3>Uçtan uca native arm64</h3><p>BRAMPP.app, macOS 14+ üzerinde native bir Apple Silicon ikilisidir; yönettiği servisler de öyle: <code>httpd</code>, <code>php-fpm</code>, <code>mariadbd</code> ve <code>redis-server</code> Homebrew'un arm64 bottle'larından gelir. Uygulama da yığın da baştan sona native — Rosetta yok, emülasyon katmanı yok.</p></div>
     </div>
-    <p class="secmore"><a class="btn btn-ghost" href="features/">12 özelliğin tamamı →</a></p>
+    <p class="secmore"><a class="btn btn-ghost" href="features/">Özelliklerin tamamı →</a></p>
   </div>
 </section>
 
@@ -783,20 +783,20 @@ pre code{white-space:pre;overflow-wrap:normal}
     <div class="shead">
       <span class="eyebrow">Ekran görüntüleri</span>
       <h2>Uygulamada kısa bir tur</h2>
-      <p class="lede">Altı sekme. Terminal gerekmiyor — ama çalıştırılan her komut önce ekrana yazılıyor.</p>
+      <p class="lede">Beş sekme ve Ayarlar. Terminal gerekmiyor — BRAMPP'ın ne yaptığı konsolda görünüyor.</p>
     </div>
     <div class="tour">
       <figure>
         <div class="frame"><img src="../assets/tr/domains.webp" alt="BRAMPP Alan Adları sekmesi — platform rozetleri, SSL ve canlı durum ile yerel alan adları" width="1500" height="953" loading="lazy"></div>
-        <figcaption><span class="n">01 — Alan Adları</span><b>Bütün yerel siteleriniz tek listede.</b> Platform rozeti, alan adı başına PHP sürümü, Apache ya da Nginx, SSL kilidi ve canlı çalışma durumu. Varsayılan <code>localhost</code> kartı iki web sunucusunun portlarını tek bakışta gösterir; <i>+ Yeni Alan Adı</i> ise vhost, <code>/etc/hosts</code> kaydı, site klasörü ve örnek projeyi tek adımda kurar.</figcaption>
+        <figcaption><span class="n">01 — Alan Adları</span><b>Bütün yerel siteleriniz tek listede.</b> Platform rozeti, alan adı başına PHP sürümü, Apache ya da Nginx, SSL kilidi ve canlı çalışma durumu. Alt alan adları ana alan adının altında durur. Varsayılan <code>localhost</code> kartı iki web sunucusunun portlarını tek bakışta gösterir; <i>+ Yeni Alan Adı</i> ise vhost, <code>/etc/hosts</code> kaydı, site klasörü ve örnek projeyi tek adımda kurar.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="../assets/tr/services.webp" alt="BRAMPP Servisler sekmesi — kategorilere ayrılmış Homebrew servisleri ve canlı durumları" width="1500" height="953" loading="lazy"></div>
-        <figcaption><span class="n">02 — Servisler</span><b>Tüm ortamınız, kategorilere ayrılmış.</b> Web sunucuları, PHP-FPM sürümleri, çalışma zamanları, veritabanları ve önbellek — tek tıkla başlat/durdur, canlı port rozetleri, Apache/Nginx yapılandırma panelleri ve servis satırının üzerinde phpMyAdmin / Adminer kurucuları. Kurulu olmayan servisler gizlenebilir ya da buradan kurulabilir.</figcaption>
+        <figcaption><span class="n">02 — Servisler</span><b>Tüm ortamınız, kategorilere ayrılmış.</b> Web sunucuları, PHP-FPM sürümleri, çalışma zamanları, veritabanları ve önbellek — tek tıkla başlat/durdur, canlı port rozetleri, Apache/Nginx yapılandırma panelleri ve servis satırının üzerinde phpMyAdmin / Adminer kurucuları. <i>Sürümleri denetle</i>, Homebrew'daki yeni sürümü servisin yanında gösterir. Kurulu olmayan servisler gizlenebilir ya da buradan kurulabilir.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="../assets/tr/database.webp" alt="BRAMPP Veritabanı sekmesi — bağlantı bilgileri, root TCP erişim durumu ve veritabanı listesi" width="1500" height="815" loading="lazy"></div>
-        <figcaption><span class="n">03 — Veritabanı</span><b>Kopyalamaya hazır bağlantı bilgileri.</b> BRAMPP <code>root@localhost</code> TCP erişiminin yapılandırılıp yapılandırılmadığını algılar ve tek tık düzeltmeyi yalnızca gerçekten gerektiğinde önerir. Veritabanı oluşturun, silin, yedekleyin, geri yükleyin; phpMyAdmin ya da Adminer'i URL ezberlemeden açın.</figcaption>
+        <figcaption><span class="n">03 — Veritabanı</span><b>Kopyalamaya hazır bağlantı bilgileri.</b> BRAMPP <code>root@localhost</code> TCP erişiminin yapılandırılıp yapılandırılmadığını algılar ve tek tık düzeltmeyi yalnızca gerçekten gerektiğinde önerir. Veritabanı oluşturun, silin, yedekleyin, geri yükleyin; phpMyAdmin ya da Adminer'i URL ezberlemeden açın; ikisi de yalnızca bu Mac'in tarayıcısına yanıt verir.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="../assets/tr/phpExtensions.webp" alt="BRAMPP PHP Eklentileri sekmesi — sürüm başına eklenti yöneticisi" width="1500" height="953" loading="lazy"></div>
@@ -804,7 +804,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       </figure>
       <figure>
         <div class="frame"><img src="../assets/tr/logs.webp" alt="BRAMPP Günlükler sekmesi — birleşik canlı günlük görüntüleyici" width="1500" height="953" loading="lazy"></div>
-        <figcaption><span class="n">05 — Günlükler</span><b>Apache, Nginx, PHP-FPM ve uygulama günlükleri tek yerde.</b> Canlı akış dahil — beş terminal sekmesinde <code>tail -f</code> cambazlığına gerek yok.</figcaption>
+        <figcaption><span class="n">05 — Günlükler</span><b>Apache ve PHP-FPM günlükleri tek yerde</b>, alan adlarınınki kendi satırlarında. Canlı akış dahil — beş terminal sekmesinde <code>tail -f</code> cambazlığına gerek yok.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="../assets/tr/settings.webp" alt="BRAMPP Ayarlar — durum, uç nokta adresi ve erişim izinleriyle yerleşik MCP sunucusu" width="1120" height="1256" loading="lazy"></div>
@@ -823,9 +823,9 @@ pre code{white-space:pre;overflow-wrap:normal}
       <p class="lede">Gereksinimler: macOS 14 Sonoma veya üstü, Apple Silicon ve Homebrew — Homebrew kurulu değilse sihirbaz kurmanıza yardım eder.</p>
     </div>
     <ol class="steps">
-      <li><b>İndirin ve sürükleyin.</b> <code>BRAMPP.dmg</code> dosyasını <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> sayfasından indirin, BRAMPP.app'i Uygulamalar klasörüne sürükleyin.</li>
+      <li><b>İndirin ve sürükleyin.</b> <code>BRAMPP-&lt;sürüm&gt;.dmg</code> dosyasını <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> sayfasından indirin, BRAMPP.app'i Uygulamalar klasörüne sürükleyin.</li>
       <li><b>Açın.</b> Uygulama Developer ID ile imzalı ve Apple tarafından noter onaylıdır — macOS ek bir adım istemeden çalıştırır.</li>
-      <li><b>Kurulum sihirbazını çalıştırın.</b> Apache portlarını, PHP-FPM'i, mkcert CA'sını, localhost SSL'ini, MariaDB root erişimini ve phpMyAdmin'i yapılandırır — yalnızca onayladığınızı kurar, çalıştırdığı her komutu konsolda gösterir.</li>
+      <li><b>Kurulum sihirbazını çalıştırın.</b> Apache portlarını, PHP-FPM'i, mkcert CA'sını, localhost SSL'ini, MariaDB root erişimini ve phpMyAdmin'i yapılandırır — yalnızca onayladığınızı kurar, her adımın sonucunu konsolda gösterir.</li>
       <li><b>İlk alan adınızı oluşturun.</b> <i>+ Yeni Alan Adı</i> → bir ad ve platform seçin → tarayıcıda <code>https://projem.test</code> adresini açın.</li>
     </ol>
     <p class="secmore"><a class="btn btn-ghost" href="install/">Gereksinimler ve sorun giderme →</a></p>
@@ -842,9 +842,10 @@ pre code{white-space:pre;overflow-wrap:normal}
     </div>
     <div class="stats">
       <div class="stat"><span class="num">8</span><span class="lbl">Alan adı aracı</span></div>
-      <div class="stat"><span class="num">4</span><span class="lbl">Servis aracı</span></div>
-      <div class="stat"><span class="num">5</span><span class="lbl">Veritabanı aracı</span></div>
+      <div class="stat"><span class="num">5</span><span class="lbl">Servis aracı</span></div>
+      <div class="stat"><span class="num">7</span><span class="lbl">Veritabanı aracı</span></div>
       <div class="stat"><span class="num">2</span><span class="lbl">Günlük aracı</span></div>
+      <div class="stat"><span class="num">3</span><span class="lbl">Paylaşım aracı</span></div>
     </div>
     <p class="endpoint">Uç nokta: <code>http://127.0.0.1:8765/mcp</code> — yalnızca loopback'e bağlı, öntanımlı kapalı; siz açıkça izin vermedikçe SQL salt okunur.</p>
     <p class="secmore"><a class="btn btn-ghost" href="mcp/">MCP sunucusu nasıl çalışıyor →</a></p>
@@ -864,12 +865,12 @@ pre code{white-space:pre;overflow-wrap:normal}
       <p style="margin-top:22px"><a href="guides/local-https/" style="color:var(--amber-hi)">Yerel HTTPS nasıl çalışır →</a></p>
       <details><summary>Mevcut Homebrew kurulumumla kavga eder mi?</summary><p>Hayır — zaten <i>o</i> sizin Homebrew kurulumunuz. BRAMPP hiçbir şeyin ikinci bir kopyasını kurmaz.</p></details>
       <details><summary>Uygulama imzalı ve noter onaylı mı?</summary><p>Evet. Yayın sürümleri Developer ID Application sertifikasıyla imzalanır ve Apple noter onayından geçer; bilet hem DMG'ye hem uygulamaya zımbalanır, böylece ilk açılışta internet olmasa bile doğrulanır. <code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code> komutu <code>source=Notarized Developer ID</code> demeli. Proje tümüyle açık kaynaktır; dilerseniz kendiniz derleyin.</p></details>
-      <details><summary>Şifremi ne için soruyor?</summary><p>Yalnızca <code>/etc/hosts</code> düzenlemeleri için (<code>127.0.0.1 projem.test</code> ve <code>::1 projem.test</code> satırlarını eklemek gibi). Her işlem ayrı ayrı sorar ve çalıştırılacak komutu önce gösterir.</p></details>
+      <details><summary>Şifremi ne için soruyor?</summary><p><code>/etc/hosts</code> düzenlemeleri (<code>127.0.0.1 projem.test</code> ve <code>::1 projem.test</code> satırlarını eklemek ya da kaldırmak) ve bir günlük dosyasını temizlemek için; parola tam o anda sorulur. Homebrew'un kendisini kurmak da parola ister. Yerel sertifika otoritesine güvenirken macOS bir kez kendi hesabınızın parolasını sorar; bu yönetici parolası değildir.</p></details>
       <details><summary>BRAMPP Node.js / Python / ASP.NET uygulamamı çalıştırabilir mi?</summary><p>Evet — her uygulama, bağımlılığı olmayan bir süpervizör altında otomatik yeniden başlatma ve birleşik günlüklerle çalışır; önünde ters vekil (reverse proxy) olarak Apache ya da Nginx durur (WebSocket, SSE, HTTP/2 ve gRPC seçenekleri dahil). Uygulamanızdan önce otomatik başlayacak servis bağımlılıkları da tanımlayabilirsiniz (örneğin MariaDB + Redis).</p></details>
       <details><summary>Hangi PHP sürümleri destekleniyor?</summary><p>PHP 8.1, 8.2, 8.3, 8.4 ve 8.5 yan yana — her alan adı kendi sürümünü sabitleyebilir; eklenti yöneticisi de sürüm başına çalışır.</p></details>
       <details><summary>Hangi Mac'lerde çalışır?</summary><p>Yalnızca Apple Silicon. Dağıtılan sürüm yerel bir <code>arm64</code> ikilisidir ve macOS 14 (Sonoma) veya üstünü gerektirir — Intel Mac'ler desteklenmez. Homebrew prefix'i (<code>/opt/homebrew</code>) otomatik algılanır.</p></details>
-      <details><summary>Claude gibi yapay zekâ araçları BRAMPP'i kullanabilir mi?</summary><p>Evet — yerleşik MCP sunucusunu açtığınızda (Ayarlar → MCP) MCP destekleyen her istemci 19 araca kavuşur: alan adı listeleme/oluşturma/güncelleme, uygulama sunucusu başlat/durdur, servis durumu ve başlat/durdur/yeniden başlat, BRAMPP ve alan adı loglarını okuma, veritabanı listeleme/oluşturma, salt-okunur SQL, mysqldump/pg_dump ile yedekleme ve geri yükleme. Alan bazlı izinlerle (Alan Adları, Servisler, Veritabanları, Loglar, Paylaşım) her alana <i>izin yok</i>, <i>okuma</i> ya da <i>okuma + yazma</i> verilir — izin vermediğiniz araçlar istemcide hiç görünmez. Yalnızca <code>127.0.0.1</code> üzerinden dinler ve varsayılan olarak kapalıdır.</p></details>
-      <details><summary>Nasıl kaldırırım?</summary><p>BRAMPP'ten çıkın, uygulamayı silin ve <code>~/Library/Application Support/BRAMPP</code> klasörünü kaldırın. Homebrew servisleriniz ve site klasörleriniz olduğu gibi kalır.</p></details>
+      <details><summary>Claude gibi yapay zekâ araçları BRAMPP'i kullanabilir mi?</summary><p>Evet — yerleşik MCP sunucusunu açtığınızda (Ayarlar → MCP) MCP destekleyen her istemci 25 araca kavuşur: alan adı listeleme/oluşturma/güncelleme, uygulama sunucusu başlat/durdur, servis durumu, kurma ve başlat/durdur/yeniden başlat, BRAMPP ve alan adı loglarını okuma, veritabanı listeleme/oluşturma, tabloları listeleme ve inceleme, SQL (varsayılanı salt okunur), mysqldump/pg_dump ile yedekleme ve geri yükleme, site paylaşımı (varsayılanı kapalı). Alan bazlı izinlerle (Alan Adları, Servisler, Veritabanları, Loglar, Paylaşım) her alana <i>izin yok</i>, <i>okuma</i> ya da <i>okuma + yazma</i> verilir — izin vermediğiniz araçlar istemcide hiç görünmez. Yalnızca <code>127.0.0.1</code> üzerinden dinler ve varsayılan olarak kapalıdır.</p></details>
+      <details><summary>Nasıl kaldırırım?</summary><p>BRAMPP'ten çıkın, uygulamayı silin ve <code>~/Library/Application Support/BRAMPP</code> klasörünü kaldırın. Yedekleriniz de o klasördedir (MariaDB güncellenmeden önce alınanlar dahil); saklamak istiyorsanız önce taşıyın. Homebrew servisleriniz ve site klasörleriniz olduğu gibi kalır.</p></details>
     </div>
   </div>
 </section>

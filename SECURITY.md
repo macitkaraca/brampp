@@ -20,7 +20,7 @@ Worth knowing when judging whether something is a vulnerability:
 
 **It drives services that are already installed.** BRAMPP starts, stops and configures Homebrew formulae — Apache, nginx, PHP-FPM, MariaDB, PostgreSQL, Redis. It writes to their configuration files under the Homebrew prefix and to `/etc/hosts`. It does not bundle its own copies of any of them, and removing BRAMPP leaves them working.
 
-**It asks for administrator rights in exactly one place.** Editing `/etc/hosts` needs them. Nothing else does — not installing services, not updating the app itself. A build that asks for your password anywhere else is not one of ours.
+**It asks for administrator rights in two places.** Editing `/etc/hosts` needs them, and so does clearing a log on the **Logs** tab. Nothing else in the app does — not installing services, not updating the app itself. Two other prompts are not BRAMPP's own: Homebrew's installer asks for your password in Terminal if Homebrew is missing, and macOS asks for your own account password, not an administrator's, when the local certificate authority is trusted. A build that asks for your password anywhere else is not one of ours.
 
 **The MCP server binds to loopback only** and is off until you turn it on. It exposes tools in five permission areas, each independently set to no access, read or write, and the sharing area defaults to no access because those tools put a site on the public internet. A tool you have not permitted is not listed and is refused if called anyway.
 
@@ -30,4 +30,4 @@ Worth knowing when judging whether something is a vulnerability:
 
 ## Out of scope
 
-Reports that amount to "an attacker who already runs code as you can do what you can do" are not vulnerabilities in BRAMPP. The same goes for weak defaults in the services themselves — a database with no password is Homebrew's default, not something BRAMPP introduces, though we are interested in cases where BRAMPP makes such a default *reachable* by something that could not reach it before.
+Reports that amount to "an attacker who already runs code as you can do what you can do" are not vulnerabilities in BRAMPP. The same goes for weak defaults in the services themselves: Homebrew's PostgreSQL and Redis accept local connections without a password. For MariaDB it is BRAMPP's setup that opens `root` without a password to this Mac, so that phpMyAdmin and local projects can connect; that is a deliberate choice for a development machine, and since 2.07 an existing password is not removed without asking. We are interested in cases where BRAMPP makes a database without a password *reachable* by something that could not reach it before.

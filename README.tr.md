@@ -34,8 +34,8 @@
 
 Sıfırdan yeşil kilitli bir yerel siteye dört adım.
 
-1. **Kurun** — [Releases](../../releases/latest) sayfasından `BRAMPP.dmg` indirin ve **BRAMPP.app**'i Applications klasörüne sürükleyin. Uygulama Developer ID ile imzalı ve Apple tarafından noter onaylı olduğundan doğrudan açılır — aşmanız gereken bir Gatekeeper adımı yok.
-2. **Kurulum sihirbazını çalıştırın** — Homebrew'u kontrol eder, onayladığınız formülleri kurar (`httpd`, `php`, `mariadb`…), Apache'yi 80 portuna alır, PHP-FPM'i bağlar ve mkcert CA'sını oluşturur. Çalıştırdığı her komut konsolda görünür.
+1. **Kurun** — [Releases](../../releases/latest) sayfasından `BRAMPP-<sürüm>.dmg` indirin ve **BRAMPP.app**'i Applications klasörüne sürükleyin. Uygulama Developer ID ile imzalı ve Apple tarafından noter onaylı olduğundan doğrudan açılır — aşmanız gereken bir Gatekeeper adımı yok.
+2. **Kurulum sihirbazını çalıştırın** — Homebrew'u kontrol eder, onayladığınız formülleri kurar (`httpd`, `php`, `mariadb`…), Apache'yi 80 portuna alır, PHP-FPM'i bağlar ve mkcert CA'sını oluşturur. Attığı her adım konsola yazılır.
 3. **İlk alan adınızı oluşturun** — **Alan Adları → + Yeni Alan Adı**, `projem.test` yazın, platformu seçin (PHP / Node.js / Python / .NET / statik). BRAMPP vhost'u yazar, `/etc/hosts` girişini ekler (yönetici onayı), `~/Sites/projem.test` klasörünü açar ve içine örnek bir proje bırakır.
 4. **`https://projem.test` adresini açın** — gerçek sertifika, gerçek kilit, elle düzenlenen sıfır config dosyası.
 
@@ -78,7 +78,7 @@ XAMPP ve MAMP kendi Apache/PHP/MySQL kopyalarını kurar ve makinenizdeki her ş
 | Veritabanları | MySQL | MariaDB/MySQL, PostgreSQL, Redis |
 | Yerel HTTPS | Elle, zahmetli | mkcert ile otomatik |
 | `brew upgrade` uyumu | 😬 | Zaten bütün mesele bu |
-| Yapay zekâ erişimi | — | Yerleşik MCP sunucusu, 23 araç |
+| Yapay zekâ erişimi | — | Yerleşik MCP sunucusu, 25 araç |
 | Uçtan uca `arm64` | Ürüne ve kuruluma göre değişir | Uygulama **ve** yönettiği tüm servisler, native |
 | Fiyat | XAMPP ücretsiz · MAMP PRO ücretli | Ücretsiz, MIT, açık kaynak |
 
@@ -106,6 +106,7 @@ Sınırları baştan bilmek bir akşamınızı kurtarır:
 ## Özellikler
 
 - **Servis kontrolü** — Apache, Nginx, PHP-FPM (8.1–8.5), MariaDB, PostgreSQL (çoklu sürüm), Redis: başlat/durdur/yeniden başlat, canlı port kontrolü, çökme bildirimi, son çalışanları açılışta başlatma.
+- **Ne olacağı baştan belli güncellemeler** — Servisler sekmesindeki **Sürümleri denetle**, Homebrew'un paket listesini yeniler ve yeni sürümü servisin yanında gösterir. Hangi paketlerin değişeceğini, hangi servislerin yeniden başlayacağını görmeden hiçbir şey güncellenmez. MariaDB önce yedeklenir, sonra tabloları yeni sürüme uyarlanır (`mariadb-upgrade`).
 - **Yerel alan adları** — `projem.test` saniyeler içinde: vhost + `/etc/hosts` kaydı + site klasörü + örnek proje. Alan adı başına Apache **veya** Nginx.
 - **Her stack** — PHP (alan adı başına sürüm), Node.js, Python (FastAPI/Django/Flask + venv), ASP.NET Core, statik site & SPA (history-mode fallback dahil).
 - **Yerel HTTPS** — tek tıkla [mkcert](https://github.com/FiloSottile/mkcert): yerel CA, alan adı başına sertifika, HTTP→HTTPS yönlendirme. Yeşil kilit, evinizde.
@@ -116,7 +117,7 @@ Sınırları baştan bilmek bir akşamınızı kurtarır:
 - **Yedekleme** — alan adları, ayarlar, vhost'lar, SSL sertifikaları ve php.ini'ler tek tıkla; eksik yedek asla sessizce geri yüklenmez.
 - **PHP profilleyici** — Xdebug'ın profil kipini `php.ini` elle düzenlenmeden yönetir, cachegrind çıktılarını tek klasörde toplar ve listeler. Siz istemedikçe yalnızca `XDEBUG_TRIGGER` taşıyan istekler ölçülür.
 - **Siteyi geçici olarak paylaşın** — tek tıkla Cloudflare Quick Tunnel açılır ve herkese açık bir `trycloudflare.com` adresi döner; müşteriye göstermek ya da telefondan açmak için. Cloudflare hesabı gerekmez; BRAMPP kapanınca tüneller kapanır.
-- **Yapay zekâ araçları için MCP sunucusu** — yerleşik [Model Context Protocol](https://modelcontextprotocol.io) uç noktası (yalnızca 127.0.0.1, varsayılan kapalı). Claude, Codex ve arkadaşları **alan bazlı izinlerin** arkasındaki **23 araca** erişir; yaptıkları her değişiklik BRAMPP penceresine anında yansır. → [ayrıntılar](#bramppi-yapay-zekâ-araçlarından-kullanmak-mcp)
+- **Yapay zekâ araçları için MCP sunucusu** — yerleşik [Model Context Protocol](https://modelcontextprotocol.io) uç noktası (yalnızca 127.0.0.1, varsayılan kapalı). Claude, Codex ve arkadaşları **alan bazlı izinlerin** arkasındaki **25 araca** erişir; yaptıkları her değişiklik BRAMPP penceresine anında yansır. → [ayrıntılar](#bramppi-yapay-zekâ-araçlarından-kullanmak-mcp)
 - **Menü çubuğu** — tüm stack menü çubuğunuzda. Türkçe & İngilizce arayüz, çalışırken değiştirilebilir.
 
 ## Ekran Görüntüleri — uygulama turu
@@ -125,7 +126,7 @@ Sınırları baştan bilmek bir akşamınızı kurtarır:
 
 ### 🌐 Alan Adları
 
-Tüm yerel siteleriniz tek listede: platform rozeti (PHP / Node.js / Python / .NET / statik), alan adı başına PHP sürümü, Apache veya Nginx, SSL kilidi ve canlı çalışma durumu. Varsayılan `localhost` kartı iki web sunucusunun portlarını tek bakışta gösterir; **+ Yeni Alan Adı** ise vhost + `/etc/hosts` + site klasörü + örnek projeyi tek adımda kurar.
+Tüm yerel siteleriniz tek listede: platform rozeti (PHP / Node.js / Python / .NET / statik), alan adı başına PHP sürümü, Apache veya Nginx, SSL kilidi ve canlı çalışma durumu. Alt alan adları ana alan adının altında durur; `magaza.test` ile `demo.magaza.test` tek site gibi görünür. Varsayılan `localhost` kartı iki web sunucusunun portlarını tek bakışta gösterir; **+ Yeni Alan Adı** ise vhost + `/etc/hosts` + site klasörü + örnek projeyi tek adımda kurar.
 
 ![Alan Adları sekmesi — platform rozetleri, SSL ve canlı durumla yerel alan adları](screenshots/tr/domains.png)
 
@@ -137,7 +138,7 @@ Tüm stack kategorilere ayrılmış: web sunucuları, PHP-FPM sürümleri, çal�
 
 ### 🗄️ Veritabanı
 
-MariaDB, PostgreSQL ve Redis panelleri, kopyalamaya hazır bağlantı bilgileriyle. BRAMPP `root@localhost` TCP erişiminin zaten yapılandırılıp yapılandırılmadığını algılar (yeşil onay) ve tek tık düzeltmeyi yalnızca gerçekten gerektiğinde önerir. Veritabanı oluştur, sil, yedekle, geri yükle; phpMyAdmin veya Adminer'i URL ezberlemeden aç.
+MariaDB, PostgreSQL ve Redis panelleri, kopyalamaya hazır bağlantı bilgileriyle. BRAMPP `root@localhost` TCP erişiminin zaten yapılandırılıp yapılandırılmadığını algılar (yeşil onay) ve tek tık düzeltmeyi yalnızca gerçekten gerektiğinde önerir; root'un parolası varsa sormadan kaldırmaz. Veritabanı oluştur, sil, yedekle, geri yükle; phpMyAdmin veya Adminer'i URL ezberlemeden aç — site paylaşılırken bile ikisi de yalnızca bu Mac'in tarayıcısına yanıt verir.
 
 ![Veritabanı sekmesi — bağlantı bilgileri, TCP erişim durumu, phpMyAdmin/Adminer ve veritabanı listesi](screenshots/tr/database.png)
 
@@ -149,7 +150,7 @@ PHP sürümü başına 26 seçilmiş eklenti — xdebug, redis, imagick ve arkad
 
 ### 📜 Loglar
 
-Apache, Nginx, PHP-FPM ve uygulama logları tek yerde, canlı takip ile — `tail -f` cambazlığına gerek yok.
+Apache erişim ve hata logları ile PHP-FPM logu tek yerde, canlı takip ile — `tail -f` cambazlığına gerek yok. Her alan adının kendi logları ve Node.js, Python, .NET alan adlarının uygulama logu, Alan Adları sekmesindeki satırından açılır.
 
 ![Loglar sekmesi — birleşik canlı log görüntüleyici](screenshots/tr/logs.png)
 
@@ -168,10 +169,10 @@ Tek bir anahtar açın, BRAMPP yapay zekâ araçları için bir MCP uç noktası
 
 ### Seçenek 1 — DMG indirin
 
-1. [**Releases**](../../releases/latest) sayfasından `BRAMPP.dmg` indirin.
+1. [**Releases**](../../releases/latest) sayfasından `BRAMPP-<sürüm>.dmg` indirin.
 2. **BRAMPP.app**'i Applications'a sürükleyin.
 3. Açın. Uygulama Developer ID imzalı ve noter onaylı olduğu için macOS ek bir adım istemeden çalıştırır.
-4. Kurulum sihirbazını izleyin — yalnızca onayladığınızı kurar; çalıştırdığı her komut konsolda görünür.
+4. Kurulum sihirbazını izleyin — yalnızca onayladığınızı kurar; attığı her adım konsola yazılır.
 
 <a id="imzalama-noter-onayi"></a>
 
@@ -207,7 +208,7 @@ Bu adresi tarayıcıda açarsanız protokol hatası yerine bir kurulum sayfası 
 
 ### Sunucuyu açın
 
-**BRAMPP → Ayarlar → MCP → anahtarı açın.** MCP'nin Ayarlar'da kendi sekmesi var; port aynı ekrandan değiştirilebilir (varsayılan `8765`, izin verilen aralık 1024–65535). Sunucu **varsayılan olarak kapalıdır**, kendiliğinden başlamaz ve BRAMPP kapanınca durur.
+**BRAMPP → Ayarlar → MCP → anahtarı açın.** MCP'nin Ayarlar'da kendi sekmesi var; port aynı ekrandan değiştirilebilir (varsayılan `8765`, izin verilen aralık 1024–65535). Sunucu **varsayılan olarak kapalıdır** ve BRAMPP kapanınca durur. Bir kez açarsanız, siz kapatana kadar BRAMPP her açıldığında yeniden başlar.
 
 ### Claude Code
 
@@ -264,7 +265,7 @@ Codex'te beceri (skill) kavramı bulunmadığından aynı yönergeler genel tali
 
 ### Beceri dosyası (`mcptools`)
 
-`~/.claude/skills/mcptools/SKILL.md`, her aracı, argümanlarını ve tuzaklarını (servis başlatmanın eşzamansız olması, `/etc/hosts` için yönetici onayı, veritabanı araçlarından önce MariaDB/PostgreSQL'in çalışıyor olması gerektiği, eksik görünen bir aracın çoğu zaman kapalı bir izin olması) anlatan bir Claude becerisidir. Yerinde olduğunda Claude kabuk komutu tahmin etmek yerine doğru aracı seçer.
+`~/.claude/skills/mcptools/SKILL.md`, her aracı, argümanlarını ve tuzaklarını (servis başlatmanın eşzamansız olması, `/etc/hosts` için yönetici onayı, veritabanı araçlarından önce MariaDB/PostgreSQL'in çalışıyor olması gerektiği, eksik görünen bir aracın çoğu zaman kapalı bir izin olması) anlatan bir Claude becerisidir. Yerinde olduğunda Claude kabuk komutu tahmin etmek yerine doğru aracı seçer. İkinci beceri `brampp_mysql`, veritabanı araçlarını anlatır: üç SQL düzeyi ve geri alınamayacak bir işten önce döküm almak.
 
 Beceri genel (global) kurulur; yalnızca bu projede değil, her projede geçerlidir.
 
@@ -276,13 +277,13 @@ Beceri genel (global) kurulur; yalnızca bu projede değil, her projede geçerli
 |---|---|---|
 | **Claude Desktop** | `claude_desktop_config.json` içine `mcp-remote` girişi | yalnızca `brampp` anahtarını siler |
 | **ChatGPT Codex** | `~/.codex/config.toml` içine `[mcp_servers.brampp]` | yalnızca o tabloyu siler |
-| **Claude Becerisi** | `~/.claude/skills/mcptools/SKILL.md` + `~/.codex/AGENTS.md` içindeki işaretli bölüm | ikisini de kaldırır |
+| **Claude Becerisi** | `~/.claude/skills/mcptools/SKILL.md`, `~/.claude/skills/brampp_mysql/SKILL.md` ve `~/.codex` varsa `~/.codex/AGENTS.md` içindeki işaretli bölüm | üçünü de kaldırır |
 
-**Her** yazma işleminden önce mevcut dosya `<dosya>.bak-YYYYAAGG-SSddss` biçiminde kopyalanır; uygulama yedeğin adını gösterir ve yanına **Yedeği Göster** düğmesi koyar. Yalnızca BRAMPP'in kendi girişine dokunulur — diğer MCP sunucularınız, tercihleriniz, yorum satırlarınız ve anahtar sıranız aynen kalır. Claude Desktop'ın sonrasında yeniden başlatılması gerekir; Claude Code ve Codex değişikliği bir sonraki oturumda görür.
+Bir yapılandırma dosyası ya da `AGENTS.md` değiştirilmeden önce mevcut dosya `<dosya>.bak-YYYYAAGG-SSddss` biçiminde kopyalanır; iki yapılandırma dosyasında uygulama yedeğin adını gösterir ve yanına **Yedeği Göster** düğmesi koyar. Beceri dosyalarını BRAMPP üretir, üzerlerine yedeksiz yazılır. Yalnızca BRAMPP'in kendi girişi değişir: diğer MCP sunucularınızın ve tercihlerinizin değerleri aynen kalır. Codex dosyalarında BRAMPP bölümünün dışındaki satırlar olduğu gibi durur; `config.toml`'da bu bölüm bir sonraki `[tablo]` başlığına kadar sürer, araya yazdığınız yorum da onunla gider. Claude Desktop'ın JSON dosyası yeniden yazıldığı için anahtarların sırası değişebilir. Claude Desktop'ın sonrasında yeniden başlatılması gerekir; Claude Code ve Codex değişikliği bir sonraki oturumda görür.
 
 ### Araçlar
 
-23 araç, bağlı oldukları erişim alanına göre gruplanmış hâlde:
+25 araç, bağlı oldukları erişim alanına göre gruplanmış hâlde:
 
 **Alan Adları**
 
@@ -313,9 +314,11 @@ Beceri genel (global) kurulur; yalnızca bu projede değil, her projede geçerli
 | --- | --- | --- |
 | `db_list` | MariaDB/MySQL veya PostgreSQL veritabanlarını listeler | okuma |
 | `db_create` | Veritabanı oluşturur (zaten varsa dokunmaz) | yazma |
-| `db_query` | Tek bir SQL ifadesi çalıştırır. Varsayılanı salt okuma (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH); veri değiştiren ifadeler için hem `allow_write: true` hem de yazma izni gerekir | okuma (`allow_write` ile yazma) |
+| `db_query` | Tek bir SQL ifadesi çalıştırır. Varsayılanı salt okuma (SELECT/SHOW/DESCRIBE/EXPLAIN/WITH). INSERT/UPDATE/REPLACE için `allow_write: true`, DELETE/DROP/ALTER/CREATE için ayrıca `allow_destructive: true` ve ikisinde de yazma izni gerekir. Dosya işlemi adı geçen ifadeler hiçbir bayrakla çalışmaz; yine de iki bayrak birlikte tam bir koruma sağlamaz, çünkü saklı yordam dosyalara ulaşabilir | okuma (`allow_write` ile yazma) |
 | `db_export` | Veritabanının `.sql` dökümünü alır (`mysqldump --single-transaction --routines --triggers` / `pg_dump`). Yol verilmezse `~/Library/Application Support/BRAMPP/backups` altına yazar; başarısız dökümde yarım dosyayı siler | yazma |
 | `db_import` | Bir `.sql` dökümünü hedef veritabanına uygular; hedef yoksa oluşturur | yazma |
+| `db_tables` | Bir veritabanındaki tabloları yaklaşık satır sayısı ve boyutuyla listeler; MariaDB/MySQL'de depolama motorunu da gösterir | okuma |
+| `db_describe` | Bir tablonun sütunlarını listeler: ad, tip, NULL kabul edip etmediği ve varsayılan değer; MariaDB/MySQL'de anahtar ve `auto_increment` gibi ek nitelikler de gelir | okuma |
 
 **Loglar**
 
@@ -332,13 +335,13 @@ Beceri genel (global) kurulur; yalnızca bu projede değil, her projede geçerli
 | `start_share` | Bir alan adı için Cloudflare Quick Tunnel açar ve **herkese açık** bir `trycloudflare.com` adresi döndürür | yazma |
 | `stop_share` | Tüneli kapatır; herkese açık adres anında ölür | yazma |
 
-Varsayılanı **erişim yok** olan tek alan paylaşımdır. Bu araçlar yalnızca sizin
+Varsayılanı **İzin yok** olan tek alan paylaşımdır. Bu araçlar yalnızca sizin
 makinenizden erişilebilen bir siteyi açık internete çıkarır — üstelik tünelin kendisinde
 parola yoktur — bu yüzden kapalı gelir, siz açarsınız.
 
 ### Alan bazlı izinler
 
-**Ayarlar → MCP → Erişim İzinleri** ekranında her alan — **Alan Adları, Servisler, Veritabanları, Loglar** — **İzin yok / Okuma / Okuma + Yazma** olarak ayarlanır. Ekran, o an gerçekten çağrılabilen araç sayısını canlı gösterir; değişikliğin etkisini anında görürsünüz.
+**Ayarlar → MCP → Erişim İzinleri** ekranında her alan — **Alan Adları, Servisler, Veritabanları, Loglar, Paylaşım** — **İzin yok / Okuma / Okuma + Yazma** olarak ayarlanır. Ekran, o an gerçekten çağrılabilen araç sayısını canlı gösterir; değişikliğin etkisini anında görürsünüz.
 
 İzin verilmeyen bir araç istemcide **hiç görünmez**: `tools/list` süzülür, yine de çağrılırsa istek gerekçesiyle birlikte reddedilir (liste süzmesi tek savunma değildir: araç adını sabit yazmış bir istemci de "hayır" yanıtını ve bu ekrana yönlendirmeyi alır). Alan Adları'nı *Okuma* yaparsanız Claude sitelerinizi listeler ama yeni alan adı oluşturamaz veya kapatamaz; Veritabanları'nı *İzin yok* yaparsanız veritabanı araçları asistan için hiç var olmaz. Asistanınız bir aracın bulunmadığını söylüyorsa ilk bakılacak yer burasıdır.
 
@@ -396,12 +399,14 @@ Sonra ya o süreci durdurun ya da BRAMPP'i 80'den çekin: **Servisler → Apache
 <details>
 <summary><b>Alan adı oluştururken çıkan yönetici (şifre) istemi</b></summary>
 
-Yalnızca `/etc/hosts` root ister — `projem.test` adını `127.0.0.1` ve `::1` adreslerine bağlayan dosya odur. İki satır da gerekli: macOS IPv4 ve IPv6 adresini birlikte sorar; yalnızca IPv4 satırı varken IPv6 sorgusu dosyadan çıkıp saniyelerce bekler. BRAMPP izni işlem başına sorar, çalıştırılacak komutu önce gösterir ve arka planda yetkili bir yardımcı süreç tutmaz.
+Yalnızca `/etc/hosts` root ister — `projem.test` adını `127.0.0.1` ve `::1` adreslerine bağlayan dosya odur. İki satır da gerekli: macOS IPv4 ve IPv6 adresini birlikte sorar; yalnızca IPv4 satırı varken IPv6 sorgusu dosyadan çıkıp saniyelerce bekler. BRAMPP izni işlem başına sorar, dosyayı değiştirdiğini konsola yazar ve arka planda yetkili bir yardımcı süreç tutmaz.
 
 hosts girişi **her şeyden önce** yazılır. Yazılamazsa — örneğin istemi üç kez iptal ederseniz — BRAMPP sorar: **Atla ve devam et** alan adını girişsiz oluşturur (giriş eklenene kadar tarayıcıda çözümlenmez), **İptal et** hiçbir şey oluşturmaz. Eksik girişi sonradan eklemek için:
 
 - satırları kendiniz ekleyin: `127.0.0.1  projem.test` ve `::1  projem.test`
-- ya da uygulamaya bırakın: girişler eksikken (ya da yalnızca IPv4 satırı varken) Alan Adları sekmesinin üstünde turuncu bir onarım şeridi çıkar; **Onar** hepsini tek istemde ekler.
+- ya da alan adını devre dışı bırakıp yeniden etkinleştirin. Bu, vhost dosyasını yeniden üretir, çalışan uygulamasını ve açık paylaşımını durdurur; dosyayı elle düzenlediyseniz ilk yolu seçin.
+
+**Servisler → Teşhis**, girişi eksik olan etkin alan adlarını listeler. BRAMPP dosyayı hangi nedenle yazarsa yazsın eksik satırların hepsini aynı yazımda tamamlar; satırını kendiniz yoruma aldığınız ya da başka bir adrese yönlendirdiğiniz adlara dokunmaz. Yedekten geri yükleme, etkin alan adlarının eksik girişlerini tek istemde ekler.
 </details>
 
 <details>
@@ -421,9 +426,9 @@ Sırayla şu listeyi inin:
 
 - Servisler `brew services run` ile yönetilir — oturum kapsamlı, izniniz olmadan hiçbir şey girişte başlamaz.
 - Virtual host'lar `vhosts/` ve `sites-available/` içinde düz Apache/Nginx config dosyalarıdır — okunabilir, düzenlenebilir, sizindir.
-- `/etc/hosts` değişiklikleri işlem başına yönetici izni ister ve çalıştırılacak komut önceden gösterilir.
+- `/etc/hosts` değişiklikleri işlem başına yönetici izni ister; ne eklendiği ya da kaldırıldığı konsola yazılır. Değişmesi gereken bir şey yoksa izin de istenmez.
 - Config yazımları doğrulamalıdır: her yazımdan sonra `apachectl configtest` / `nginx -t` çalışır, sözdizimini bozan değişiklik geri alınır.
-- Uygulama verisi `~/Library/Application Support/BRAMPP/` altında, siteler varsayılan olarak `~/Sites/` içinde durur — ilkini silin, BRAMPP sizi hiç tanımamış olur.
+- Uygulama verisi `~/Library/Application Support/BRAMPP/` altında, siteler varsayılan olarak `~/Sites/` içinde durur — ilkini silin, BRAMPP sizi hiç tanımamış olur. Yedekleriniz de oradadır; saklamak istiyorsanız önce taşıyın.
 
 ## SSS
 
@@ -437,7 +442,7 @@ Hayır — o kurulumun *kendisi* zaten. BRAMPP hâlihazırdaki formüllerinizi o
 Evet. Yayın sürümleri Developer ID Application imzası ve Apple noter bileti taşır; bilet hem DMG'ye hem uygulamaya zımbalıdır. `spctl -a -vvv -t exec /Applications/BRAMPP.app` komutu `source=Notarized Developer ID` demeli. Kodu yine de inceleyip kendiniz derleyebilirsiniz.
 
 **Neden bazı işlemler şifre soruyor?**
-Yalnızca `/etc/hosts` düzenlemeleri (`127.0.0.1 projem.test` ve `::1 projem.test` satırları) yönetici hakkı ister. Geri kalan her şey sizin kullanıcınızla çalışır.
+`/etc/hosts` düzenlemeleri (`127.0.0.1 projem.test` ve `::1 projem.test` satırlarını eklemek ya da kaldırmak) ve **Loglar** sekmesinde bir logu temizlemek için. Homebrew'un kendisini kurmak da parola ister. Yerel sertifika otoritesine güvenirken macOS bir kez kendi hesabınızın parolasını sorar; bu yönetici parolası değildir. Geri kalan her şey sizin kullanıcınızla çalışır.
 
 **MCP sunucusunu açık bırakmak güvenli mi?**
 Yalnızca loopback dinler, `Origin`/`Host` doğrular, kendine ait bir yetkisi yoktur ve alan bazında kısılabilir — ama yine de geliştirme ortamınıza açılan bir kapıdır. Varsayılan olarak kapalı olması tesadüf değil: kullanacağınız zaman açın.
@@ -450,7 +455,7 @@ Yalnızca loopback dinler, `Origin`/`Host` doğrular, kendine ait bir yetkisi yo
 - [ ] Homebrew Cask (`brew install --cask brampp`)
 - [ ] Laravel / WordPress proje şablonları
 - [ ] Tek tıkla Xdebug profilleri
-- [ ] Alan adı başına ortam değişkenleri ve `.env` desteği
+- [ ] `.env` dosyası desteği
 - [ ] Daha fazla MCP aracı (yedekleme/geri yükleme, PHP eklentileri)
 
 Tarih sözü yok. Bu proje akşamları yazılıyor; yol haritası bir sözleşme değil, dilek listesi.
@@ -460,7 +465,7 @@ Tarih sözü yok. Bu proje akşamları yazılıyor; yol haritası bir sözleşme
 Issue ve PR'lar açıktır.
 
 - **Hata bildirimi:** olayı büyük ihtimalle önce **Loglar** sekmesi gördü — çıktısını, macOS sürümünüzü ve `brew --version` sonucunu ekleyin. Hatalı ekranın görüntüsü, onu anlatan bir paragraftan daha çok işe yarar.
-- **Pull request:** `macos/BRAMPP.xcodeproj` dosyasını Xcode'da açın; uygulama klasörüne eklenen yeni `.swift` dosyaları otomatik derlenir. Kod yorumları Türkçedir, arayüz metinleri `Localizer` kataloğundan geçer — iki dili birden ekleyin, yoksa uygulama anahtarın kendisini gösterir.
+- **Pull request:** `macos/BRAMPP.xcodeproj` dosyasını Xcode'da açın; uygulama klasörüne eklenen yeni `.swift` dosyaları otomatik derlenir. Kod yorumları Türkçedir, arayüz metinleri `Localizer` kataloğundan geçer — iki dili birden ekleyin, yoksa uygulama öbür dildeki metni gösterir.
 - **Özellik fikri:** önce bir issue açın. Projenin geçmemeye çalıştığı çizgi şu: "Homebrew servislerini yönetir". "Kendi paket yöneticisi olur" menüde yok.
 
 ## Platformlar

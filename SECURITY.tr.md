@@ -20,9 +20,9 @@ Bir şeyin açık olup olmadığına karar verirken işinize yarar:
 
 **Zaten kurulu servisleri sürer.** BRAMPP Homebrew formüllerini başlatır, durdurur ve yapılandırır — Apache, nginx, PHP-FPM, MariaDB, PostgreSQL, Redis. Homebrew ön eki altındaki yapılandırma dosyalarına ve `/etc/hosts`'a yazar. Hiçbirinin kendi kopyasını paketlemez; BRAMPP'ı kaldırınca hepsi çalışmaya devam eder.
 
-**Yönetici hakkını tek bir yerde ister.** `/etc/hosts` düzenlemesi bunu gerektirir. Başka hiçbir şey gerektirmez — ne servis kurmak, ne uygulamanın kendini güncellemesi. Parolanızı başka bir yerde isteyen bir yapı bizim değildir.
+**Yönetici hakkını iki yerde ister.** `/etc/hosts` düzenlemesi ve **Loglar** sekmesinde bir logu temizlemek bunu gerektirir. Uygulamada başka hiçbir şey gerektirmez — ne servis kurmak, ne uygulamanın kendini güncellemesi. İki istem daha görebilirsiniz, ikisi de BRAMPP'ın değildir: Homebrew kurulu değilse kendi kurucusu parolanızı Terminal'de ister; yerel sertifika otoritesine güvenirken de macOS yönetici parolasını değil, kendi hesabınızın parolasını sorar. Parolanızı başka bir yerde isteyen bir yapı bizim değildir.
 
-**MCP sunucusu yalnızca loopback'e bağlanır** ve siz açana kadar kapalıdır. Beş izin alanında araç sunar; her alan ayrı ayrı erişim yok / okuma / yazma olarak ayarlanır ve paylaşım alanı varsayılan olarak **erişim yok**'tur, çünkü o araçlar bir siteyi herkese açık internete koyar. İzin vermediğiniz araç listede görünmez, yine de çağrılırsa reddedilir.
+**MCP sunucusu yalnızca loopback'e bağlanır** ve siz açana kadar kapalıdır. Beş izin alanında araç sunar; her alan ayrı ayrı **İzin yok**, **Okuma** ya da **Okuma + Yazma** olarak ayarlanır ve paylaşım alanının varsayılanı **İzin yok**'tur, çünkü o araçlar bir siteyi herkese açık internete koyar. İzin vermediğiniz araç listede görünmez, yine de çağrılırsa reddedilir.
 
 **Paylaşım geçicidir ve asla kendiliğinden olmaz.** Cloudflare Quick Tunnel yalnızca siz isteyince açılır, diske hiç yazılmaz ve BRAMPP kapanınca hepsi kapanır. Arkasında bir şey çalışmayan site paylaşılamaz.
 
@@ -30,4 +30,4 @@ Bir şeyin açık olup olmadığına karar verirken işinize yarar:
 
 ## Kapsam dışı
 
-"Zaten sizin olarak kod çalıştırabilen bir saldırgan, sizin yapabildiğinizi yapabilir" özetine inen bildirimler BRAMPP açığı değildir. Servislerin kendi zayıf varsayılanları için de aynısı geçerli — parolasız bir veritabanı Homebrew'un varsayılanıdır, BRAMPP'ın getirdiği bir şey değil. Ama BRAMPP'ın böyle bir varsayılanı, daha önce **ulaşamayan** bir şey için ulaşılabilir kıldığı durumlarla ilgileniriz.
+"Zaten sizin olarak kod çalıştırabilen bir saldırgan, sizin yapabildiğinizi yapabilir" özetine inen bildirimler BRAMPP açığı değildir. Servislerin kendi zayıf varsayılanları için de aynısı geçerli: Homebrew'un PostgreSQL'i ve Redis'i yerel bağlantıları parolasız kabul eder. MariaDB'de `root`'u bu Mac'e parolasız açan ise BRAMPP'ın kurulum adımıdır; phpMyAdmin ve yerel projeler bağlanabilsin diye, geliştirme makinesi için bilerek yapılmış bir seçimdir ve 2.07'den beri var olan parola sorulmadan kaldırılmaz. Ama BRAMPP'ın parolasız bir veritabanını, daha önce **ulaşamayan** bir şey için ulaşılabilir kıldığı durumlarla ilgileniriz.

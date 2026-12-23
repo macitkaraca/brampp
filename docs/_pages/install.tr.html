@@ -15,9 +15,9 @@
       <li><b>macOS 14 Sonoma veya üzeri.</b> Uygulama, daha eski sürümlerde bulunmayan API'ler kullanıyor.</li>
       <li><b>Apple Silicon.</b> BRAMPP yerel bir arm64 derlemesi; yönettiği Homebrew servisleri de öyle.</li>
       <li><b>Homebrew.</b> Kurulu değilse sihirbaz kurmayı önerir — arkanızdan kendiliğinden kurmaz.</li>
-      <li><b>Yönetici hesabı.</b> <code>/etc/hosts</code> düzenlemek, düşük portları dinlemek ve sistem güven deposuna sertifika otoritesi eklemek için gerekir. Her biri için, tam o anda, ayrı ayrı sorulur.</li>
+      <li><b>Yönetici hesabı.</b> Homebrew'u kurmak ve <code>/etc/hosts</code> düzenlemek için gerekir; parola tam o anda sorulur. Düşük portlar parola istemez. Yerel sertifika otoritesi oturum anahtar zincirinize eklenirken macOS bir kez kendi hesabınızın parolasını sorar.</li>
     </ul>
-    <div class="callout"><p><b>Disk alanının çoğu BRAMPP'a ait değil.</b> Uygulamanın kendisi birkaç on megabayt. Yer kaplayan, onun üzerinden kurmayı seçtiğiniz ortam: Apache, PHP sürümleri, MariaDB ve gerisi diğer Homebrew paketleri gibi <code>/opt/homebrew</code> altında durur ve <code>brew upgrade</code> ile güncel kalır.</p></div>
+    <div class="callout"><p><b>Disk alanının çoğu BRAMPP'a ait değil.</b> Uygulamanın kendisi birkaç on megabayt. Yer kaplayan, onun üzerinden kurmayı seçtiğiniz ortam: Apache, PHP sürümleri, MariaDB ve gerisi diğer Homebrew paketleri gibi <code>/opt/homebrew</code> altında durur ve <code>brew upgrade</code> ile güncel kalır. Servisler sekmesinden güncellerseniz değişen servisler yeniden başlatılır ve MariaDB önce yedeklenir.</p></div>
   </div>
 </section>
 
@@ -28,9 +28,9 @@
       <h2>Dört adım</h2>
     </div>
     <ol class="steps">
-      <li><b>İndirin ve sürükleyin.</b> <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> sayfasından <code>BRAMPP.dmg</code> dosyasını alın ve BRAMPP.app'i Uygulamalar klasörüne sürükleyin. Bağlı disk imajından değil, Uygulamalar'dan çalıştırın — bazı macOS korumaları salt okunur bir birim içinde farklı davranır.</li>
+      <li><b>İndirin ve sürükleyin.</b> <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> sayfasından <code>BRAMPP-&lt;sürüm&gt;.dmg</code> dosyasını alın ve BRAMPP.app'i Uygulamalar klasörüne sürükleyin. Bağlı disk imajından değil, Uygulamalar'dan çalıştırın — bazı macOS korumaları salt okunur bir birim içinde farklı davranır.</li>
       <li><b>Açın.</b> Uygulama Developer ID ile imzalı ve noter onaylıdır; macOS onu fazladan bir adım gerektirmeden başlatır. Sağ tık → Aç yok, Gizlilik ve Güvenlik'e gitmek yok.</li>
-      <li><b>Kurulum sihirbazını çalıştırın.</b> Apache portları, PHP-FPM, mkcert sertifika otoritesi, localhost SSL, MariaDB root erişimi ve phpMyAdmin sırayla ele alınır — yalnızca onayladıklarınız kurulur ve çalıştırılan her komut konsola yazılır, yani okuyamayacağınız hiçbir şey olmaz.</li>
+      <li><b>Kurulum sihirbazını çalıştırın.</b> Apache portları, PHP-FPM, mkcert sertifika otoritesi, localhost SSL, MariaDB root erişimi ve phpMyAdmin sırayla ele alınır — yalnızca onayladıklarınız kurulur ve her adımın sonucu konsola yazılır.</li>
       <li><b>İlk alan adınızı oluşturun.</b> <i>+ Yeni Alan Adı</i> → ad ve platform seçin → <code>https://projem.test</code> adresini açın. Sanal sunucu, hosts kaydı, site klasörü, başlangıç projesi ve sertifika o âna kadar hazırdır.</li>
     </ol>
     <p class="para">Sıfırdan bir makinede uzun süren kısım sihirbazdır ve uzun sürmesinin sebebi çoğunlukla Homebrew'un indirme yapmasıdır. Sonrasındaki her şey saniyeler alır.</p>
@@ -61,11 +61,11 @@
       <span class="eyebrow">Alternatif</span>
       <h2>Kaynaktan derleme</h2>
     </div>
-    <p class="para">Depo MIT lisanslıdır ve Xcode 15 veya üzeriyle derlenir:</p>
+    <p class="para">Depo MIT lisanslıdır ve Xcode 26 veya üzeriyle derlenir:</p>
     <pre><code>git clone https://github.com/macitkaraca/brampp.git
 cd brampp/macos
 open BRAMPP.xcodeproj</code></pre>
-    <p class="para">BRAMPP şemasını seçip çalıştırın. Birim testler BRAMPP test hedefindedir ve <kbd>⌘U</kbd> ile koşar — gerçek servislerinize dokunacak hiçbir şeyi değil, saf mantığı (sürüm karşılaştırma, yapılandırma ayrıştırma, bağımlılık sıralaması, yol doğrulama) sınarlar.</p>
+    <p class="para">BRAMPP şemasını seçip çalıştırın. Birim testler <code>BRAMPPTests</code> hedefindedir ve <kbd>⌘U</kbd> ile koşar — gerçek servislerinize dokunacak hiçbir şeyi değil, saf mantığı (sürüm karşılaştırma, yapılandırma ayrıştırma, bağımlılık sıralaması, yol doğrulama) sınarlar.</p>
   </div>
 </section>
 
@@ -79,12 +79,13 @@ open BRAMPP.xcodeproj</code></pre>
     <p class="para">Neredeyse her zaman eski bir indirmedir. İmzalama ve noter onayı belirli bir sürümle geldi; ondan önce kaydedilmiş bir DMG hâlâ Gatekeeper'a takılır. Uygulamalar'daki kopyayı silin, Çöp Kutusu'nu boşaltın ve <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> sayfasından güncel DMG'yi yeniden indirin. Sürerse, macOS'un tam olarak neye itiraz ettiğine bakın:</p>
     <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code></pre>
     <h3 class="sub-h">Port zaten kullanımda</h3>
-    <p class="para">macOS kendi Apache'siyle gelir ve arada bir çalışır hâlde olur. BRAMPP yalnızca hata vermek yerine portun sahibini söyler; olağan çözüm sistem kopyasını durdurmaktır:</p>
+    <p class="para">macOS kendi Apache'siyle gelir ve arada bir çalışır hâlde olur. BRAMPP portun kullanımda olduğunu söyler ve servisi başlatmaz. Portu kimin tuttuğunu <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code> gösterir; <b>Servisler → Teşhis</b> yalnızca sizin kullanıcınızla çalışan süreçleri görür. Tutan sistem kopyasıysa durdurun:</p>
     <pre><code>sudo launchctl unload -w /System/Library/LaunchDaemons/org.apache.httpd.plist</code></pre>
     <h3 class="sub-h">Yeni alan adı sunulmuyor</h3>
+    <p class="para">Tarayıcı adresi hiç bulamıyorsa <code>/etc/hosts</code> satırı eksik olabilir: <b>Servisler → Teşhis</b> böyle alan adlarını listeler. Alan adını devre dışı bırakıp yeniden etkinleştirmek satırı ekler; bu, vhost dosyasını da yeniden üretir ve çalışan uygulamasını durdurur.</p>
     <p class="para">Bir alan adı web sunucusuna görünmez gibiyse, Servisler sekmesinden o servisi yeniden başlatın — güncel bir derlemede bu tekrarlıyorsa lütfen alan adının platformunu ve web sunucusunu belirterek bir issue açın; bu, etrafından dolaşmanız gereken bir durum değil, bir hatadır.</p>
     <h3 class="sub-h">Tarayıcı hâlâ sertifikadan şikâyetçi</h3>
-    <p class="para">Sihirbazın mkcert adımını tamamladığından emin olun; otoritenin yalnızca üretilmiş olması yetmez, sistem güven deposunda bulunması gerekir. <a href="{{UP}}guides/local-https/">Yerel HTTPS rehberi</a> neye bakacağınızı ve her şey doğruyken bile <code>.local</code> uzantısının neden başarısız olabileceğini anlatıyor.</p>
+    <p class="para">Sihirbazın mkcert adımını tamamladığından emin olun; otoritenin yalnızca üretilmiş olması yetmez, oturum anahtar zincirinizde güvenilir olması gerekir; <b>Servisler → Teşhis</b> bunu gösterir. <a href="{{UP}}guides/local-https/">Yerel HTTPS rehberi</a> neye bakacağınızı ve her şey doğruyken bile <code>.local</code> uzantısının neden başarısız olabileceğini anlatıyor.</p>
   </div>
 </section>
 

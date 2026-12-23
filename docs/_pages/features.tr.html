@@ -10,7 +10,7 @@
     <div class="shead">
       <span class="eyebrow">Servisler</span>
       <h2>Başlat, durdur, durumu gerçekten bil</h2>
-      <p class="lede">Altı servis, tek liste, canlı durum. En çok uğraştıran kısım servisleri başlatmak değildi; durumları hakkında doğruyu söylemekti.</p>
+      <p class="lede">Bütün ortam tek listede, canlı durumuyla. En çok uğraştıran kısım servisleri başlatmak değildi; durumları hakkında doğruyu söylemekti.</p>
     </div>
     <div class="tscroll">
       <table class="cmp">
@@ -26,7 +26,7 @@
       </table>
     </div>
     <h3 class="sub-h">Güvenebileceğiniz durum bilgisi</h3>
-    <p class="para">Her durum satırı üç denetimi birleştirir: süreç yaşıyor mu, port yanıt veriyor mu ve o porttaki PID gerçekten o servise mi ait. Üçüncüsü kulağa geldiğinden daha önemli — bayat bir PID dosyası ya da 80 numaralı portu işgal eden başka bir süreç, tam olarak naif denetimin "çalışıyor" dediği, tarayıcının ise aksini söylediği durumdur.</p>
+    <p class="para">Her durum satırı launchd kaydına ve servisin portunun yanıt verip vermediğine bakar. Apache ve Nginx portlarını hangi sürecin tuttuğunu <b>Servisler → Teşhis</b> gösterir. 80 numaralı portu başka bir programınız işgal ettiğinde bu önemlidir: port yanıt verir ama yanıt veren sizin siteleriniz değildir. Yönetici yetkisiyle çalışan süreçler, örneğin macOS'un kendi Apache'si, orada görünmez; onlar için Terminal'de <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code> çalıştırın.</p>
     <p class="para">Durdurma da aynı özenle yapılır: BRAMPP sinyal göndermeden önce portun sahibini doğrular, yani yalnızca sizinkine benzeyen bir süreci asla öldürmez. Bir servis kendiliğinden çökerse, bunu başarısız bir istekten değil bildirimden öğrenirsiniz.</p>
     <div class="callout"><p><b>Bağımlılıklar sizin yerinize çözülür.</b> Node, Python veya .NET tabanlı bir alan adını başlatmak, önündeki web sunucusunu da başlatır — o sunucu Nginx ise ve alan adının bir Apache eşlikçisi varsa o da başlatılır. Kurulu olmayan servisler sessizce başarısız olmak yerine "kurulu değil" diye bildirilir.</p></div>
   </div>
@@ -42,7 +42,7 @@
     <div class="grid">
       <div class="card"><span class="ico" aria-hidden="true">🐘</span><h3>PHP</h3><p>PHP sürümünü <i>alan adı başına</i> seçin. Eski proje 8.1'de kalır, yenisi 8.4 ile çalışır, ikisi de diğerinden habersizdir.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🟩</span><h3>Node.js</h3><p>Express, Next.js ya da bir portu dinleyen herhangi bir şey. BRAMPP önüne ters vekil koyar ve süreci gözetir.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django ve Flask şablonları; her biri alan adı oluşturulurken kendi sanal ortamıyla gelir.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django ve Flask şablonları; her birinin kendi sanal ortamı, uygulama ilk başlatıldığında kurulur.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🟪</span><h3>ASP.NET Core</h3><p>Apache ya da Nginx arkasında Kestrel; vekil başlıkları doğru ayarlanır, uygulama gerçek şemayı ve konağı görür.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">📄</span><h3>Statik &amp; SPA</h3><p>Düz statik siteler ya da history modunda geri düşüşlü tek sayfa uygulamalar — derin bağlantılar 404 yerine sayfayı açar.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔀</span><h3>Alan adı başına Apache ya da Nginx</h3><p>Genel bir ayar değil. Bir proje Apache'de, diğeri Nginx'te, ikisi aynı anda — <a href="{{UP}}guides/apache-nginx-together/">birlikte çalıştırma rehberine</a> bakın.</p></div>
@@ -57,7 +57,7 @@
       <h2>Sarı uyarılar olmadan, yerelde asma kilit</h2>
       <p class="lede">Kendinden imzalı sertifika, sunucuyu ne kadar dikkatli yapılandırırsanız yapılandırın reddedilir. BRAMPP diğer yolu seçer: yerel bir sertifika otoritesi.</p>
     </div>
-    <p class="para">Tek tıklama <code>mkcert</code>'i kurar, otoritesini macOS sistem güven deposuna ekler — göreceğiniz tek parola istemi budur — ve oluşturduğunuz her alan adı için sertifika üretir. Tarayıcılar bu sertifikalara, halka açık bir sertifikaya güvendikleri gibi güvenir; çünkü onları imzalayan otorite makinenizde gerçekten güvenilirdir.</p>
+    <p class="para">Tek tıklama <code>mkcert</code>'i kurar, otoritesini oturum anahtar zincirinize güvenilir kök olarak ekler — macOS bunun için bir kez kendi hesabınızın parolasını sorar — ve oluşturduğunuz her alan adı için sertifika üretir. Yönetici parolası ise ayrıca, alan adı eklenip kaldırılırken <code>/etc/hosts</code> için sorulur. Tarayıcılar bu sertifikalara, halka açık bir sertifikaya güvendikleri gibi güvenir; çünkü onları imzalayan otorite makinenizde gerçekten güvenilirdir.</p>
     <p class="para">Her alan adı ayrıca HTTP→HTTPS yönlendirmesi alır; böylece <code>http://projem.test</code> güvenli adrese düşer, sitenizin ikinci ve az farklı bir sürümünü sunmaz. Hikâyenin tamamı — macOS'ta <code>.local</code> uzantısının neden tuzak olduğu ve yerine ne kullanılacağı dâhil — <a href="{{UP}}guides/local-https/">yerel HTTPS rehberinde</a>.</p>
   </div>
 </section>
@@ -74,7 +74,7 @@
       <li><b>Dışa aktarma</b> — <code>mysqldump --single-transaction --routines --triggers</code> ile: InnoDB tablolarını kilitlemeyen tutarlı bir anlık görüntü, saklı yordamlar ve tetikleyiciler korunur.</li>
       <li><b>İçe aktarma</b> — bir <code>.sql</code> dosyasını hedef veritabanına uygular, yoksa önce oluşturur.</li>
       <li><b>Yarım yedek asla bırakılmaz.</b> Dışa aktarma başarısız olursa eksik dosya silinir — bozuk bir yedek, yedeğin hiç olmamasından kötüdür; çünkü bunu ancak ihtiyacınız olduğunda fark edersiniz.</li>
-      <li><b>Web istemcileri</b> — phpMyAdmin ve Adminer isterseniz uygulama içinden kurulur.</li>
+      <li><b>Web istemcileri</b> — phpMyAdmin ve Adminer isterseniz uygulama içinden kurulur. İkisi de yalnızca bu Mac'in tarayıcısına yanıt verir, bir site paylaşılırken bile.</li>
       <li><b>Yapılandırma düzenleyicileri</b> — <code>my.cnf</code>, <code>postgresql.conf</code> ve <code>redis.conf</code> için; her kayıttan önce yedek yazılır.</li>
     </ul>
     <h3 class="sub-h">Redis, sayılarla</h3>
@@ -92,8 +92,8 @@
     <div class="grid">
       <div class="card"><span class="ico" aria-hidden="true">🌍</span><h3>Çalışan siteyi geçici bir adresle paylaşın</h3><p>Tek tıkla <code>https://…trycloudflare.com</code> adresi alırsınız — müşteriye göstermek ya da siteyi telefondan açmak için. Cloudflare hesabı gerekmez. Arkasında bir şey çalışmıyorsa <b>paylaşım reddedilir</b>: ziyaretçiye 502 gönderen bir bağlantı, hiç bağlantı vermemekten kötüdür. Alan adını silerseniz paylaşım da onunla birlikte kapanır.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">⤵️</span><h3>Güncelle ve yeniden başlat</h3><p>Kalıbı açıp sürüklemek yok. Yeni sürüm uygulama <i>çalışırken</i> yanına kopyalanır; çıkıştan sonra geriye iki yeniden adlandırma kalır, yani uygulamanın var olmadığı an milisaniyelerle ölçülür. Eski sürüm silinmez, <b>yana alınır</b> — yenisi açılıp ayakta kaldığında gider, açılmazsa geri konur. Homebrew servisleriniz çalışmaya devam eder ve <b>yönetici parolası hiçbir koşulda istenmez</b>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📦</span><h3>Homebrew paketleri, gürültüsü ayrılmış</h3><p><code>brew outdated</code> makinedeki her formülü sayar; tipik bir geliştiricide bu elli paket eder ve <code>httpd</code> ile <code>php</code>, <code>cocoapods</code> ile <code>jadx</code> arasında kaybolur. Kendi sekmesinde üçe ayrılır: BRAMPP'ın yönettikleri, onların bağımlılıkları, ve dokunmadığı geri kalanı. İstediğinizi seçip güncellersiniz; çalışan bir servis yükseltildiyse yeniden başlatılır, çünkü yükseltme ikiliyi değiştirir ama çalışan süreç eskisini tutmaya devam eder.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🩺</span><h3>Ortam teşhisi — ve onarımı</h3><p>Portlar, yapılandırma geçerliliği, sertifika güveni ve <code>/etc/hosts</code> tek ekranda. Bir portu beklenmedik bir süreç tutuyorsa adını ve PID'ini söyler. Tanıdığı bir bozukluk varsa <b>onarmayı önerir</b>: dosyayı yedekler, <code>configtest</code> çalıştırır, geçmezse yedekten geri alır — paylaşılan yapılandırmaya dokunan bir iş bu üç adım olmadan yapılmamalı.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📦</span><h3>Homebrew paketleri, gürültüsü ayrılmış</h3><p><code>brew outdated</code> makinedeki her formülü sayar; tipik bir geliştiricide bu elli paket eder ve <code>httpd</code> ile <code>php</code>, <code>cocoapods</code> ile <code>jadx</code> arasında kaybolur. Kendi sekmesinde üçe ayrılır: BRAMPP'ın yönettikleri, onların bağımlılıkları, ve dokunmadığı geri kalanı. İstediğinizi buradan seçersiniz ya da Servisler sekmesinde <b>Sürümleri denetle</b>'ye basarsınız. Onay penceresi değişecek paketleri ve yeniden başlayacak servisleri sıralar; siz onaylamadan hiçbir şey güncellenmez. MariaDB önce yedeklenir, sonra tabloları yeni sürüme uyarlanır. Güncellenen çalışan servisler yeniden başlatılır, çünkü güncelleme program dosyasını değiştirir ama çalışan süreç eskisini kullanmaya devam eder.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🩺</span><h3>Ortam teşhisi</h3><p>Portlar, yapılandırma geçerliliği, sertifika güveni ve <code>/etc/hosts</code> tek ekranda. Apache ya da Nginx portunu başka bir programınız tutuyorsa adını ve PID'ini söyler. Sorunların yanında <b>ne yapacağınız</b>, yapılandırma uyarılarının yanında sunucunun kendi iletisi yazar; hosts satırı eksik olan etkin alan adları da listelenir. Teşhis hiçbir şeyi kendisi değiştirmez.</p></div>
     </div>
   </div>
 </section>
@@ -107,11 +107,11 @@
     <div class="grid">
       <div class="card"><span class="ico" aria-hidden="true">🧩</span><h3>PHP eklenti yöneticisi</h3><p>Her PHP sürümü için 26 seçilmiş eklenti — 17'si PHP'nin içinde gelir, kalan 9'u PECL ile kurulur — xdebug, redis, imagick ve diğerleri tek tıkla açılıp kapanır. Ayrıca <code>php.ini</code> içinde gerçekten değiştirdiğiniz değerler için hızlı ayarlar.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🧯</span><h3>Uygulama sunucusu gözetmeni</h3><p>Node, Python ve .NET uygulamaları bağımlılıksız bir gözetmen altında çalışır: çöktüğünde otomatik yeniden başlatma, birleşik günlükler ve sinyalden önce port sahipliğini denetleyen bir durdurma.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Kurulum sihirbazı</h3><p>Apache portları, PHP-FPM, mkcert otoritesi, localhost SSL, MariaDB root erişimi ve phpMyAdmin — sırayla yapılandırılır, yalnızca onayladığınız kurulur, çalıştırılan her komut konsola yazılır.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Uygulama içinde günlükler</h3><p>Apache, Nginx, PHP-FPM ve alan adı başına erişim/hata günlükleri; <code>/opt/homebrew/var/log</code> içinde arama yapmadan okunur.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Kurulum sihirbazı</h3><p>Apache portları, PHP-FPM, mkcert otoritesi, localhost SSL, MariaDB root erişimi ve phpMyAdmin — sırayla yapılandırılır, yalnızca onayladığınız kurulur, her adımın sonucu konsola yazılır. MariaDB root'unun parolası varsa sormadan kaldırılmaz.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Uygulama içinde günlükler</h3><p>Apache, PHP-FPM ve alan adı başına erişim/hata günlükleri; <code>/opt/homebrew/var/log</code> içinde arama yapmadan okunur.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🗃️</span><h3>Dürüst yedekler</h3><p>Tek tıkla alan adları, ayarlar, sanal sunucular, SSL sertifikaları ve php.ini dosyaları yedeklenir. Eksik yedekler tespit edilip işaretlenir — tammış gibi sessizce geri yüklenmez.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Menü çubuğu</h3><p>Ortamınız menü çubuğunda: servisleri başlatın ve durdurun, ana pencereyi açın, girişte başlatın, çökme bildirimleri alın. Türkçe ve İngilizce, çalışırken değiştirilebilir.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP sunucusu</h3><p>Alan bazlı izinlerin arkasında 23 araç sunan yerel bir Model Context Protocol uç noktası; öntanımlı olarak kapalı. Ayrıntılar <a href="{{UP}}mcp/">MCP sayfasında</a>.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP sunucusu</h3><p>Alan bazlı izinlerin arkasında 25 araç sunan yerel bir Model Context Protocol uç noktası; öntanımlı olarak kapalı. Ayrıntılar <a href="{{UP}}mcp/">MCP sayfasında</a>.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">📡</span><h3>Siteyi geçici olarak paylaşın</h3><p>Tek tıkla Cloudflare Quick Tunnel açılır ve herkese açık bir <code>trycloudflare.com</code> adresi verilir — müşteriye göstermek ya da siteyi telefondan açmak için. Cloudflare hesabı gerekmez. Başlamadan önce neyin herkese açılacağı açıkça yazar; BRAMPP kapanınca tüneller de kapanır.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">⏱️</span><h3>PHP profilleyici</h3><p>Xdebug'ın profil kipini <code>php.ini</code> elle düzenlenmeden yönetir, cachegrind çıktılarını tek klasörde toplar ve listeler. Varsayılan tetikleyici kipi — her isteği profillemek dakikalar içinde yüzlerce megabayt ve gözle görülür yavaşlama demek, bu yüzden yalnızca işaretlediğiniz istekler ölçülür.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔄</span><h3>Sürüm denetimi</h3><p>BRAMPP yeni bir sürüm var mı diye GitHub'a sorar ve size söyler. Arkanızdan hiçbir şey kurmaz.</p></div>

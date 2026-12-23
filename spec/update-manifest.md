@@ -50,8 +50,9 @@ The binaries stay on Releases, which publishes no bandwidth limit.
 **Compare numerically, not as text.** `1.10.0` is newer than `1.9.0`. A string comparison
 says otherwise and would tell every user on 1.9 that they are up to date forever.
 
-**Never update silently.** BRAMPP tells the user and hands them the download. An app that
-manages someone's development environment does not replace itself while they are working.
+**Never update silently.** BRAMPP tells the user, and nothing is installed until they press the button. A build may
+then replace itself in place, after verifying the download, by quitting and reopening. If it cannot,
+it hands the user the verified download.
 
 **Verify before installing.** The `sha256` in the manifest is the one to check, not a
 checksum fetched from beside the binary — a single compromised host should not be able to

@@ -78,6 +78,6 @@ printf '127.0.0.1\tmyapp.test\n::1\tmyapp.test\n' | sudo tee -a /etc/hosts</code
 <p>Then point the vhost at the two files and reload the server. The friction is not in doing it once — it is in doing it for the eleventh project, remembering which certificate belongs to which vhost, and keeping the hosts file honest when projects come and go.</p>
 
 <h2>How BRAMPP handles it</h2>
-<p><a href="{{UP}}">BRAMPP</a> runs those same steps for you when you add a domain: it creates the vhost, issues the certificate through mkcert, adds the hosts entry, and reloads the right web server. Nothing is hidden — every command it runs is printed in the console as it runs, and the certificates are ordinary mkcert files you can inspect or reuse.</p>
+<p><a href="{{UP}}">BRAMPP</a> does this for you when you add a domain: it adds the hosts entry, issues the certificate through mkcert, creates the vhost, and reloads the right web server. One thing differs: it adds the authority to your login keychain instead of the System one, so macOS asks for your own account password rather than an administrator's. The administrator password is asked for <code>/etc/hosts</code>. Nothing is hidden — every step is reported in the console as it runs, and the certificates are ordinary mkcert files you can inspect or reuse.</p>
 <p>It is free and open source under the MIT license, and it does not bundle its own Apache, PHP or MySQL: it drives the Homebrew services already on your machine.</p>
 <a class="backlink" href="{{UP}}">← Back to BRAMPP</a>

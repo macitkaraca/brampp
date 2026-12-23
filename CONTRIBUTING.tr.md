@@ -11,7 +11,7 @@ macos/          macOS uygulaması — SwiftUI, hiç dış bağımlılık yok
 windows/        tasarım kararları, henüz kod yok
 linux/          aynısı
 spec/           üç platformun da uyması gereken sözleşmeler
-docs/           site — kaynak `_pages/`, gerisi üretilir
+docs/           site — iç sayfaların kaynağı `_pages/`; ana sayfalar, llms.txt ve updates/ elle düzenlenir
 .claude/skills/ uygulamanın kurduğu beceri dosyaları, ikisinin birer kopyası
 ```
 
@@ -29,7 +29,7 @@ Hepsini derler ve koşturur. Yayın derlemeleri `-Osize` kullanır; `-O` yarım 
 
 **Biçim belirteçleri diller arasında eşleşmeli.** `String(format:)` fazla argümanı sessizce yutar; iki `%@` taşıyan bir Türkçe metinle üç taşıyan bir İngilizce metin hata vermez, yalnızca yanlış cümle üretir.
 
-**Beceri dosyası iki kez var.** `macos/BRAMPP/Core/MCPToolsSkill.swift` `{{PORT}}` yer tutucusunu, `.claude/skills/mcptools/SKILL.md` ise çözülmüş portu taşır. Bir test ikisini bayt bayt karşılaştırır — ya ikisini değiştirin ya hiçbirini.
+**Her beceri dosyası iki kez var.** `macos/BRAMPP/Core/MCPToolsSkill.swift` `{{PORT}}` yer tutucusunu, `.claude/skills/mcptools/SKILL.md` ise çözülmüş portu taşır; `BramppMySQLSkill.swift` ile `.claude/skills/brampp_mysql/SKILL.md` de böyle bir çifttir. Bir test ikisini bayt bayt karşılaştırır — ya ikisini değiştirin ya hiçbirini.
 
 **Site üretilir ve çıktısı depoya işlenir.** `docs/_build.py --check` yalnızca bağlantıları denetler, hiçbir şey yazmaz; `docs/_build.py` argümansız çağrılınca da hiçbir şey yapmaz. Sayfa adlarını verin:
 
