@@ -5,7 +5,69 @@
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
-<section id="v206">
+<section id="v207">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">December 23, 2026</span>
+      <h2>2.07</h2>
+      <p class="lede">phpMyAdmin and Adminer now open only in this Mac's browser, not through a site you share and not from the local network. BRAMPP no longer removes MariaDB's root password without asking, and it backs up every database before upgrading MariaDB. If you use any of these, update.</p>
+    </div>
+
+    <h3 class="sub-h">Added</h3>
+    <ul class="bullets">
+      <li><b>New versions show up next to the service.</b> The <b>Check versions</b> button at the bottom of the Services tab refreshes Homebrew and its package list, and puts a badge on each service that has a newer version. It only checks when you press it, and it does not upgrade your installed packages. The installed version is now also shown under services such as Apache, PHP and MariaDB.</li>
+      <li><b>You see what will change before an upgrade.</b> A confirmation sheet lists the packages that will change with their old and new versions, the ones that will be compiled on this Mac, and the services and sites that will restart. If Homebrew cannot say what it would do, or MariaDB does not answer for the backup, the sheet says why and the button stays off. In 2.06 "Upgrade selected" upgraded without asking anything.</li>
+      <li><b>MariaDB is backed up before an upgrade, and its tables are adapted afterwards.</b> Each database is dumped to its own <code>.sql</code> file; if even one cannot be backed up, nothing changes. If something cannot go into the backup, such as a view that points to a deleted table, the progress window says so. After the upgrade <code>mariadb-upgrade</code> runs, and BRAMPP checks that every database it backed up is still there. There is no way back from the new version to the old one. BRAMPP takes no backup when PostgreSQL or Redis is upgraded.</li>
+      <li><b>"Update tables" for a MariaDB you upgraded in Terminal.</b> If you moved MariaDB from, say, 13.0 to 13.1 with <code>brew upgrade</code> and did not run <code>mariadb-upgrade</code>, an orange badge appears on its row in the Services tab. Pressing it asks you to confirm. Then a backup is taken, MariaDB is restarted if it is still running the old version, and the tables are adapted.</li>
+      <li><b>Upgrading Node.js, Python or .NET also restarts the sites running on that installation.</b> Only the ones BRAMPP started. A site you started in Terminal is left alone, and you are told it needs a restart.</li>
+      <li><b>Subdomains sit under their main domain.</b> If <code>shop.test</code> is in the list, <code>demo.shop.test</code> appears indented inside its card. Only the view changes; the records are the same.</li>
+      <li><b>BRAMPP asks before quitting while a service install or an upgrade is running.</b> The job could previously be cut off without a warning.</li>
+      <li><b>MCP: <code>db_query</code> says what happened.</b> On MariaDB a statement that writes returns the number of affected rows and the last inserted id; a statement that reads returns the column names and the row count. An <code>UPDATE</code> that matched no rows used to give the same answer as one that worked.</li>
+      <li><b>MCP: queries have a time limit.</b> Reads stop after 60 seconds and writes after 300; <code>timeout_seconds</code> extends that up to 1800 seconds. There was no limit before, and a write that got stuck also held up the ones behind it.</li>
+      <li><b>MCP: stored procedures and triggers can be created.</b> A <code>CREATE PROCEDURE</code> with semicolons in its body used to be taken for several statements and refused. It needs both <code>allow_write</code> and <code>allow_destructive</code>.</li>
+    </ul>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>phpMyAdmin and Adminer could be opened through a shared site.</b> If one of them was installed and you shared a PHP or static site served by Apache, or the web server's own port, anyone who knew the shared address could reach the login screen; if MariaDB's root had no password, they could also log in to phpMyAdmin. On Nginx both tools were open to devices on the same network; on Apache phpMyAdmin's protection against those devices could be bypassed. Both now open only in this Mac's browser. If you open phpMyAdmin from a phone or another computer, that no longer works.</li>
+      <li><b>MariaDB's root password was removed without asking.</b> Installing phpMyAdmin, the wizard's MariaDB step and the "Configure root@localhost" button emptied root's password, and sites that connect with it lost their connection. The wizard and the button now ask first, and installing phpMyAdmin leaves the password alone.</li>
+      <li><b>The wizard could delete a <code>test</code> database that held data.</b> The MariaDB step dropped a database of that name without checking whether it was empty. It now deletes it only when it is.</li>
+      <li><b>Starting a .NET site could overwrite your files.</b> If the site folder had no <code>.csproj</code> at its root, a starter project was generated even in a folder with files in it, and files with the same names, such as <code>Program.cs</code> or <code>appsettings.json</code>, were overwritten. The starter project now goes only into an empty folder. If the folder has files but no project file at its root, and you have not changed the start command, BRAMPP does not start the site and tells you what to do.</li>
+      <li><b>A service that had closed by itself could not be started again.</b> Start failed every time with "Bootstrap failed: 5" until you ran <code>brew services stop</code> in Terminal. BRAMPP now clears the stuck registration and starts the service.</li>
+      <li><b>The check under Settings → Homebrew looked at an old list.</b> Homebrew's list was not refreshed, so released versions could stay invisible, and "All packages up to date" was shown even when the check had failed. The list is now refreshed first; if the check cannot finish, it says so and why.</li>
+      <li><b>Some services kept running the old version after a Homebrew upgrade.</b> Only the packages you had selected were restarted, and if one of them could not be upgraded, the others were not restarted either. Every running service whose version changed is now restarted. The configuration of Apache, Nginx, PHP-FPM and MariaDB is checked with the new version first; if it does not pass, the service is not stopped.</li>
+      <li><b>Uninstalling MariaDB could delete another server's data.</b> If Homebrew also has a second server that uses the same data folder, such as MySQL, the shared folder and configuration file are now kept.</li>
+      <li><b>An AI tool connected over MCP with read permission only could do more than that.</b> A query crafted for the purpose could change data and, on MariaDB, even run a command on your Mac. The MCP server is off by default and reachable only from this Mac; if you turned it on under Settings → MCP, update. On MariaDB the query is no longer handed to the <code>mysql</code> program as text, and the server runs one statement at a time.</li>
+      <li><b><code>db_query</code> could corrupt accented letters.</b> A search for text with letters such as ş, ğ or é could miss the record, and text written that way could be stored corrupted. Text now travels as UTF-8 from end to end. Records already stored that way do not repair themselves.</li>
+      <li><b>A <code>.sql</code> file restored into MariaDB could run commands on your Mac.</b> The <code>mysql</code> program's own commands also ran from inside the file, which was a risk with a dump you got from someone else. On MariaDB they are now off. PostgreSQL's <code>psql</code> program still allows this: do not restore a dump you do not trust. MariaDB dumps that do not name a character set are now read as UTF-8; accented letters in them could previously be stored corrupted.</li>
+      <li><b>Domains restored on a new Mac did not open in the browser.</b> Restore and import did not add the <code>/etc/hosts</code> lines, yet reported that they were done; you had to repair the lines separately afterwards. All missing lines are now added with one password; if that fails, you are told.</li>
+      <li><b>Diagnostics did not show domains whose <code>/etc/hosts</code> line was missing.</b> Being able to read the file counted as fine. Missing ones are now listed by name. If the line cannot be written while you enable a domain, BRAMPP now shows a warning for that too.</li>
+      <li><b>Restart was wrong in three cases.</b> A service you had registered to start at login with <code>brew services start</code> in Terminal lost that registration; it is now kept. When the old process did not stop, the service looked restarted; it now reports an error. After you changed Apache's or Nginx's port the old port was checked, so a running server looked stopped; the right port is now checked.</li>
+      <li><b>A successful install showed a red cross in its title.</b> The result of installs and uninstalls started from the Services tab never reached the window. Each job now shows its own result.</li>
+      <li><b>PHP 8.5 installed through Homebrew's <code>php</code> package was not recognised.</b> It appeared in the upgrade list as an unrelated package and was not restarted after an upgrade. It is now recognised. If an upgrade would turn it into PHP 8.6, BRAMPP does not start the upgrade and tells you how to keep PHP 8.5.</li>
+      <li><b>Quitting stopped halfway while a dialog was open over the main window.</b> With a dialog such as Diagnostics or New Domain open, services stopped but the app could stay open; BRAMPP's own update got stuck for the same reason. Both are fixed. The step to 2.07 is still done by 2.06's updater, though: before updating, close any such dialog in the main window and in Settings, and let a running install finish.</li>
+      <li><b>MCP database tools hid the real cause of an error.</b> A misspelled column name could come back as "Access denied". You now get the server's own message.</li>
+      <li><b>MCP refused or ignored some valid requests.</b> <code>SELECT REPLACE(…)</code> was taken for a write, databases with a hyphen in their name were not accepted, and numbers and <code>true</code>/<code>false</code> values sent in quotes were ignored. A <code>SELECT</code> without <code>LIMIT</code> also loaded the whole table into memory; it now stops at <code>max_rows</code> rows (100 unless you set it, 1000 at most).</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b>The Apache settings of phpMyAdmin and Adminer, and Nginx's <code>nginx.conf</code>, are rewritten when 2.07 first starts.</b> This is for the fix above. An <code>nginx.conf</code> prepared by BRAMPP is written from scratch even if neither tool is installed. Lines you added by hand are not carried over; the old file stays in the same folder, in a copy with <code>brampp</code> and <code>bak</code> in its name. If the Apache or Nginx configuration has another error, that server's file is not changed, the tools stay reachable from outside and the Console says so.</li>
+      <li><b><code>db_query</code> now refuses SQL that reaches files.</b> <code>LOAD DATA</code>, <code>INTO OUTFILE</code>, <code>LOAD_FILE</code> and <code>COPY</code> used to run when <code>allow_write</code> and <code>allow_destructive</code> were sent together. This is not complete protection: a tool that can use both flags can still reach files through a stored procedure it writes. For <code>.sql</code> dumps there are <code>db_import</code> and <code>db_export</code>. On MariaDB <code>db_import</code> is stopped after one hour and may leave the database half restored; load dumps that take longer from the Database tab.</li>
+      <li><b>Reads are always read-only.</b> A <code>SELECT</code> cannot change any table, even when the write flag is sent. MySQL's version-dependent comments (<code>/*! … */</code>) are refused. On PostgreSQL, functions that end connections or reload the server's configuration now need both flags.</li>
+      <li><b>When BRAMPP writes <code>/etc/hosts</code>, it completes the other missing lines too.</b> If the file is being written anyway, other enabled domains whose lines are missing are added with the same password. BRAMPP does not ask for a password on its own just because something is missing. Names you commented out or pointed at another address are left alone.</li>
+      <li><b>The MCP skill files have been updated.</b> If you installed them, press "Remove Skill" and then "Install Skill" under Settings → MCP; the installed copy does not update itself.</li>
+    </ul>
+
+    <h3 class="sub-h">Removed</h3>
+    <ul class="bullets">
+      <li><b>The hammer menu and the VHost Config button on the domain row.</b> The shortcuts for opening a project in an editor or in Terminal and for running <code>composer</code> and <code>npm</code> are gone. The "Build / Install" button in a Node.js site's settings and the button that opens the folder in Finder stay. The path of the vhost file is shown in the domain's settings.</li>
+      <li><b>The repair buttons.</b> The orange hosts banner on the Domains tab and "Repair configuration" in Diagnostics are gone. To complete missing hosts lines, disable one of the domains that lacks them and enable it again; the others are added at the same time. This writes that domain's vhost file from scratch, so lines you added by hand are lost, and its running app and open share stop. You can also add the lines to <code>/etc/hosts</code> by hand.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="v206">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">November 11, 2026</span>
@@ -32,7 +94,7 @@
   </div>
 </section>
 
-<section class="band" id="v205">
+<section id="v205">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -63,7 +125,7 @@
   </div>
 </section>
 
-<section id="v204">
+<section class="band" id="v204">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -84,7 +146,7 @@
   </div>
 </section>
 
-<section class="band" id="v203">
+<section id="v203">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -108,7 +170,7 @@
   </div>
 </section>
 
-<section id="v202">
+<section class="band" id="v202">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">August 14, 2026</span>
@@ -132,7 +194,7 @@
   </div>
 </section>
 
-<section class="band" id="v201">
+<section id="v201">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">13 August 2026</span>
@@ -158,7 +220,7 @@
   </div>
 </section>
 
-<section id="v20">
+<section class="band" id="v20">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -188,7 +250,7 @@
   </div>
 </section>
 
-<section class="band" id="v19">
+<section id="v19">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -220,7 +282,7 @@
   </div>
 </section>
 
-<section id="v18">
+<section class="band" id="v18">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -246,7 +308,7 @@
   </div>
 </section>
 
-<section class="band" id="v17">
+<section id="v17">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -264,7 +326,7 @@
   </div>
 </section>
 
-<section id="v16">
+<section class="band" id="v16">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -302,7 +364,7 @@
   </div>
 </section>
 
-<section class="band" id="v15">
+<section id="v15">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 August 2026</span>
@@ -324,7 +386,7 @@
   </div>
 </section>
 
-<section id="v14">
+<section class="band" id="v14">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 August 2026</span>
@@ -356,7 +418,7 @@
   </div>
 </section>
 
-<section class="band" id="v13">
+<section id="v13">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 August 2026</span>
@@ -391,7 +453,7 @@
   </div>
 </section>
 
-<section id="v12">
+<section class="band" id="v12">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">8 August 2026</span>
@@ -416,7 +478,7 @@
   </div>
 </section>
 
-<section class="band" id="v11">
+<section id="v11">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">31 July 2026</span>

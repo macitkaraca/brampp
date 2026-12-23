@@ -5,7 +5,69 @@
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
-<section id="v206">
+<section id="v207">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">23 Aralık 2026</span>
+      <h2>2.07</h2>
+      <p class="lede">phpMyAdmin ve Adminer artık yalnızca bu Mac'in tarayıcısından açılıyor; paylaştığınız bir siteden ya da yerel ağdan ulaşılamıyor. BRAMPP, MariaDB'nin root parolasını sormadan kaldırmıyor ve MariaDB'yi yükseltmeden önce bütün veritabanlarını yedekliyor. Bunlardan birini kullanıyorsanız güncelleyin.</p>
+    </div>
+
+    <h3 class="sub-h">Eklendi</h3>
+    <ul class="bullets">
+      <li><b>Yeni sürümler servisin yanında görünüyor.</b> Servisler sekmesinin altındaki <b>Sürümleri denetle</b> düğmesi Homebrew'u ve paket listesini yeniliyor, yeni sürümü olan servisin satırına bir rozet koyuyor. Denetim yalnızca düğmeye basınca yapılıyor ve kurulu paketlerinizi güncellemiyor. Kurulu sürüm artık Apache, PHP ve MariaDB gibi servislerin adının altında da yazıyor.</li>
+      <li><b>Güncellemeden önce neyin değişeceğini görüyorsunuz.</b> Onay penceresi değişecek paketleri eski ve yeni sürümleriyle, bu Mac'te derlenecek olanları, yeniden başlayacak servisleri ve siteleri sıralıyor. Homebrew ne yapacağını bildiremiyorsa ya da MariaDB yedek için yanıt vermiyorsa nedeni yazıyor ve düğme kapalı kalıyor. 2.06'da "Seçilenleri güncelle" hiçbir şey sormadan yükseltiyordu.</li>
+      <li><b>MariaDB yükseltilmeden önce yedekleniyor, sonra tabloları yeni sürüme uyarlanıyor.</b> Her veritabanı ayrı bir <code>.sql</code> dosyasına dökülüyor; biri bile yedeklenemezse hiçbir şey değişmiyor. Yedeğe giremeyen bir şey olursa, örneğin silinmiş bir tabloya bakan görünüm, ilerleme penceresinde yazıyor. Yükseltmeden sonra <code>mariadb-upgrade</code> çalışıyor ve yedeklenen veritabanlarının hepsinin yerinde olduğu denetleniyor. Yeni sürümden eskisine dönüş yok. PostgreSQL ve Redis yükseltilirken BRAMPP yedek almıyor.</li>
+      <li><b>Terminal'den yükselttiğiniz MariaDB için "Tabloları güncelle".</b> MariaDB'yi <code>brew upgrade</code> ile örneğin 13.0'dan 13.1'e geçirip <code>mariadb-upgrade</code> çalıştırmadıysanız Servisler sekmesindeki satırında turuncu bir rozet çıkıyor. Rozete basınca onayınız isteniyor. Sonra yedek alınıyor, MariaDB hâlâ eski sürümle çalışıyorsa yeniden başlatılıyor ve tablolar uyarlanıyor.</li>
+      <li><b>Node.js, Python ya da .NET güncellenince o kurulumdan çalışan siteler de yeniden başlıyor.</b> Yalnızca BRAMPP'ın başlattıkları. Terminal'den başlattığınız siteye dokunulmuyor, yeniden başlatmanız gerektiği yazılıyor.</li>
+      <li><b>Alt alan adları ana alan adının altında duruyor.</b> Listede <code>magaza.test</code> varsa <code>demo.magaza.test</code> onun kartının içinde, girintili görünüyor. Değişen yalnızca görünüm; kayıtlar aynı.</li>
+      <li><b>Servis kurulumu ya da güncelleme sürerken çıkmak isterseniz BRAMPP önce soruyor.</b> Eskiden iş, uyarı olmadan yarıda kalabiliyordu.</li>
+      <li><b>MCP: <code>db_query</code> ne olduğunu söylüyor.</b> MariaDB'de yazan bir sorgu etkilenen satır sayısını ve son eklenen id'yi, okuyan bir sorgu sütun adlarını ve satır sayısını döndürüyor. Eskiden hiçbir satıra uymayan bir <code>UPDATE</code>, başarılı olanla aynı yanıtı veriyordu.</li>
+      <li><b>MCP: sorguların süre sınırı var.</b> Okuma 60, yazma 300 saniyede durduruluyor; <code>timeout_seconds</code> ile 1800 saniyeye kadar uzatılabiliyor. Eskiden sınır yoktu ve takılan bir yazma sorgusu arkasından gelenleri de bekletiyordu.</li>
+      <li><b>MCP: saklı yordam ve tetikleyici oluşturulabiliyor.</b> Gövdesinde noktalı virgül olan <code>CREATE PROCEDURE</code> eskiden birden çok ifade sayılıp reddediliyordu. <code>allow_write</code> ile <code>allow_destructive</code> birlikte gerekiyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>phpMyAdmin ve Adminer, paylaşılan bir siteden açılabiliyordu.</b> Araçlardan biri kuruluysa ve Apache'deki bir PHP ya da statik siteyi ya da doğrudan web sunucusunun portunu paylaştıysanız, paylaşılan adresi bilen biri giriş ekranına ulaşabiliyordu; MariaDB'de root parolasızsa phpMyAdmin'e girebiliyordu da. Nginx'te iki araç da aynı ağdaki cihazlara açıktı; Apache'de phpMyAdmin'in bu cihazlara karşı koruması aşılabiliyordu. Artık ikisi de yalnızca bu Mac'in tarayıcısından açılıyor. phpMyAdmin'i telefondan ya da başka bir bilgisayardan açıyorsanız bu artık çalışmaz.</li>
+      <li><b>MariaDB'nin root parolası sormadan kaldırılıyordu.</b> phpMyAdmin kurulumu, sihirbazın MariaDB adımı ve "root@localhost Yapılandır" düğmesi root'un parolasını boşaltıyordu; o parolayla bağlanan siteler bağlantıyı kaybediyordu. Artık sihirbaz ve düğme önce soruyor, phpMyAdmin kurulumu parolaya dokunmuyor.</li>
+      <li><b>Sihirbaz, içinde veri olan <code>test</code> veritabanını silebiliyordu.</b> MariaDB adımı bu addaki veritabanını dolu mu diye bakmadan siliyordu. Artık yalnızca boşsa siliyor.</li>
+      <li><b>.NET sitesini başlatmak dosyalarınızın üzerine yazabiliyordu.</b> Site klasörünün kökünde <code>.csproj</code> yoksa, klasör dolu olsa bile hazır proje kuruluyor ve <code>Program.cs</code> ya da <code>appsettings.json</code> gibi aynı adlı dosyalar eziliyordu. Hazır proje artık yalnızca boş klasöre kuruluyor. Klasörde dosyalar var ama kökünde proje dosyası yoksa ve başlatma komutunu değiştirmediyseniz BRAMPP siteyi başlatmıyor, ne yapacağınızı söylüyor.</li>
+      <li><b>Kendiliğinden kapanan bir servis yeniden başlatılamıyordu.</b> Başlat her seferinde "Bootstrap failed: 5" hatası veriyor, Terminal'den <code>brew services stop</code> çalıştırmadan düzelmiyordu. BRAMPP artık takılı kalan kaydı temizleyip servisi başlatıyor.</li>
+      <li><b>Ayarlar → Homebrew'daki denetim eski bir listeye bakıyordu.</b> Homebrew'un listesi yenilenmediği için çıkmış sürümler görünmeyebiliyor, denetim başarısız olsa bile "Tüm paketler güncel" yazıyordu. Artık önce liste yenileniyor; denetim tamamlanamazsa bu ve nedeni yazıyor.</li>
+      <li><b>Homebrew güncellemesinden sonra bazı servisler eski sürümle çalışmayı sürdürüyordu.</b> Yalnızca seçtiğiniz paketler yeniden başlatılıyor, biri güncellenemezse ötekiler de yeniden başlatılmıyordu. Artık sürümü değişen ve çalışmakta olan her servis yeniden başlıyor. Apache, Nginx, PHP-FPM ve MariaDB'nin ayar dosyası önce yeni sürümle denetleniyor; geçmezse servis durdurulmuyor.</li>
+      <li><b>MariaDB'yi kaldırmak başka bir sunucunun verisini silebiliyordu.</b> Homebrew'da MariaDB'nin yanında MySQL gibi aynı veri klasörünü kullanan ikinci bir sunucu varsa ortak klasör ve ayar dosyası artık korunuyor.</li>
+      <li><b>MCP ile bağladığınız ve yalnızca okuma izni verdiğiniz bir yapay zekâ aracı daha fazlasını yapabiliyordu.</b> Bunun için özel hazırlanmış bir sorgu veri değiştirebiliyor, MariaDB'de Mac'inizde komut bile çalıştırabiliyordu. MCP sunucusu varsayılan olarak kapalıdır ve yalnızca bu Mac'ten erişilir; Ayarlar → MCP'de açtıysanız güncelleyin. MariaDB'de sorgu artık <code>mysql</code> programına metin olarak verilmiyor ve sunucu her seferinde tek ifade çalıştırıyor.</li>
+      <li><b><code>db_query</code> Türkçe harfleri bozabiliyordu.</b> ş, ğ, İ gibi harflerle yapılan arama kaydı bulamayabiliyor, yazılan metin veritabanına bozuk girebiliyordu. Metin artık baştan sona UTF-8 taşınıyor. Önceden bozuk yazılmış kayıtlar kendiliğinden düzelmez.</li>
+      <li><b>MariaDB'ye geri yüklenen bir <code>.sql</code> dosyası Mac'inizde komut çalıştırabiliyordu.</b> <code>mysql</code> programının kendi komutları dosyanın içinden de çalışıyordu; başkasından aldığınız bir döküm için bu bir riskti. MariaDB'de artık kapalı. PostgreSQL'in <code>psql</code> programında bu hâlâ mümkün: güvenmediğiniz bir dökümü geri yüklemeyin. Karakter kümesini belirtmeyen MariaDB dökümleri de UTF-8 okunuyor; eskiden Türkçe harfler bozuk kaydedilebiliyordu.</li>
+      <li><b>Yeni bir Mac'e geri yüklenen alan adları tarayıcıda açılmıyordu.</b> Geri yükleme ve içe aktarma <code>/etc/hosts</code> satırlarını eklemiyor, yine de tamamlandığını söylüyordu; satırları sonradan ayrıca onarmanız gerekiyordu. Artık eksik satırların hepsi tek parolayla ekleniyor; eklenemezse bu yazıyor.</li>
+      <li><b>Teşhis, <code>/etc/hosts</code> satırı eksik alan adlarını göstermiyordu.</b> Dosyanın okunabilmesi yeterli sayılıyordu. Artık eksikler adlarıyla listeleniyor. Bir alan adını etkinleştirirken satır yazılamazsa BRAMPP bunu da bir uyarıyla söylüyor.</li>
+      <li><b>Yeniden Başlat üç durumda yanlış davranıyordu.</b> Terminal'de <code>brew services start</code> ile oturum açılışına kaydettiğiniz servis bu kaydı kaybediyordu; artık korunuyor. Eski süreç kapanmadığında servis yeniden başlamış görünüyordu; artık hata veriyor. Apache ya da Nginx'in portunu değiştirince eski porta bakılıyor, çalışan sunucu durmuş görünüyordu; artık doğru porta bakılıyor.</li>
+      <li><b>Başarılı kurulumun başlığında kırmızı çarpı duruyordu.</b> Servisler sekmesinden yapılan kurulum ve kaldırmaların sonucu pencereye işlenmiyordu. Artık her iş kendi sonucunu gösteriyor.</li>
+      <li><b>Homebrew'un <code>php</code> paketiyle kurulmuş PHP 8.5 tanınmıyordu.</b> Güncelleme listesinde ilgisiz bir paket gibi duruyor, yükseltilince yeniden başlatılmıyordu. Artık tanınıyor. Güncelleme onu PHP 8.6'ya çevirecekse BRAMPP güncellemeyi başlatmıyor ve PHP 8.5'i nasıl koruyacağınızı yazıyor.</li>
+      <li><b>Ana pencerenin üstünde başka bir pencere açıkken çıkış yarıda kalıyordu.</b> Teşhis ya da Yeni Alan Adı gibi bir pencere açıkken servisler duruyor ama uygulama açık kalabiliyordu; BRAMPP'ın kendini güncellemesi de aynı nedenle takılıyordu. İkisi de düzeldi. Ancak 2.07'ye geçişi hâlâ 2.06'nın güncelleyicisi yapıyor: güncellemeden önce ana pencerede ve Ayarlar'da açılmış böyle pencereleri kapatın, süren bir kurulum varsa bitmesini bekleyin.</li>
+      <li><b>MCP veritabanı araçları hatanın gerçek nedenini göstermiyordu.</b> Yanlış yazılmış bir sütun adı "Access denied" diye dönebiliyordu. Artık sunucunun kendi iletisi geliyor.</li>
+      <li><b>MCP bazı geçerli istekleri reddediyor ya da yok sayıyordu.</b> <code>SELECT REPLACE(…)</code> yazma sanılıyor, adında tire olan veritabanları kabul edilmiyor, tırnak içinde gönderilen sayılar ve <code>true</code>/<code>false</code> değerleri yok sayılıyordu. <code>LIMIT</code> yazılmamış bir <code>SELECT</code> de tablonun tamamını belleğe alıyordu; artık <code>max_rows</code> satırda kesiliyor (verilmezse 100, en çok 1000).</li>
+    </ul>
+
+    <h3 class="sub-h">Değişti</h3>
+    <ul class="bullets">
+      <li><b>phpMyAdmin ve Adminer'in Apache ayarları ile Nginx'in <code>nginx.conf</code> dosyası 2.07'nin ilk açılışında yeniden yazılıyor.</b> Yukarıdaki düzeltme için. BRAMPP'ın hazırladığı <code>nginx.conf</code>, bu araçlar kurulu olmasa da baştan yazılıyor. Elle eklediğiniz satırlar yeni dosyaya geçmiyor; eski dosya aynı klasörde, adında <code>brampp</code> ve <code>bak</code> geçen bir kopyada duruyor. Apache ya da Nginx ayarında başka bir hata varsa o sunucunun dosyası değiştirilmiyor, araçlar dışarıya açık kalıyor ve bu Konsol'da yazıyor.</li>
+      <li><b><code>db_query</code>, dosyalara ulaşan SQL'i artık reddediyor.</b> Eskiden <code>allow_write</code> ile <code>allow_destructive</code> birlikte gönderilirse <code>LOAD DATA</code>, <code>INTO OUTFILE</code>, <code>LOAD_FILE</code> ve <code>COPY</code> çalışıyordu. Bu tam bir koruma değildir: iki bayrağı da kullanabilen bir araç, yazdığı saklı yordamla yine dosyalara ulaşabilir. <code>.sql</code> dökümleri için <code>db_import</code> ve <code>db_export</code> var. <code>db_import</code> MariaDB'de bir saat sonra durduruluyor ve veritabanı yarım kalabiliyor; daha uzun sürecek dökümleri Veritabanı sekmesinden yükleyin.</li>
+      <li><b>Okuma sorguları her zaman salt okunur.</b> Yazma bayrağı gönderilse bile <code>SELECT</code> hiçbir tabloyu değiştiremiyor. MySQL'in sürüme bağlı yorumları (<code>/*! … */</code>) reddediliyor. PostgreSQL'de bağlantı kesen ya da sunucu ayarını yeniden yükleyen işlevler artık iki bayrağı da istiyor.</li>
+      <li><b>BRAMPP <code>/etc/hosts</code>'u yazarken öteki eksikleri de tamamlıyor.</b> Dosya zaten yazılacaksa, satırı eksik olan diğer etkin alan adları da aynı parolayla ekleniyor. Siz bir işlem yapmadan, yalnızca eksik var diye parola sorulmuyor. Yoruma aldığınız ya da başka bir adrese yönlendirdiğiniz adlara dokunulmuyor.</li>
+      <li><b>MCP beceri dosyaları yenilendi.</b> Kurduysanız Ayarlar → MCP'de önce "Beceriyi Kaldır", sonra "Beceriyi Kur" düğmesine basın; yüklü kopya kendiliğinden güncellenmiyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Kaldırıldı</h3>
+    <ul class="bullets">
+      <li><b>Alan adı satırındaki çekiç menüsü ve VHost Config düğmesi.</b> Projeyi editörde ya da Terminal'de açma ile <code>composer</code> ve <code>npm</code> kısayolları kalktı. Node.js sitesinin ayarlarındaki "Derle / Kur" düğmesi ve klasörü Finder'da açan düğme duruyor. Vhost dosyasının yolu alan adının ayarlarında yazıyor.</li>
+      <li><b>Onarım düğmeleri.</b> Alan Adları sekmesindeki turuncu hosts şeridi ve Teşhis'teki "Yapılandırmayı onar" kalktı. Eksik hosts satırlarını tamamlamak için satırı eksik alan adlarından birini devre dışı bırakıp yeniden etkinleştirin; ötekiler de aynı anda eklenir. Bu işlem o alan adının vhost dosyasını baştan yazar, elle eklediğiniz satırlar silinir; çalışan uygulaması ve açık paylaşımı da durur. Satırları <code>/etc/hosts</code>'a elle de ekleyebilirsiniz.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="v206">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">11 Kasım 2026</span>
@@ -32,7 +94,7 @@
   </div>
 </section>
 
-<section class="band" id="v205">
+<section id="v205">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -63,7 +125,7 @@
   </div>
 </section>
 
-<section id="v204">
+<section class="band" id="v204">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -84,7 +146,7 @@
   </div>
 </section>
 
-<section class="band" id="v203">
+<section id="v203">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -108,7 +170,7 @@
   </div>
 </section>
 
-<section id="v202">
+<section class="band" id="v202">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">14 Ağustos 2026</span>
@@ -132,7 +194,7 @@
   </div>
 </section>
 
-<section class="band" id="v201">
+<section id="v201">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">13 Ağustos 2026</span>
@@ -158,7 +220,7 @@
   </div>
 </section>
 
-<section id="v20">
+<section class="band" id="v20">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -188,7 +250,7 @@
   </div>
 </section>
 
-<section class="band" id="v19">
+<section id="v19">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -220,7 +282,7 @@
   </div>
 </section>
 
-<section id="v18">
+<section class="band" id="v18">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -246,7 +308,7 @@
   </div>
 </section>
 
-<section class="band" id="v17">
+<section id="v17">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -264,7 +326,7 @@
   </div>
 </section>
 
-<section id="v16">
+<section class="band" id="v16">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -302,7 +364,7 @@
   </div>
 </section>
 
-<section class="band" id="v15">
+<section id="v15">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">12 Ağustos 2026</span>
@@ -324,7 +386,7 @@
   </div>
 </section>
 
-<section id="v14">
+<section class="band" id="v14">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 Ağustos 2026</span>
@@ -356,7 +418,7 @@
   </div>
 </section>
 
-<section class="band" id="v13">
+<section id="v13">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">10 Ağustos 2026</span>
@@ -391,7 +453,7 @@
   </div>
 </section>
 
-<section id="v12">
+<section class="band" id="v12">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">8 Ağustos 2026</span>
@@ -416,7 +478,7 @@
   </div>
 </section>
 
-<section class="band" id="v11">
+<section id="v11">
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">31 Temmuz 2026</span>
