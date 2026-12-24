@@ -24,7 +24,7 @@ Bir şeyin açık olup olmadığına karar verirken işinize yarar:
 
 **MCP sunucusu yalnızca loopback'e bağlanır** ve siz açana kadar kapalıdır. Beş izin alanında araç sunar; her alan ayrı ayrı **İzin yok**, **Okuma** ya da **Okuma + Yazma** olarak ayarlanır ve paylaşım alanının varsayılanı **İzin yok**'tur, çünkü o araçlar bir siteyi herkese açık internete koyar. İzin vermediğiniz araç listede görünmez, yine de çağrılırsa reddedilir.
 
-**Paylaşım geçicidir ve asla kendiliğinden olmaz.** Cloudflare Quick Tunnel yalnızca siz isteyince açılır, diske hiç yazılmaz ve BRAMPP kapanınca hepsi kapanır. Arkasında bir şey çalışmayan site paylaşılamaz.
+**Paylaşım geçicidir ve asla kendiliğinden olmaz.** Cloudflare Quick Tunnel yalnızca siz isteyince açılır, diske hiç yazılmaz ve BRAMPP kapanınca hepsi kapanır. Arkasında bir şey çalışmayan site paylaşılamaz. Ziyaretçiden parola isterseniz parola bellekte kalır; web sunucusu onun özetini bir dosyadan okur. O dosya paylaşım bitince, BRAMPP paylaşım açıkken kapandıysa sonraki açılışta silinir. phpMyAdmin ve Adminer parolayla da ziyaretçiye açılmaz.
 
 **Güncellemeler kurulmadan önce doğrulanır.** İndirilen dosya güncelleme manifestindeki sağlamayla karşılaştırılır, imzası ve yayıncı kimliği doğrulanır, Apple onayı denetlenir. Aynı denetimler gerçekten kurulan kopyanın üzerinde tekrarlanır — çünkü doğrulanan şeyle kurulan şeyin arasında bir kopyalama vardır.
 

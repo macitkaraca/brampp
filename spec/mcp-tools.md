@@ -1,6 +1,6 @@
 # MCP tool contract
 
-**Version 1.1**
+**Version 1.2**
 
 The tools an assistant sees. A build may implement a subset — a Linux build with no
 Homebrew equivalent for some service can omit it — but a tool that *is* present must
@@ -34,6 +34,14 @@ earlier session would otherwise still reach them.
 | `app_status` | read |
 
 Creating a domain writes an `/etc/hosts` entry, a certificate and a vhost; the hosts entry is written first. If it, the site folder or the vhost cannot be written, no record and no vhost may be left behind, and the hosts lines added for that name must be rolled back; they may stay only if the user declines that prompt. The site folder and the certificate may stay. Only a user answering on screen may choose to continue without the hosts entry. If the certificate cannot be issued, the domain is created over plain HTTP. Enabling an existing domain completes even if the hosts entry cannot be written, and the answer must say so.
+
+`list_domains` returns every setting `update_domain` can write, at least when it differs from the default.
+
+Site settings follow three rules:
+
+- PHP limits given for one domain must not reach another. Sending them with the request (`PHP_VALUE`) is not acceptable: the value stays in the shared worker and leaks into the next site it serves.
+- Turning on HTTP/2 may need a different server mode, as with Apache's `prefork`. That takes a full restart, at most once, and the tool description must say so. A graceful reload is not a substitute: Apache exits. If the server does not come back, the previous configuration must return and the domain stays on HTTP/1.1.
+- A value the web server or PHP rejects must leave every site running with the previous configuration.
 
 ### Services
 
@@ -97,6 +105,10 @@ A successful write reports the affected row count.
 | `stop_share` | write, destructive |
 
 Defaults to **no access** — the only scope that does. These tools put a local site on the public internet.
+
+`start_share` returns as soon as the address is known. The address opens only once it is in DNS, and `list_shares` must say whether that has happened. Ask the zone's authoritative server first; a resolver asked too early remembers the missing name and hides the address after it appears.
+
+With `password`, the tunnel must not open until a request that looks as if it came through the tunnel is answered with 401, and the same request with the right password is not. If the site is already shared without a password, the call is refused. The password never appears in a log or a reply, and it must not reopen what is closed to tunnel visitors anyway, such as phpMyAdmin. A password that arrives as a number is converted, and any other wrong type is refused. An argument that is silently ignored would open the site without a password.
 
 ## What a refusal must say
 

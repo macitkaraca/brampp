@@ -9,6 +9,7 @@ Key facts:
 - Platform: macOS 14+ (Sonoma), Apple Silicon (arm64) only — native SwiftUI app; Intel Macs are not supported
 - Not a binary bundle: it controls the user's existing Homebrew services (`brew services run`)
 - Local domains: creates vhosts, /etc/hosts entries and per-domain SSL certificates (mkcert)
+- Per-site settings: HTTP/2 (Apache and Nginx), largest upload, PHP memory and running time, error display, browser cache, folder listings; one site's PHP limits never affect another. Hidden files (.env, .git) do not open in a browser
 - Supported stacks: PHP 8.1–8.5, Node.js, Python (FastAPI/Django/Flask), ASP.NET Core, static/SPA
 - Databases: MariaDB/MySQL, PostgreSQL (multi-version), Redis; phpMyAdmin/Adminer installers
 - PHP profiler: drives Xdebug's profile mode from the UI; cachegrind output collected in one folder; trigger mode by default so only marked requests are measured
@@ -19,7 +20,7 @@ Key facts:
   logs, list/create databases, list tables and their columns, run SQL (read-only by default; changing rows needs `allow_write`,
   deleting data or changing the schema also needs `allow_destructive`), and dump or restore databases via mysqldump and
   pg_dump; per-scope permissions (Domains, Services, Databases, Logs, Sharing) grant no access / read /
-  read+write, and disallowed tools never appear to the client; a fifth scope, Sharing (list_shares/start_share/stop_share), opens a Cloudflare Quick Tunnel to give a local site a temporary public trycloudflare.com address and defaults to NO ACCESS; the native UI reflects every change
+  read+write, and disallowed tools never appear to the client; a fifth scope, Sharing (list_shares/start_share/stop_share), opens a Cloudflare Quick Tunnel to give a local site a temporary public trycloudflare.com address, optionally behind a password, and defaults to NO ACCESS; the native UI reflects every change
   instantly. Two skill files ship with the app — mcptools (general) and brampp_mysql (databases)
 - Distribution: signed with a Developer ID Application certificate and notarized by Apple; the
   notarization ticket is stapled to both the app and the DMG, so it verifies even offline — no

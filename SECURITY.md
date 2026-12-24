@@ -24,7 +24,7 @@ Worth knowing when judging whether something is a vulnerability:
 
 **The MCP server binds to loopback only** and is off until you turn it on. It exposes tools in five permission areas, each independently set to no access, read or write, and the sharing area defaults to no access because those tools put a site on the public internet. A tool you have not permitted is not listed and is refused if called anyway.
 
-**Sharing is temporary and never automatic.** Cloudflare Quick Tunnels are started only when you ask, are never written to disk, and all of them close when BRAMPP quits. A site with nothing running behind it cannot be shared.
+**Sharing is temporary and never automatic.** Cloudflare Quick Tunnels are started only when you ask, are never written to disk, and all of them close when BRAMPP quits. A site with nothing running behind it cannot be shared. If you ask visitors for a password, it stays in memory; the web server reads a hash of it from a file that is removed when the share stops, or at the next launch if BRAMPP was closed while sharing. phpMyAdmin and Adminer stay closed to visitors even with the password.
 
 **Updates are verified before they are installed.** The download is checked against the checksum in the update manifest, its signature and publisher identity are confirmed, and Apple's notarization is checked. The same checks run again on the copy that actually gets installed, because the thing that was verified and the thing that gets installed are separated by a copy.
 

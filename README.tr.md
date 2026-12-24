@@ -106,8 +106,9 @@ Sınırları baştan bilmek bir akşamınızı kurtarır:
 ## Özellikler
 
 - **Servis kontrolü** — Apache, Nginx, PHP-FPM (8.1–8.5), MariaDB, PostgreSQL (çoklu sürüm), Redis: başlat/durdur/yeniden başlat, canlı port kontrolü, çökme bildirimi, son çalışanları açılışta başlatma.
-- **Ne olacağı baştan belli güncellemeler** — Servisler sekmesindeki **Sürümleri denetle**, Homebrew'un paket listesini yeniler ve yeni sürümü servisin yanında gösterir. Hangi paketlerin değişeceğini, hangi servislerin yeniden başlayacağını görmeden hiçbir şey güncellenmez. MariaDB önce yedeklenir, sonra tabloları yeni sürüme uyarlanır (`mariadb-upgrade`).
+- **Ne olacağı baştan belli güncellemeler** — Servisler sekmesindeki **Sürümleri denetle**, Homebrew'un paket listesini yeniler ve yeni sürümü servisin yanında gösterir. Hangi paketlerin değişeceğini, hangi servislerin yeniden başlayacağını görmeden hiçbir şey güncellenmez. MariaDB önce yedeklenir, sonra tabloları yeni sürüme uyarlanır (`mariadb-upgrade`). Güncelleme, aynı kütüphaneyi kullanan başka bir paketi açılamaz hâle getirecekse o paket de listeye girer.
 - **Yerel alan adları** — `projem.test` saniyeler içinde: vhost + `/etc/hosts` kaydı + site klasörü + örnek proje. Alan adı başına Apache **veya** Nginx.
+- **Siteye özel ayarlar** — HTTP/2, en büyük yükleme, PHP'nin belleği ve çalışma süresi, hata gösterimi, tarayıcı önbelleği ve klasör listeleme; hepsi tek bir site için, öbürlerine dokunmadan. `.env` ve `.git` gibi gizli dosyalar tarayıcıdan açılmaz.
 - **Her stack** — PHP (alan adı başına sürüm), Node.js, Python (FastAPI/Django/Flask + venv), ASP.NET Core, statik site & SPA (history-mode fallback dahil).
 - **Yerel HTTPS** — tek tıkla [mkcert](https://github.com/FiloSottile/mkcert): yerel CA, alan adı başına sertifika, HTTP→HTTPS yönlendirme. Yeşil kilit, evinizde.
 - **Veritabanı yönetimi** — oluştur/sil, yedekle/geri yükle (PostgreSQL'de tek transaction), phpMyAdmin / Adminer kurulumu, `my.cnf` / `postgresql.conf` / `redis.conf` panelleri (güvenli yazma ile).
@@ -116,7 +117,7 @@ Sınırları baştan bilmek bir akşamınızı kurtarır:
 - **Kurulum sihirbazı** — Apache portları, PHP-FPM, mkcert CA, localhost SSL, MariaDB root erişimi ve phpMyAdmin'i adım adım yapılandırır. Tek bir config dosyasına dokunmadan `https://localhost`.
 - **Yedekleme** — alan adları, ayarlar, vhost'lar, SSL sertifikaları ve php.ini'ler tek tıkla; eksik yedek asla sessizce geri yüklenmez.
 - **PHP profilleyici** — Xdebug'ın profil kipini `php.ini` elle düzenlenmeden yönetir, cachegrind çıktılarını tek klasörde toplar ve listeler. Siz istemedikçe yalnızca `XDEBUG_TRIGGER` taşıyan istekler ölçülür.
-- **Siteyi geçici olarak paylaşın** — tek tıkla Cloudflare Quick Tunnel açılır ve herkese açık bir `trycloudflare.com` adresi döner; müşteriye göstermek ya da telefondan açmak için. Cloudflare hesabı gerekmez; BRAMPP kapanınca tüneller kapanır.
+- **Siteyi geçici olarak paylaşın** — tek tıkla Cloudflare Quick Tunnel açılır ve herkese açık bir `trycloudflare.com` adresi döner; müşteriye göstermek ya da telefondan açmak için, isterseniz parolayla. Cloudflare hesabı gerekmez; BRAMPP kapanınca tüneller kapanır.
 - **Yapay zekâ araçları için MCP sunucusu** — yerleşik [Model Context Protocol](https://modelcontextprotocol.io) uç noktası (yalnızca 127.0.0.1, varsayılan kapalı). Claude, Codex ve arkadaşları **alan bazlı izinlerin** arkasındaki **25 araca** erişir; yaptıkları her değişiklik BRAMPP penceresine anında yansır. → [ayrıntılar](#bramppi-yapay-zekâ-araçlarından-kullanmak-mcp)
 - **Menü çubuğu** — tüm stack menü çubuğunuzda. Türkçe & İngilizce arayüz, çalışırken değiştirilebilir.
 
@@ -289,9 +290,9 @@ Bir yapılandırma dosyası ya da `AGENTS.md` değiştirilmeden önce mevcut dos
 
 | Araç | Ne yapar | Erişim |
 | --- | --- | --- |
-| `list_domains` | Kayıtlı tüm alan adlarını listeler (platform, web sunucusu, port, etkin/çalışıyor, SSL, URL) | okuma |
+| `list_domains` | Kayıtlı tüm alan adlarını listeler (platform, web sunucusu, port, site klasörü, etkin/çalışıyor, SSL, HTTP/2, URL ve değiştirilmiş site ayarları) | okuma |
 | `create_domain` | Yeni alan adı oluşturur: site klasörü, vhost, SSL sertifikası ve `/etc/hosts` girişi | yazma |
-| `update_domain` | Var olan alan adını değiştirir — PHP sürümü, port, SSL, web sunucusu, site klasörü, servis bağımlılıkları. Yalnızca verdiğiniz alanlar değişir; vhost yeniden üretilir | yazma |
+| `update_domain` | Var olan alan adını değiştirir — PHP sürümü, port, SSL, HTTP/2, web sunucusu, site klasörü, siteye özel PHP sınırları, tarayıcı önbelleği, klasör listeleme, servis bağımlılıkları. Yalnızca verdiğiniz alanlar değişir; vhost yeniden üretilir | yazma |
 | `set_domain_enabled` | Alan adını etkinleştirir/devre dışı bırakır — kayıt ve dosyalar korunur, yalnızca vhost + hosts girişi kaldırılır/yeniden üretilir | yazma |
 | `health_check` | Alan adına gerçek bir HTTP isteği atarak sitenin yanıt verip vermediğini doğrular (yalnızca "servis çalışıyor" değil, uçtan uca test) | okuma |
 | `start_app` | Node.js/Python/.NET alan adının arka plan uygulamasını başlatır (bağımlılık kurulumu ve `start.sh` dahil) | yazma |
@@ -332,12 +333,12 @@ Bir yapılandırma dosyası ya da `AGENTS.md` değiştirilmeden önce mevcut dos
 | Araç | Ne yapar | Erişim |
 | --- | --- | --- |
 | `list_shares` | Şu anda açık olan Cloudflare tünellerini ve herkese açık adreslerini listeler | okuma |
-| `start_share` | Bir alan adı için Cloudflare Quick Tunnel açar ve **herkese açık** bir `trycloudflare.com` adresi döndürür | yazma |
+| `start_share` | Bir alan adı için Cloudflare Quick Tunnel açar ve **herkese açık** bir `trycloudflare.com` adresi döndürür; istenirse parolayla | yazma |
 | `stop_share` | Tüneli kapatır; herkese açık adres anında ölür | yazma |
 
 Varsayılanı **İzin yok** olan tek alan paylaşımdır. Bu araçlar yalnızca sizin
-makinenizden erişilebilen bir siteyi açık internete çıkarır — üstelik tünelin kendisinde
-parola yoktur — bu yüzden kapalı gelir, siz açarsınız.
+makinenizden erişilebilen bir siteyi açık internete çıkarır — siz istemedikçe parola da
+sorulmaz — bu yüzden kapalı gelir, siz açarsınız.
 
 ### Alan bazlı izinler
 
