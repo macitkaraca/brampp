@@ -24,14 +24,14 @@ final class TunnelManager: BaseManager {
 
     /// Adresin log dosyasında belirmesi için beklenecek süre.
     static let urlTimeout: TimeInterval = 30
-    /// Adres alındıktan sonra DNS'in yayılması için beklenecek süre.
-    static let dnsTimeout: TimeInterval = 45
+    /// `.starting` bundan uzun sürdüyse başlatma akışı bitmiş, kayıt takılı kalmıştır.
+    static let startLimit = urlTimeout + 15
 
     var activeCount: Int { tunnels.values.filter(\.isLive).count }
 
     /// "Durdurulacak bir şey var mı?" — `activeCount` bu soruyu YANITLAMAZ.
     ///
-    /// Adresi henüz gelmemiş bir paylaşım (`.starting`) 45 saniyeye kadar sürebiliyor ve
+    /// Adresi henüz gelmemiş bir paylaşım (`.starting`) yarım dakika sürebiliyor ve
     /// o süre boyunca `isLive` false olduğu için "tümünü durdur" düğmesi görünmüyordu:
     /// kullanıcı, tam da beklemekten vazgeçtiği anda iptal edemiyordu. `.failed` kayıtlar
     /// ise sayılmaz — onlarda durdurulacak bir süreç zaten yok.
@@ -182,12 +182,22 @@ final class TunnelManager: BaseManager {
         case webServerDown(String)
         /// Node.js/Python/.NET arka plan uygulaması çalışmıyor → ters vekil 502 döner
         case appDown
+        /// Parola kuralı yürürlüğe girmedi — site parolasız açılacağına hiç açılmaz
+        case passwordFailed
+        /// Sitenin kendi parola ayarı paylaşım parolasıyla çakışıyor. `asksEveryone`: herkese soruyor, parolasız paylaşılsa
+        /// da korunur. Değilse bu Mac'i muaf tutuyordur; tünel de bu Mac'ten bağlandığı için ziyaretçi de muaf olurdu.
+        case ownPassword(asksEveryone: Bool)
+        /// Cloudflare adres vermedi (çoğu kez art arda çok paylaşım açıldığı için)
+        case noAddress
 
         var logKey: String {
             switch self {
             case .domainDisabled: return "log.tunnel.blockDisabled"
             case .webServerDown:  return "log.tunnel.blockWebServer"
             case .appDown:        return "log.tunnel.blockApp"
+            case .passwordFailed: return "log.tunnel.blockPassword"
+            case .ownPassword:    return "log.tunnel.blockOwnPassword"
+            case .noAddress:      return "log.tunnel.urlTimeout"
             }
         }
 
@@ -235,6 +245,8 @@ final class TunnelManager: BaseManager {
         case outOfRange
         case reservedService(String)
         case notListening
+        /// Port açık ama Cloudflare adres vermedi
+        case noAddress
     }
 
     static func portRefusal(port: Int, isListening: Bool) -> PortRefusal? {
@@ -279,7 +291,7 @@ final class TunnelManager: BaseManager {
         case alreadyLive
         /// Başka bir başlatma akışı sürüyor — İKİNCİ süreç doğurulmaz
         case inProgress
-        /// `.starting` kaydı adres + DNS beklemesinin TOPLAMINI aştı: o akış çoktan
+        /// `.starting` kaydı `startLimit`i aştı: o akış çoktan
         /// bitmiş, kayıt takılı kalmış. Yeniden denemeden önce eski süreç kapatılır.
         case stale
     }
@@ -289,12 +301,64 @@ final class TunnelManager: BaseManager {
         if existing.isLive { return .alreadyLive }
         // `.failed` kayıt yeniden denemeyi engellemez — zaten durdurulacak süreci yok.
         guard existing.state == .starting else { return nil }
-        return now.timeIntervalSince(existing.startedAt) > urlTimeout + dnsTimeout
-             ? .stale : .inProgress
+        return now.timeIntervalSince(existing.startedAt) > startLimit ? .stale : .inProgress
     }
 
+    /// Parola kuralını web sunucusuna yazar — AppState, `DomainManager.applyShareRules`e bağlar.
+    var applyShareRules: ((WebServer, () -> [ShareRule]) async -> Bool)?
+
+    /// Açık paylaşımların parola kurallarını web sunucusuyla eşitler.
+    private func syncShareRules(_ server: WebServer) async -> Bool {
+        let rules = { self.tunnels.values.compactMap(\.rule).filter { $0.domain.webServer == server }.sorted { $0.domain.name < $1.domain.name } }
+        return await applyShareRules?(server, rules) ?? rules().isEmpty
+    }
+
+    /// Açılışta: önceki oturumdan kalan parola kurallarını kaldırır.
+    func clearShareRules() async {
+        for server in WebServer.allCases { _ = await syncShareRules(server) }
+        let used = Set(tunnels.values.compactMap(\.rule?.file))       // açılış sürerken başlamış paylaşım olabilir
+        for file in FileHelper.contentsOfDirectory(PathConfig.tunnels).map({ "\(PathConfig.tunnels)/\($0)" })
+            where file.hasSuffix(".htpasswd") && !used.contains(file) {
+            FileHelper.remove(file)
+        }
+    }
+
+    /// Parolayı yürürlüğe koyar ve tünelden gelmiş gibi iki isteğin yanıtını GÖRÜR: parolasız olana tarayıcı parolası
+    /// sorulmalı, doğru parolayla gelen girebilmeli. Uygulamanın kendi 401'i (`Basic` istemeyen) parola sayılmaz.
+    private func protect(_ rule: ShareRule) async -> ShareBlock? {
+        // apr1: Apache ile macOS'taki Nginx'in ikisi de okur (bcrypt'i Nginx okuyamaz). Parola argümanla verilmez:
+        // süreç listesinde görünürdü.
+        let hash = await Shell.runAsync("/usr/bin/openssl", arguments: ["passwd", "-apr1", "-stdin"], timeout: 10,
+                                        input: .data(Data((rule.password + "\n").utf8)))
+        FileHelper.createDirectory(PathConfig.tunnels)
+        guard hash.isSuccess, hash.output.hasPrefix("$apr1$"),
+              FileHelper.write("\(rule.user):\(hash.output)\n", to: rule.file),
+              await syncShareRules(rule.domain.webServer) else { return .passwordFailed }
+        let name = rule.domain.name
+        let port = rule.domain.sslEnabled ? WebServerPorts.httpsPort(for: rule.domain.webServer) : WebServerPorts.httpPort(for: rule.domain.webServer)
+        func status(_ headers: [String]) async -> String {
+            await Shell.runAsync("/usr/bin/curl", arguments: [
+                "-sk", "-o", "/dev/null", "-w", "%{http_code} %header{www-authenticate}", "--max-time", "5", "-H", "@-",
+                "--connect-to", "::127.0.0.1:\(port)", "\(rule.domain.sslEnabled ? "https" : "http")://\(name):\(port)/"], timeout: 8,
+                input: .data(Data(headers.joined(separator: "\n").utf8))).output
+        }
+        let visitor = "Cf-Ray: brampp", login = Data("\(rule.user):\(rule.password)".utf8).base64EncodedString()
+        for _ in 0..<10 {
+            if await status([visitor]).hasPrefix("401 Basic") {
+                let guest = await status([visitor, "Authorization: Basic \(login)"]), local = await status([])
+                if guest.hasPrefix("401 Basic") { return .ownPassword(asksEveryone: local.hasPrefix("401 Basic")) }
+                // Yalnız doğru parolayla 500: .htaccess'teki parola dosyası bu Mac'te yok.
+                return guest.hasPrefix("500") && !local.hasPrefix("500") ? .ownPassword(asksEveryone: false) : nil
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
+        return .passwordFailed
+    }
+
+    /// - Parameter password: `nil`: adresi bilen herkes girer.
     @discardableResult
-    func start(domain: Domain) async -> Bool {
+    func start(domain: Domain, password: String? = nil) async -> Bool {
+        lastBlock = nil         // önceki sitenin nedeni bunun nedeni gibi görünmesin
         guard Self.isCloudflaredInstalled else {
             log(key: "log.tunnel.notInstalled", type: .error)
             return false
@@ -321,79 +385,118 @@ final class TunnelManager: BaseManager {
         //
         // `startedAt` aynı zamanda bu kaydın KUŞAK JETONUDUR (bkz. `markDead`) —
         // aşağıda kayıt yeniden kurulmaz, alanları güncellenir.
+        let startedAt = Date()
         tunnels[domain.name] = Tunnel(domainName: domain.name,
                                       origin: Self.origin(for: domain),
                                       publicURL: nil, pid: nil,
-                                      startedAt: Date(), state: .starting)
+                                      startedAt: startedAt, state: .starting)
 
         // Çalışmayan siteyi paylaşmak ziyaretçiye boş bir adres verir; engelle.
-        if let block = await Self.shareBlockReason(for: domain) {
+        let reason = await Self.shareBlockReason(for: domain)
+        guard isCurrent(domain.name, startedAt) else { return false }       // iptal edildi: kayıt artık başkasının olabilir
+        if let block = reason {
             tunnels.removeValue(forKey: domain.name)
             log(key: block.logKey, args: [domain.name] + block.logArgs, type: .error)
             lastBlock = block
             return false
         }
-        lastBlock = nil
 
+        // Parola tünelden ÖNCE yürürlüğe girer. Parolasız paylaşımda da eşitlenir: eski kural kalmış olabilir.
+        let failure: ShareBlock?
+        if let password {
+            let rule = ShareRule(domain: domain, user: Localizer.shared.t("share.user"), password: password)
+            tunnels[domain.name]?.rule = rule
+            failure = await protect(rule)
+        } else {
+            failure = await syncShareRules(domain.webServer) ? nil : .passwordFailed
+        }
+        guard isCurrent(domain.name, startedAt) else {      // iptal edildi: yazdığımız kural geride kalmasın
+            if password != nil { await dropRule(domain) }
+            return false
+        }
+        if let failure {
+            tunnels.removeValue(forKey: domain.name)
+            await dropRule(domain)
+            log(key: failure.logKey, args: [domain.name], type: .error)
+            lastBlock = failure
+            return false
+        }
+        return await launch(domain.name, startedAt, Self.buildCommand(for: domain))
+    }
+
+    /// Paylaşımı biten sitenin parola kuralını ve dosyasını kaldırır. Önce kural: dosyası silinmiş kural 500 verir.
+    /// Site bu arada yeniden parolayla açıldıysa ikisi de onundur, dokunulmaz.
+    private func dropRule(_ domain: Domain) async {
+        _ = await syncShareRules(domain.webServer)
+        if tunnels[domain.name]?.rule == nil { FileHelper.remove(PathConfig.tunnelPassword(domain: domain.name)) }
+    }
+
+    /// cloudflared'i başlatır, adresi bekler. DNS beklenmez: onu `watchDNS` izler.
+    private func launch(_ key: String, _ startedAt: Date, _ cmd: String) async -> Bool {
+        guard isCurrent(key, startedAt) else { return false }
         _ = FileHelper.createDirectory(PathConfig.tunnels)
         // Eski log SİLİNİR: bir önceki oturumun adresi dosyada duruyorsa yeni tünelin
         // adresi sanılır ve kullanıcıya ölü bir bağlantı gösterilirdi.
-        _ = FileHelper.remove(PathConfig.tunnelLog(domain: domain.name))
-
-        let pidFile = PathConfig.tunnelPid(domain: domain.name)
-        let cmd = Self.buildCommand(for: domain)
-        log(key: "log.tunnel.starting", args: [domain.name], type: .command)
+        _ = FileHelper.remove(PathConfig.tunnelLog(domain: key))
+        log(key: "log.tunnel.starting", args: [key], type: .command)
 
         // nohup + arka plan: cloudflared uzun ömürlüdür, kabuk çağrısını bloklamamalı.
-        let launch = "nohup \(cmd) >/dev/null 2>&1 & echo $!"
-        let r = await Shell.bashAsync(launch)
+        let r = await Shell.bashAsync("nohup \(cmd) >/dev/null 2>&1 & echo $!")
         guard r.isSuccess,
               let pid = Int(r.output.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            tunnels[domain.name]?.state = .failed("cloudflared başlatılamadı")
-            log(key: "log.tunnel.startFailed", args: [domain.name], type: .error)
+            let rule = tunnels[key]?.rule
+            tunnels[key]?.rule = nil
+            tunnels[key]?.state = .failed("cloudflared başlatılamadı")
+            log(key: "log.tunnel.startFailed", args: [key], type: .error)
+            if let rule { await dropRule(rule.domain) }
             return false
         }
-        _ = FileHelper.write("\(pid)", to: pidFile)
-        tunnels[domain.name]?.pid = pid
+        // Süreç doğarken iptal edildiyse `stop` onu göremedi: burada kapatılmazsa internete açık kalır.
+        guard isCurrent(key, startedAt) else {
+            try? await Task.sleep(for: .milliseconds(300))      // kabuk henüz cloudflared'e dönüşmemiş olabilir
+            _ = await Self.terminate(pid: pid)
+            return false
+        }
+        _ = FileHelper.write("\(pid)", to: PathConfig.tunnelPid(domain: key))
+        tunnels[key]?.pid = pid
         // Sahiplik kaydı: açılış toparlaması bu PID'e DOKUNMAZ, çıkış kapatması ise
         // YALNIZCA bu kayıttakileri hedefler.
-        Self.rememberOwned(pid, key: domain.name)
+        Self.rememberOwned(pid, key: key)
 
-        guard let url = await waitForURL(domain: domain.name) else {
-            // `.failed` DURUM ÖNCE yazılır: `stop` kaydı sözlükten siler, sonrasındaki
-            // isteğe bağlı zincir hiçbir yere düşmezdi (ölü koduydu). Kaydı geri koymak
-            // yerine durumu önden yazıp silinmesine izin veriyoruz — arayüzün gösterecek
-            // bir şeyi yok, konsol satırı nedeni zaten söylüyor.
-            tunnels[domain.name]?.state = .failed("adres alınamadı")
-            await stop(domainName: domain.name)
-            log(key: "log.tunnel.urlTimeout", args: [domain.name], type: .error)
+        guard let url = await waitForURL(key, startedAt) else {
+            guard isCurrent(key, startedAt) else { return false }   // iptal edildi, hata değil
+            await stop(domainName: key)
+            log(key: "log.tunnel.urlTimeout", args: [key], type: .error)
+            lastBlock = .noAddress
+            lastPortRefusal = .noAddress
             return false
         }
-
-        // Adres logda belirdiği AN kullanılabilir değil: DNS kaydının yayılması
-        // ölçümde ~6 saniye daha sürüyor. Kullanıcıya erken verirsek tarayıcı adı
-        // henüz yokken sorgular ve macOS çözümleyicisi sonucu ÖNBELLEĞE ALIR —
-        // kayıt sonradan gelse bile ERR_NAME_NOT_RESOLVED almaya devam eder.
-        // Bu yüzden adres, çözülebilir olana kadar gösterilmez.
-        await waitUntilResolvable(url: url)
-
-        tunnels[domain.name]?.publicURL = url
-        tunnels[domain.name]?.state = .active
+        tunnels[key]?.publicURL = url
+        tunnels[key]?.state = .active
         // Bu satır KASITLI olarak belirgin: makinenin internete açıldığı, kullanıcı
         // ekrana bakmasa bile konsolda iz bırakmalı.
-        log(key: "log.tunnel.live", args: [domain.name, url], type: .success)
+        log(key: "log.tunnel.live", args: [key, url], type: .success)
+        Task { await watchDNS(key, host: String(url.dropFirst("https://".count)), startedAt) }
         return true
     }
 
-    /// Adres log dosyasında belirene kadar bekler.
-    private func waitForURL(domain: String) async -> String? {
+    /// Kayıt hâlâ BU paylaşımın mı? İptal edilmiş ya da yeniden başlatılmış olabilir.
+    private func isCurrent(_ key: String, _ startedAt: Date) -> Bool { tunnels[key]?.startedAt == startedAt }
+
+    /// Adresi DNS'te izlenmeye değer mi? cloudflared ölünce kayıt durur ama adres bir daha yayımlanmaz.
+    private func isWatched(_ key: String, _ startedAt: Date) -> Bool {
+        isCurrent(key, startedAt) && tunnels[key]?.isLive == true
+    }
+
+    /// Adres log dosyasında belirene kadar bekler. İptal edilirse ya da cloudflared kapanırsa beklemeyi bırakır.
+    private func waitForURL(_ key: String, _ startedAt: Date) async -> String? {
         let deadline = Date().addingTimeInterval(Self.urlTimeout)
-        let path = PathConfig.tunnelLog(domain: domain)
-        while Date() < deadline {
-            if let text = FileHelper.readString(path),
+        while Date() < deadline, isCurrent(key, startedAt), let pid = tunnels[key]?.pid {
+            if let text = FileHelper.readString(PathConfig.tunnelLog(domain: key)),
                let url = Self.parsePublicURL(from: text) {
                 return url
             }
+            guard NativeProcessManager.isAlive(pid) else { return nil }
             try? await Task.sleep(nanoseconds: 400_000_000)
         }
         return nil
@@ -412,6 +515,7 @@ final class TunnelManager: BaseManager {
     /// olması; `--http-host-header` verilmez çünkü eşleşecek bir vhost yoktur.
     @discardableResult
     func startPort(_ port: Int) async -> Bool {
+        lastPortRefusal = nil
         guard Self.isCloudflaredInstalled else {
             log(key: "log.tunnel.notInstalled", type: .error)
             return false
@@ -432,8 +536,9 @@ final class TunnelManager: BaseManager {
             break
         }
         // Yer tutucu kayıt İLK `await`ten önce (bkz. `start`).
+        let startedAt = Date()
         tunnels[key] = Tunnel(domainName: key, origin: "http://127.0.0.1:\(port)",
-                              publicURL: nil, pid: nil, startedAt: Date(), state: .starting)
+                              publicURL: nil, pid: nil, startedAt: startedAt, state: .starting)
 
         let listening = await Shell.isPortOpenFast(port)
         if let refusal = Self.portRefusal(port: port, isListening: listening) {
@@ -445,156 +550,93 @@ final class TunnelManager: BaseManager {
                 log(key: "log.tunnel.portReserved", args: ["\(port)", name], type: .error)
             case .notListening:
                 log(key: "log.tunnel.portClosed", args: ["\(port)"], type: .error)
+            case .noAddress:
+                break       // önkoşul değil, `launch` bildirir
             }
             lastPortRefusal = refusal
             return false
         }
-        lastPortRefusal = nil
-
-        _ = FileHelper.createDirectory(PathConfig.tunnels)
-        let logPath = PathConfig.tunnelLog(domain: key)
-        _ = FileHelper.remove(logPath)
-
-        let origin = "http://127.0.0.1:\(port)"
-        let cmd = [
+        return await launch(key, startedAt, [
             Shell.quote(PathConfig.cloudflared), "tunnel",
-            "--url", Shell.quote(origin),
-            "--logfile", Shell.quote(logPath),
+            "--url", Shell.quote("http://127.0.0.1:\(port)"),
+            "--logfile", Shell.quote(PathConfig.tunnelLog(domain: key)),
             "--loglevel", "info", "--metrics", "127.0.0.1:0",
-        ].joined(separator: " ")
-
-        log(key: "log.tunnel.starting", args: [key], type: .command)
-
-        let r = await Shell.bashAsync("nohup \(cmd) >/dev/null 2>&1 & echo $!")
-        guard r.isSuccess,
-              let pid = Int(r.output.trimmingCharacters(in: .whitespacesAndNewlines)) else {
-            tunnels[key]?.state = .failed("cloudflared başlatılamadı")
-            log(key: "log.tunnel.startFailed", args: [key], type: .error)
-            return false
-        }
-        _ = FileHelper.write("\(pid)", to: PathConfig.tunnelPid(domain: key))
-        tunnels[key]?.pid = pid
-        Self.rememberOwned(pid, key: key)
-
-        guard let url = await waitForURL(domain: key) else {
-            await stop(domainName: key)
-            log(key: "log.tunnel.urlTimeout", args: [key], type: .error)
-            return false
-        }
-        await waitUntilResolvable(url: url)
-        tunnels[key]?.publicURL = url
-        tunnels[key]?.state = .active
-        log(key: "log.tunnel.live", args: [key, url], type: .success)
-        return true
+        ].joined(separator: " "))
     }
 
-    /// Adres TARAYICININ kullandığı çözümleyiciyle çözülene kadar bekler.
+    // MARK: - DNS
+
+    /// `trycloudflare.com`un yetkili sunucusu. Değişirse soruyu geri çevirir (`.unreachable`).
+    nonisolated static let authority = "kevin.ns.cloudflare.com"
+
+    enum DNSAnswer { case found, missing, unreachable }
+
+    /// DNS sorgusu ve iki soru arasındaki bekleme — testler sahtesini koyar.
+    var lookup: (_ host: String, _ server: String) async -> DNSAnswer = { await TunnelManager.lookup($0, $1) }
+    var dnsPause: Duration = .seconds(3)
+
+    /// Cloudflare adresi verdiğinde ad DNS'te henüz YOKTUR; yazması saniyeler, yoğun saatlerde dakikalar
+    /// sürer. Adres bu yüzden beklenmeden gösterilir, durumu burada izlenir.
     ///
-    /// `dig` ile denetlemek yetmiyordu: `dig` `/etc/resolv.conf`'taki sunucuya doğrudan
-    /// sorar, tarayıcı ise sistem çözümleyicisini kullanır ve ikisi farklı sonuç
-    /// verebilir. Ölçüm: taze bir tünel adını Google DNS 6 denemede 1 kez, Cloudflare'in
-    /// kendi çözümleyicisi 6/6 yanıtladı — yani adres gerçekten vardır ama kullanıcının
-    /// DNS'i onu henüz görmüyordur.
-    ///
-    /// Bu yüzden `getaddrinfo` kullanılır: tarayıcı neyi görüyorsa o. Süre dolarsa adres
-    /// yine verilir ama nedeni ve çözümü konsola yazılır — kullanıcı çıplak bir
-    /// ERR_NAME_NOT_RESOLVED yerine ne olduğunu bilir.
-    /// Ad KENARDA göründükten sonra sistem çözümleyicisine tanınan ek süre.
-    ///
-    /// Kısa olması gerekiyor: kenar adı biliyorsa gecikme artık Cloudflare'de değil,
-    /// kullanıcının çözümleyicisindedir ve o çözümleyici çoğu zaman dakikalarca
-    /// gelmez. Ölçüm: 8.8.8.8 taze bir trycloudflare adını 6 denemede 1 kez yanıtladı,
-    /// 1.1.1.1 altıda altı. Bu süreyi 45 saniye beklemek, hiç gelmeyecek bir cevabı
-    /// beklemektir.
-    static let systemGrace: TimeInterval = 6
-
-    /// Beklemenin nasıl biteceği — SAF karar, testten geçebilsin diye ayrıldı.
-    enum WaitVerdict: Equatable {
-        /// Bu Mac adı çözebiliyor: adres gerçekten kullanılabilir.
-        case ready
-        case keepWaiting
-        /// Ad var ama BU Mac göremiyor. Adres yine verilir, uyarıyla — saklamak
-        /// kullanıcıya yardım etmez, çünkü telefonundan ya da başka bir ağdan açılır.
-        case handOverWithWarning
-    }
-
-    static func waitVerdict(systemResolves: Bool, now: Date, deadline: Date,
-                            edgeSeenAt: Date?,
-                            grace: TimeInterval = TunnelManager.systemGrace) -> WaitVerdict {
-        if systemResolves { return .ready }
-        if now >= deadline { return .handOverWithWarning }
-        // Kenar adı gördüyse geri sayım ORADAN başlar; toplam zaman aşımının kalanını
-        // beklemenin bir karşılığı yok.
-        if let edgeSeenAt, now.timeIntervalSince(edgeSeenAt) >= grace { return .handOverWithWarning }
-        return .keepWaiting
-    }
-
-    /// `dig +short` çıktısı gerçekten bir kayıt döndürdü mü? SAF.
-    ///
-    /// Boş çıktı "yok" demektir; `;` ile başlayan satırlar dig'in kendi notlarıdır ve
-    /// adres sayılmaz — sayılsaydı bir zaman aşımı uyarısı "ad bulundu" olarak okunurdu.
-    nonisolated static func digFoundAddress(in output: String) -> Bool {
-        output.split(separator: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .contains { !$0.isEmpty && !$0.hasPrefix(";") }
-    }
-
-    /// Adı Cloudflare'in KENDİ çözümleyicisine sorar.
-    ///
-    /// Bu, `systemCanResolve`in YERİNE geçmez — yanında durur. Tarayıcı `getaddrinfo`
-    /// kullanır; 1.1.1.1'in cevabına bakıp "hazır" demek, kullanıcının açamayacağı bir
-    /// bağlantı vermek olurdu (ölçüldü: kenar 0,02 sn'de çözdü, aynı anda sistem
-    /// çözümleyicisi aynı adı hiç çözemedi). Buradaki tek işi, beklemenin ARTIK
-    /// anlamsız olduğunu erken söylemek.
-    /// Kenar sorgusunun ÜÇ sonucu olur; ikisi karıştırılırsa bedeli her turda ödenir.
-    enum EdgeProbe: Equatable {
-        /// Ad kenarda var.
-        case sighted
-        /// Kenar cevap verdi ama ad yok — tünel gerçekten hazır değil.
-        case absent
-        /// Soru SORULAMADI: dig yok, 1.1.1.1 engelli ya da zaman aşımı. Bir daha
-        /// sorulmaz — engelli bir ağda her tur 2 saniye kaybettirirdi.
-        case unusable
-    }
-
-    nonisolated static func edgeCanResolve(_ host: String) async -> EdgeProbe {
-        let r = await Shell.runAsync("/usr/bin/dig", arguments: [
-            "+short", "+time=2", "+tries=1", "@1.1.1.1", host, "A",
-        ], timeout: 6)
-        guard r.isSuccess else { return .unusable }
-        return Self.digFoundAddress(in: r.output) ? .sighted : .absent
-    }
-
-    private func waitUntilResolvable(url: String,
-                                     timeout: TimeInterval = TunnelManager.dnsTimeout) async {
-        let host = url.replacingOccurrences(of: "https://", with: "")
-                      .replacingOccurrences(of: "http://", with: "")
-        guard !host.isEmpty else { return }
-        let deadline = Date().addingTimeInterval(timeout)
-        var edgeSeenAt: Date?
-        /// Kenar sorusu SORULABİLİR mi? Bir kez "sorulamaz" cevabı alındıysa bir daha
-        /// denenmez: dig'in olmadığı ya da 1.1.1.1'in engellendiği bir ağda her tur
-        /// zaman aşımını baştan ödemek, beklemeyi kısaltmak için eklenen sorgunun
-        /// beklemeyi UZATMASI olurdu.
-        var edgeAskable = true
-
-        while true {
-            let resolves = await Self.systemCanResolve(host)
-            if !resolves, edgeSeenAt == nil, edgeAskable {
-                switch await Self.edgeCanResolve(host) {
-                case .sighted:  edgeSeenAt = Date()
-                case .absent:   break
-                case .unusable: edgeAskable = false
-                }
+    /// Önce YALNIZCA yetkili sunucuya sorulur. Ad yokken başka bir DNS'e (bu Mac'inki dâhil) sormak
+    /// "yok" yanıtını 60 saniye önbelleğe aldırır: ad yazılsa bile o süre görünmez.
+    func watchDNS(_ key: String, host: String, _ startedAt: Date) async {
+        var silent = 0
+        while isWatched(key, startedAt), silent < 5 {
+            switch await lookup(host, Self.authority) {
+            case .found:       markPublished(key, startedAt); silent = 5
+            case .missing:     silent = 0
+            case .unreachable: silent += 1      // engelli ağ: adresi gören ilk DNS haber verir
             }
-            switch Self.waitVerdict(systemResolves: resolves, now: Date(),
-                                    deadline: deadline, edgeSeenAt: edgeSeenAt) {
-            case .ready:               return
-            case .handOverWithWarning: log(key: "log.tunnel.dnsSlow", args: [host], type: .warning)
-                                       return
-            case .keepWaiting:         try? await Task.sleep(nanoseconds: 900_000_000)
+            if silent < 5 { try? await Task.sleep(for: dnsPause) }
+        }
+        await withTaskGroup(of: Void.self) { group in
+            for server in DNSServer.allCases {
+                group.addTask { await self.ask(server, key, host: host, startedAt) }
             }
         }
+    }
+
+    /// Bir DNS'e, adresi görene kadar sorar. Adres yayımlandıktan sonra 30 soruda (90 saniye) göremezse
+    /// vazgeçer: "yok" yanıtı en çok 60 saniye saklanır.
+    private func ask(_ server: DNSServer, _ key: String, host: String, _ startedAt: Date) async {
+        var misses = 0
+        while isWatched(key, startedAt) {
+            if await lookup(host, server.rawValue) == .found {
+                guard isWatched(key, startedAt) else { return }
+                tunnels[key]?.dns[server] = true
+                return markPublished(key, startedAt)
+            }
+            if tunnels[key]?.isPublished == true { misses += 1 }
+            if misses == 30, isWatched(key, startedAt) {
+                tunnels[key]?.dns[server] = false
+                if server == .thisMac { log(key: "log.tunnel.dnsSlow", args: [host], type: .warning) }
+                return
+            }
+            try? await Task.sleep(for: dnsPause)
+        }
+    }
+
+    private func markPublished(_ key: String, _ startedAt: Date) {
+        guard isWatched(key, startedAt), let t = tunnels[key], !t.isPublished, let url = t.publicURL else { return }
+        tunnels[key]?.isPublished = true
+        log(key: "log.tunnel.published", args: [key, url], type: .success)
+        let loc = Localizer.shared
+        notify(title: loc.t("share.ready.title"), body: String(format: loc.t("share.ready.body"), key))
+    }
+
+    /// Boş `server`: tarayıcının kullandığı çözümleyici. `dig` ona sormaz, farklı yanıt alabilir.
+    nonisolated static func lookup(_ host: String, _ server: String) async -> DNSAnswer {
+        guard !server.isEmpty else { return await systemCanResolve(host) ? .found : .missing }
+        return answer(in: await Shell.runAsync("/usr/bin/dig", arguments: [
+            "+noall", "+comments", "+answer", "+time=2", "+tries=1", "@\(server)", host, "A",
+        ], timeout: 6).output)
+    }
+
+    /// `dig` çıktısındaki yanıt — SAF. Zaman aşımı ve geri çevrilen soru "yok" DEĞİLDİR.
+    nonisolated static func answer(in output: String) -> DNSAnswer {
+        if output.range(of: #"\sIN\s+A\s+\d"#, options: .regularExpression) != nil { return .found }
+        return output.contains("status: NXDOMAIN") || output.contains("status: NOERROR") ? .missing : .unreachable
     }
 
     /// `getaddrinfo` — tarayıcı ve curl ile AYNI yol. Ana iş parçacığını bloklamamak
@@ -729,8 +771,11 @@ final class TunnelManager: BaseManager {
         // dosyası bırakıyor, o dosya da `pruneStrandedLogs`a log'u "hâlâ bir tünele
         // ait" diye gösterip sonsuza dek biriktiriyordu.
         _ = FileHelper.remove(pidFile)
-        tunnels.removeValue(forKey: domainName)
+        let rule = tunnels.removeValue(forKey: domainName)?.rule
         log(key: "log.tunnel.stopped", args: [domainName], type: .info)
+        // BEKLENMEZ: ayar kilidi saniyelerce dolu olabilir. "Tümünü durdur" o sürede öbür adresleri açık bırakır,
+        // paylaşım penceresi de yeniden "Paylaşımı başlat" ekranını gösterirdi.
+        if let rule { Task { await dropRule(rule.domain) } }
         return true
     }
 
@@ -785,9 +830,9 @@ final class TunnelManager: BaseManager {
             if case .failed = t.state { continue }   // zaten ölü işaretli
             guard let pid = t.pid else {
                 // Henüz PID yazılmamış `.starting` kaydı: `start` akışı sürüyor olabilir.
-                // Adres + DNS beklemesinin TOPLAMINI aşmışsa o akış çoktan bitmiştir ve
-                // kayıt takılı kalmıştır — sonsuza kadar "başlatılıyor" göstermesin.
-                if now.timeIntervalSince(t.startedAt) > urlTimeout + dnsTimeout {
+                // `startLimit`i aşmışsa o akış çoktan bitmiştir ve kayıt takılı kalmıştır —
+                // sonsuza kadar "başlatılıyor" göstermesin.
+                if now.timeIntervalSince(t.startedAt) > startLimit {
                     dead.insert(name)
                 }
                 continue
@@ -874,11 +919,15 @@ final class TunnelManager: BaseManager {
         // geri dönüştürülmüş bir numaraya sinyal göndermeye çalışırdı.
         _ = FileHelper.remove(PathConfig.tunnelPid(domain: name))
         // Log dosyası KASITLI olarak bırakılır: tünelin neden öldüğü yalnızca orada yazar.
+        let rule = t.rule
         t.pid = nil
         t.publicURL = nil
+        t.isPublished = false
+        t.rule = nil
         t.state = .failed("süreç yok")
         tunnels[name] = t
         log(key: "log.tunnel.died", args: [name], type: .warning)
+        if let rule { Task { await dropRule(rule.domain) } }
     }
 
 

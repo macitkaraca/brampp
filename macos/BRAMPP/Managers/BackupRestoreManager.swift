@@ -273,7 +273,9 @@ class BackupRestoreManager: BaseManager {
         }
         var restored = 0
         var failed   = 0
-        for case let rel as String in en {
+        // BRAMPP'ın ortak kuralları (`PathConfig.apacheRules`, `shareRules`) yedekten GELMEZ: eskisi, o anda parolayla
+        // paylaşılan sitenin kuralını siler ve site internete parolasız kalırdı.
+        for case let rel as String in en where !rel.hasPrefix("000-brampp") {
             let src = "\(source)/\(rel)", dst = "\(dest)/\(rel)"
             var srcIsDir: ObjCBool = false
             FileManager.default.fileExists(atPath: src, isDirectory: &srcIsDir)

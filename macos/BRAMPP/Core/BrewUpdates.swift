@@ -50,17 +50,20 @@ enum BrewUpdates {
         var packages: [Package] = []
         /// Hazır paketi olmayan, bu Mac'te derlenecek formüller.
         var builtFromSource: [String] = []
+        /// İstenenlere bağlı olduğu için yükselecekler. brew bunların KENDİ bağımlılıklarını yazmaz, yükseltirken değiştirir.
+        var dependents: [String] = []
     }
 
     /// `brew upgrade --dry-run` çıktısı: `==> Would upgrade 3 dependencies:` başlığının altında
     /// `xz  5.8.4 -> 5.8.5 (300KB)`, yeni gelecek paketlerde `libfoo 1.2 (300KB)`. Aynı biçimde
     /// başlayan `==> Would run `brew cleanup`…` paket listesi DEĞİLDİR.
     static func parsePreview(_ output: String) -> Preview {
-        enum Section { case changes, source, none }
+        enum Section { case changes, dependents, source, none }
         var preview = Preview(), section = Section.none
         for line in output.components(separatedBy: .newlines) {
             if line.hasPrefix("==> ") {
-                section = line.hasPrefix("==> Would upgrade ") || line.hasPrefix("==> Would install ") ? .changes
+                section = line.hasPrefix("==> Would upgrade ") || line.hasPrefix("==> Would install ")
+                    ? (line.range(of: #" dependents?\b"#, options: .regularExpression) != nil ? .dependents : .changes)
                     : line.hasSuffix("from source") ? .source : .none
                 continue
             }
@@ -69,7 +72,8 @@ enum BrewUpdates {
             switch section {
             case .none: break
             case .source: preview.builtFromSource.append(name)
-            case .changes:
+            case .changes, .dependents:
+                if section == .dependents, words.count > 1, !preview.dependents.contains(name) { preview.dependents.append(name) }
                 guard words.count > 1, !preview.packages.contains(where: { $0.name == name }) else { continue }
                 if let arrow = words.firstIndex(of: "->"), arrow > 1, words.count > arrow + 1 {
                     preview.packages.append(Package(name: name, current: words[1..<arrow].joined(separator: " "),
@@ -195,8 +199,22 @@ enum BrewUpdates {
         /// Yeniden başlatılacak çalışan hizmetlerin adları.
         var restarts: [String] = []
         var includesMariaDB = false
+        /// İstenmediği hâlde `names`e eklenenlerin ekrandaki adları: kullandıkları kütüphane değişiyor, yükseltilmezlerse açılmazlar.
+        var added: [String] = []
+        /// Açılamaz hâle gelecek ama yükseltilemeyenler.
+        var casualties: [Casualty] = []
+        /// Değişecek kütüphaneleri kullanan ama yeni paket okunamadığı için etkilenip etkilenmeyeceği bilinemeyenler.
+        var unverified: [String] = []
         /// Varsa yükseltme BAŞLATILAMAZ.
         var obstacle: Obstacle?
+    }
+
+    struct Casualty: Equatable {
+        let name: String
+        /// Yenisi var ama kullanıcı sabitlemiş (`brew pin`); `false`: yenisi yok.
+        let isPinned: Bool
+        /// Bu paketi kullandığı için onunla birlikte açılamaz olacak hizmetler.
+        var services: [String] = []
     }
 
     enum Obstacle: Equatable {
@@ -204,5 +222,7 @@ enum BrewUpdates {
         /// `service` bu paketten çalışıyor ve sürümü ortadan kalkacak; `command` onu kendi paketine geçirir.
         case replaces(service: String, package: String, version: String, command: String)
         case mariaDBUnreachable(String)
+        /// Gereken bir paket sabitlenmiş (`brew pin`). brew onu isteyen paketi yükseltmez ama öbürlerini yükseltir: yarım kalırdı.
+        case pinned(String)
     }
 }

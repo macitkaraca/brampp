@@ -537,6 +537,8 @@ final class MCPServer: ObservableObject {
     /// Motor seçimi yapılan veritabanı araçlarında kabul edilen değerler.
     private static let dbEngines = ["mysql", "postgres"]
 
+    private static let http2Note = "Bir Apache sitesinde ilk açılışında Apache event kipine geçer ve bir kez yeniden başlar (açık bağlantılar kopar)."
+
     private static func toolSpecs() -> [ToolSpec] {
         let nameOnly: [String: Any] = ["name": property("string", "Alan adı")]
 
@@ -546,17 +548,27 @@ final class MCPServer: ObservableObject {
                                  allowed: ["php", "nodejs", "python", "dotnet", "static"]),
             "web_server": property("string", "Varsayılan: apache", allowed: ["apache", "nginx"]),
             "port": property("integer", "Backend portu (nodejs/python/dotnet). Belirtilmezse boş bir port atanır."),
-            "ssl": property("boolean", "HTTPS sertifikası üret — varsayılan: true")
+            "ssl": property("boolean", "HTTPS sertifikası üret — varsayılan: true"),
+            "http2": property("boolean", "HTTP/2'yi aç — varsayılan: false. " + http2Note)
         ]
         let updateProperties: [String: Any] = [
             "name": property("string", "Güncellenecek alan adı"),
-            "php_version": property("string", "Yalnızca PHP domainlerinde",
+            "php_version": property("string", "Yalnızca PHP domainlerinde. Siteye özel PHP sınırı varsa değişiklik iki sürümde de süren istekleri keser.",
                                     allowed: PHPVersion.allCases.map(\.rawValue)),
             "port": property("integer", "Backend portu — yalnızca nodejs/python/dotnet domainlerinde"),
             "ssl": property("boolean", "HTTPS aç/kapat. Kapatılırsa HTTP→HTTPS yönlendirmesi de kapanır."),
-            "web_server": property("string", "Web sunucusunu değiştirir — eski sunucunun vhost'u kaldırılır",
+            "web_server": property("string", "Web sunucusunu değiştirir — eski sunucunun vhost'u kaldırılır. HTTP/2 açık siteyi Apache'ye taşımak da Apache'yi bir kez yeniden başlatabilir.",
                                    allowed: ["apache", "nginx"]),
             "document_root": property("string", "Site klasörünün mutlak yolu, ör. /Users/ben/Projeler/site"),
+            "redirect_to_https": property("boolean", "HTTP isteklerini HTTPS'e yönlendir"),
+            "http2": property("boolean", "HTTP/2'yi aç/kapat; yalnızca SSL açık sitede. " + http2Note),
+            "max_request_size": property("string", "En büyük istek, ör. 100M. PHP sitesinde en büyük dosya yüklemesidir. Boş metin: sınır yok (PHP'de php.ini'deki değer)."),
+            "memory_limit": property("string", "Yalnızca PHP: bu sitenin bellek sınırı, ör. 512M; 0 sınırsız. Boş metin: php.ini'deki değer. PHP sınırlarını değiştirmek o PHP sürümünde süren istekleri keser."),
+            "max_execution_time": property("integer", "Yalnızca PHP: bu sitenin çalışma süresi, saniye (0–3600; 0 sınırsız). -1: php.ini'deki değer."),
+            "display_errors": property("string", "Yalnızca PHP: hatalar bu sitede ekranda gösterilsin mi. default: php.ini'deki gibi.",
+                                       allowed: ["on", "off", "default"]),
+            "browser_cache": property("boolean", "false: tarayıcı hiçbir şeyi saklamaz, CSS/JS değişikliği yenileyince görünür; önceden saklananlar için bir kez ⌘⇧R gerekir. Varsayılan: true"),
+            "directory_listing": property("boolean", "false: index dosyası olmayan klasör listelenmez, 403 döner. Varsayılan: true. PHP ve statik siteler."),
             "service_dependencies": [
                 "type": "array",
                 "description": "Başlatılmadan önce çalışıyor olması gereken servis id'leri, ör. [\"mariadb\",\"redis\"]. Boş dizi: bağımlılık yok.",
@@ -594,6 +606,7 @@ final class MCPServer: ObservableObject {
         ]
         let startShareProperties: [String: Any] = [
             "name": property("string", "Paylaşılacak alan adı — 'port' verilmezse zorunlu"),
+            "password": property("string", "İsteğe bağlı: ziyaretçiden istenecek parola (4–64 ASCII karakter, boşluksuz). Verilmezse adresi bilen herkes girer. Port paylaşımında kullanılamaz. API'si kendi Authorization başlığını kullanan uygulamalar parolayla çalışmaz."),
             "port": property("integer", "Alan adı yerine YEREL BİR HTTP PORTU paylaş "
                              + "(ör. 5173 — npm run dev). Veritabanı/önbellek portları reddedilir.")
         ]
@@ -639,7 +652,7 @@ final class MCPServer: ObservableObject {
             // MARK: Alan adları
             ToolSpec("list_domains",
                      title: "Alan Adlarını Listele",
-                     description: "BRAMPP'te kayıtlı tüm alan adlarını listeler (platform, web sunucusu, port, etkin/çalışıyor, SSL).",
+                     description: "BRAMPP'te kayıtlı tüm alan adlarını listeler: platform, web sunucusu, port, site klasörü, etkin/çalışıyor, SSL ve HTTP/2; varsayılandan farklı site ayarları da yazılır.",
                      schema: schema(), scope: .domains, needsWrite: false),
             ToolSpec("create_domain",
                      title: "Alan Adı Oluştur",
@@ -648,7 +661,7 @@ final class MCPServer: ObservableObject {
                      scope: .domains, needsWrite: true, idempotent: false),
             ToolSpec("update_domain",
                      title: "Alan Adını Güncelle",
-                     description: "Var olan bir alan adının ayarlarını değiştirir (PHP sürümü, port, SSL, web sunucusu, site klasörü, servis bağımlılıkları). YALNIZCA verilen alanlar değişir; vhost yeniden üretilir.",
+                     description: "Var olan bir alan adının ayarlarını değiştirir (PHP sürümü, port, SSL, HTTP/2, web sunucusu, site klasörü, siteye özel PHP sınırları, tarayıcı önbelleği, klasör listeleme, servis bağımlılıkları). YALNIZCA verilen alanlar değişir; vhost yeniden üretilir.",
                      schema: schema(updateProperties, required: ["name"]),
                      // destructive: site klasörünü değiştirebilir ve web sunucusu
                      // değişiminde ESKİ vhost dosyasını kaldırır — geri alınamaz etki.
@@ -871,6 +884,13 @@ final class MCPServer: ObservableObject {
                     return .failure(.init(message: "'\(key)' true ya da false olmalı: \(value)"))
                 }
                 out[key] = b
+            case "string" where !(value is String):
+                // Sayı olarak gelen parola yok sayılsaydı site parolasız açılırdı.
+                guard let n = value as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else {
+                    return .failure(.init(message: "'\(key)' metin olmalı: \(value)"))
+                }
+                // `stringValue` 8.3'ü "8.300000000000001" yazar, PHP sürümü reddedilirdi.
+                out[key] = CFNumberIsFloatType(n) && !(n is NSDecimalNumber) ? "\(n.doubleValue)" : n.stringValue
             default:
                 break
             }
@@ -967,9 +987,20 @@ final class MCPServer: ObservableObject {
                 "isEnabled":  domain.isEnabled,
                 "isRunning":  domain.isRunning,
                 "sslEnabled": domain.sslEnabled,
+                "http2":      domain.sslEnabled && domain.http2Enabled,
+                "documentRoot": domain.documentRoot,
                 "url":        domain.url
             ]
             if let port = domain.port { entry["port"] = port } else { entry["port"] = NSNull() }
+            if domain.platform == .php { entry["phpVersion"] = domain.phpVersion?.rawValue }
+            if domain.sslEnabled, !domain.redirectHTTPToHTTPS { entry["redirectToHTTPS"] = false }
+            entry["maxRequestSize"]     = domain.maxBodySize
+            entry["memoryLimit"]        = domain.phpMemoryLimit
+            entry["maxExecutionTime"]   = domain.phpMaxTime
+            entry["displayErrors"]      = domain.phpShowErrors.map { $0 ? "on" : "off" }
+            entry["serviceDependencies"] = domain.serviceDependencies
+            if domain.noBrowserCache { entry["browserCache"] = false }
+            if !domain.listsDirectories { entry["directoryListing"] = false }
             return entry
         }
         return .text(Self.jsonText(list))
@@ -1089,6 +1120,9 @@ final class MCPServer: ObservableObject {
             domain = .staticSite(name: name, ssl: ssl, webServer: webServer)
         }
         domain.redirectHTTPToHTTPS = ssl
+        let wantsHTTP2 = arguments["http2"] as? Bool == true
+        guard ssl || !wantsHTTP2 else { return .failure("HTTP/2 yalnızca HTTPS'te çalışır (ssl: true)") }
+        domain.http2Enabled = wantsHTTP2
 
         log(key: "log.mcp.domainCreating",
             args: [name, platform.displayName, webServer.displayName], type: .command)
@@ -1102,6 +1136,7 @@ final class MCPServer: ObservableObject {
         let stored = manager.domains.first { $0.name.lowercased() == name } ?? domain
         var summary = "'\(stored.name)' oluşturuldu — \(stored.platform.displayName), "
             + "\(stored.webServer.displayName), SSL: \(stored.sslEnabled ? "açık" : "kapalı")"
+        if wantsHTTP2 { summary += ", HTTP/2: \(stored.sslEnabled && stored.http2Enabled ? "açık" : "açılamadı")" }
         if let p = stored.port { summary += ", port \(p)" }
         summary += "\nURL: \(stored.url)"
         return .text(summary)
@@ -1121,12 +1156,72 @@ final class MCPServer: ObservableObject {
         return .success(domain)
     }
 
+    /// `update_domain`in site ayarları: Düzenle penceresiyle aynı sınırlar. Boş metin (süre için -1) ayarı kaldırır.
+    /// - Returns: geçersiz bir değer varsa istemciye söylenecek neden.
+    static func applySiteSettings(_ arguments: [String: Any], to domain: inout Domain, changes: inout [String]) -> String? {
+        func text(_ key: String) -> String? { (arguments[key] as? String)?.trimmingCharacters(in: .whitespaces) }
+        if domain.platform != .php, let key = ["memory_limit", "max_execution_time", "display_errors"].first(where: { arguments[$0] != nil }) {
+            return "'\(key)' yalnızca PHP alan adlarında geçerli — '\(domain.name)' platformu: \(domain.platform.displayName)"
+        }
+        if let on = arguments["redirect_to_https"] as? Bool {
+            guard domain.sslEnabled || !on else { return "Yönlendirme için SSL açık olmalı (ssl: true)" }
+            domain.redirectHTTPToHTTPS = on
+            changes.append("HTTPS yönlendirmesi \(on ? "açık" : "kapalı")")
+        }
+        if let on = arguments["http2"] as? Bool {
+            guard domain.sslEnabled || !on else { return "HTTP/2 yalnızca HTTPS'te çalışır (ssl: true)" }
+            guard on || !domain.grpcEnabled || domain.webServer != .nginx else { return "gRPC açık sitede HTTP/2 kapatılamaz" }
+            domain.http2Enabled = on
+            changes.append("HTTP/2 \(on ? "açık" : "kapalı")")
+        }
+        if let size = text("max_request_size") {
+            guard domain.platform != .static_ else { return "'max_request_size' statik sitelerde geçerli değil" }
+            guard size.isEmpty || Domain.bytes(size).map({ $0 > 0 || domain.platform != .php }) == true else {
+                return "'max_request_size' geçersiz: \(size) — ör. 100M ya da 1G"
+            }
+            domain.maxBodySize = size.isEmpty ? nil : size
+            changes.append("en büyük istek: \(size.isEmpty ? "varsayılan" : size)")
+        }
+        if let size = text("memory_limit") {
+            guard size.isEmpty || Domain.bytes(size) != nil else { return "'memory_limit' geçersiz: \(size) — ör. 512M; 0 sınırsız" }
+            domain.phpMemoryLimit = size.isEmpty ? nil : size
+            changes.append("bellek: \(size.isEmpty ? "php.ini" : size)")
+        }
+        if let time = arguments["max_execution_time"] as? Int {
+            guard (-1...3600).contains(time) else { return "'max_execution_time' 0–3600 arasında olmalı; -1 php.ini'deki değer" }
+            domain.phpMaxTime = time < 0 ? nil : time
+            changes.append("çalışma süresi: \(time < 0 ? "php.ini" : "\(time) sn")")
+        }
+        if let mode = text("display_errors")?.lowercased() {
+            switch mode {
+            case "on":      domain.phpShowErrors = true
+            case "off":     domain.phpShowErrors = false
+            case "default": domain.phpShowErrors = nil
+            default:        return "'display_errors' geçersiz: \(mode) — on|off|default"
+            }
+            changes.append("hata gösterimi: \(mode)")
+        }
+        if let on = arguments["browser_cache"] as? Bool {
+            domain.noBrowserCache = !on
+            changes.append("tarayıcı önbelleği \(on ? "açık" : "kapalı")")
+        }
+        if let on = arguments["directory_listing"] as? Bool {
+            guard !appPlatforms.contains(domain.platform) else { return "'directory_listing' yalnızca PHP ve statik sitelerde geçerli" }
+            domain.listsDirectories = on
+            changes.append("klasör listeleme \(on ? "açık" : "kapalı")")
+        }
+        return nil
+    }
+
     private func toolUpdateDomain(_ arguments: [String: Any]) async -> ToolOutcome {
         guard let manager = domainManager else { return .failure("DomainManager hazır değil") }
         let existing: Domain
         switch resolveDomain(arguments) {
         case .failure(let outcome): return outcome
-        case .success(let d):       existing = d
+        case .success(let d):
+            // Site o sırada kapatılıyor, açılıyor ya da adı değişiyor olabilir: önce o bitsin.
+            guard let current = await manager.settled(d.id) else { return .failure("'\(d.name)' bu arada silindi") }
+            existing = current
         }
 
         var domain = existing
@@ -1182,8 +1277,11 @@ final class MCPServer: ObservableObject {
                 return .invalidParams("'web_server' geçersiz: \(raw) — apache|nginx")
             }
             domain.webServer = webServer
+            if webServer == .apache { domain.grpcEnabled = false }       // Apache gRPC iletemez
             if webServer != existing.webServer { changes.append(webServer.displayName) }
         }
+
+        if let problem = Self.applySiteSettings(arguments, to: &domain, changes: &changes) { return .failure(problem) }
 
         if let raw = arguments["document_root"] as? String {
             let path = raw.trimmingCharacters(in: .whitespaces)
@@ -1218,8 +1316,7 @@ final class MCPServer: ObservableObject {
         }
 
         guard !changes.isEmpty else {
-            return .invalidParams("Değiştirilecek alan verilmedi — php_version, port, ssl, "
-                                  + "web_server, document_root veya service_dependencies")
+            return .invalidParams("Değiştirilecek alan verilmedi — alanlar için araç şemasına bakın")
         }
 
         // Web sunucusu DEĞİŞTİYSE eski sunucunun config dosyası geride kalır ve alan adını
@@ -1249,7 +1346,7 @@ final class MCPServer: ObservableObject {
 
         log(key: "log.mcp.domainUpdating",
             args: [existing.name, changes.joined(separator: ", ")], type: .command)
-        manager.updateDomain(domain)
+        manager.updateDomain(domain, since: existing)
 
         // updateDomain vhost doğrulamasını ARKA PLANDA yapar ve gerekirse geri alır;
         // bu yüzden "kaydedildi" denir, "uygulandı" değil.
@@ -1281,7 +1378,10 @@ final class MCPServer: ObservableObject {
                 else { return }   // domain silinmiş veya uygulama kapanıyor
                 guard current.webServer == previousServer else { continue }
                 // Model eski sunucuya döndü → güncelleme geri alınmış
-                if !FileHelper.exists(vhostPath) { _ = FileHelper.write(vhostContent, to: vhostPath) }
+                if !FileHelper.exists(vhostPath) {
+                    _ = FileHelper.write(vhostContent, to: vhostPath)
+                    await manager.loadRestoredSites()       // dosya yokken yüklenmiş olabilir
+                }
                 return
             }
         }
@@ -1600,9 +1700,14 @@ final class MCPServer: ObservableObject {
         guard !live.isEmpty else { return .text("Açık paylaşım yok") }
         return .text(live.map { t in
             let url = t.publicURL ?? "(adres bekleniyor)"
-            return "\(t.domainName) → \(url)  [yerel: \(t.origin)]"
+            let status = t.publicURL == nil ? "" : t.isPublished ? "  yayında" : "  DNS'e yazılması bekleniyor, henüz açılmaz"
+            return "\(t.domainName) → \(url)\(status)  [yerel: \(t.origin)]"
         }.joined(separator: "\n"))
     }
+
+    private static let dnsNote = "Adres, Cloudflare onu DNS'e yazınca açılır: genellikle saniyeler, yoğun saatlerde "
+        + "dakikalar sürer. Durumu list_shares gösterir; yayımlanmadan adrese istek atmayın ve paylaşımı yeniden "
+        + "başlatmayın, bekleme uzar.\n\n"
 
     private func toolStartShare(_ arguments: [String: Any]) async -> ToolOutcome {
         guard let manager = tunnelManager else { return .failure("TunnelManager hazır değil") }
@@ -1610,6 +1715,9 @@ final class MCPServer: ObservableObject {
         // Alan adı yerine düz bir yerel port paylaşımı — BRAMPP'ta kayıtlı olmayan
         // bir geliştirme sunucusu (npm run dev gibi) için.
         if let port = arguments["port"] as? Int {
+            guard arguments["password"] == nil else {
+                return .failure("Port paylaşımında parola istenemez: önünde parolayı soracak bir web sunucusu yok. Alan adını paylaşın.")
+            }
             guard await manager.startPort(port) else {
                 switch manager.lastPortRefusal {
                 case .outOfRange:
@@ -1621,6 +1729,8 @@ final class MCPServer: ObservableObject {
                 case .notListening:
                     return .failure("Port \(port) dinlenmiyor — paylaşılan adres boş dönerdi. "
                                     + "Önce sunucuyu başlatın.")
+                case .noAddress:
+                    return .failure("Port \(port) paylaşılmadı: Cloudflare adres vermedi. Birkaç dakika sonra yeniden deneyin.")
                 case nil:
                     return .failure("Port \(port) için tünel açılamadı — ayrıntı için read_log.")
                 }
@@ -1629,7 +1739,7 @@ final class MCPServer: ObservableObject {
             guard let url = manager.tunnel(for: key)?.publicURL else {
                 return .failure("Tünel açıldı ama adres alınamadı.")
             }
-            return .text("127.0.0.1:\(port) ARTIK HERKESE AÇIK: \(url)\n\n"
+            return .text("127.0.0.1:\(port) ARTIK HERKESE AÇIK: \(url)\n\n" + Self.dnsNote
                          + "Bu adresi bilen herkes erişebilir. Kapatmak için: "
                          + "stop_share name=\"\(key)\"")
         }
@@ -1645,7 +1755,15 @@ final class MCPServer: ObservableObject {
         // Önkoşul denetimi TEK yerde: TunnelManager.start(). Burada ikinci bir kopya
         // tutmak, MCP yolundan gelen reddin konsola iz bırakmamasına yol açıyordu —
         // oysa paylaşım güvenlikle ilgili ve her denemesi görünür olmalı.
-        guard await manager.start(domain: domain) else {
+        let password = arguments["password"] as? String
+        if let password {
+            guard ShareRule.isValid(password) else { return .invalidParams("'password' 4–64 ASCII karakter olmalı, boşluk içeremez") }
+            // Aynı parolayla yinelenen çağrı zararsızdır, açık adresi döndürür.
+            if let open = manager.tunnel(for: domain.name), open.isLive, open.rule?.password != password {
+                return .failure("'\(domain.name)' zaten paylaşılıyor. Parolayı eklemek ya da değiştirmek için önce stop_share ile kapatın.")
+            }
+        }
+        guard await manager.start(domain: domain, password: password) else {
             switch manager.lastBlock {
             case .domainDisabled:
                 return .failure("'\(domain.name)' devre dışı — vhost'u yok, paylaşılamaz. "
@@ -1656,6 +1774,14 @@ final class MCPServer: ObservableObject {
             case .appDown:
                 return .failure("'\(domain.name)' paylaşılamaz: arka plan uygulaması çalışmıyor, "
                                 + "ziyaretçi 502 görürdü. start_app ile başlatıp tekrar deneyin.")
+            case .passwordFailed:
+                return .failure("'\(domain.name)' paylaşılmadı: parola koruması devreye giremedi. Ayrıntı için read_log.")
+            case .ownPassword(asksEveryone: true):
+                return .failure("'\(domain.name)' paylaşılmadı: sitenin kendi parolası var, paylaşım parolası onun yerine geçemez. password vermeden paylaşın; ziyaretçiye sitenin kendi parolası sorulur.")
+            case .ownPassword(asksEveryone: false):
+                return .failure("'\(domain.name)' paylaşılmadı: sitenin kendi parola ayarı (çoğunlukla .htaccess'te) paylaşım parolasıyla çakışıyor; bu Mac'i muaf tutuyor ya da parola dosyası bu Mac'te yok. password vermeden PAYLAŞMAYIN: site herkese açık olabilir. Önce o ayarın kaldırılması gerekir.")
+            case .noAddress:
+                return .failure("'\(domain.name)' paylaşılmadı: Cloudflare adres vermedi. Art arda çok paylaşım açıldıysa birkaç dakika bekleyip yeniden deneyin.")
             case nil:
                 return .failure("'\(domain.name)' için tünel açılamadı — ayrıntı için read_log.")
             }
@@ -1663,8 +1789,10 @@ final class MCPServer: ObservableObject {
         guard let url = manager.tunnel(for: domain.name)?.publicURL else {
             return .failure("Tünel açıldı ama adres alınamadı.")
         }
-        return .text("'\(domain.name)' ARTIK HERKESE AÇIK: \(url)\n\n"
-                     + "Bu adresi bilen herkes siteye erişebilir. İşiniz bitince "
+        let rule = manager.tunnel(for: domain.name)?.rule
+        return .text("'\(domain.name)' ARTIK HERKESE AÇIK: \(url)\n\n" + Self.dnsNote
+                     + (rule.map { "Ziyaretçi kullanıcı adı '\($0.user)' ve verdiğiniz parolayla girer. İşiniz bitince " }
+                        ?? "Bu adresi bilen herkes siteye erişebilir. İşiniz bitince ")
                      + "stop_share ile kapatın; uygulama kapanırken de otomatik kapanır.")
     }
 

@@ -39,14 +39,32 @@ struct Domain: Identifiable, Hashable {
 
     /// WebSocket upgrade desteği — proxy_set_header Upgrade / Connection
     var websocketEnabled: Bool
-    /// HTTP/2 protokolü — Nginx: `http2 on;` (v1.25+)
+    /// HTTP/2 — yalnızca HTTPS'te. Apache'de `event` kipi ister (`ApacheConf`).
     var http2Enabled: Bool
     /// Server-Sent Events / Streaming — proxy_buffering off
     var sseEnabled: Bool
     /// gRPC modu — Nginx: grpc_pass (HTTP/2 gerektirir, WebSocket ile çelişir)
     var grpcEnabled: Bool
-    /// Maks. istek gövde boyutu — "10m", "100m" vb. (nil: sunucu varsayılanı)
+    /// En büyük istek — "10m", "100m" vb. (nil: sınır yok). PHP sitesinde en büyük dosya yüklemesi (nil: php.ini'deki).
     var maxBodySize: String?
+
+    // MARK: - Siteye Özel PHP Ayarları (nil: php.ini'deki değer) — bkz. `PHPSitePools`
+
+    var phpMemoryLimit: String? = nil
+    /// Saniye; 0 = sınırsız
+    var phpMaxTime: Int? = nil
+    var phpShowErrors: Bool? = nil
+
+    var hasPHPSettings: Bool {
+        platform == .php && (maxBodySize != nil || phpMemoryLimit != nil || phpMaxTime != nil || phpShowErrors != nil)
+    }
+
+    // MARK: - Geliştirme Ayarları
+
+    /// Tarayıcı hiçbir şeyi saklamaz: CSS ve JavaScript değişikliği yenileyince hemen görünür.
+    var noBrowserCache: Bool = false
+    /// index dosyası olmayan klasörde dosya listesi (yalnızca Apache listeler).
+    var listsDirectories: Bool = true
 
     // MARK: - Document Root
 
@@ -68,6 +86,18 @@ struct Domain: Identifiable, Hashable {
     var spaFallback: Bool
 
     // MARK: - Computed Properties
+
+    /// "10m", "512 MB", "1g" → bayt; 0 = sınırsız. Geçersizse ya da 1 TB'ı aşıyorsa `nil`. Birimsiz küçük sayı da
+    /// geçersizdir: birimi unutulmuş "512" bayt sayılsaydı site hiçbir şey yükleyemezdi.
+    nonisolated static func bytes(_ text: String) -> Int? {
+        var s = text.lowercased().filter { !$0.isWhitespace }
+        if s.hasSuffix("b") { s.removeLast() }
+        let shift = ["k": 10, "m": 20, "g": 30][s.suffix(1)] ?? 0
+        if shift > 0 { s.removeLast() }
+        guard !s.isEmpty, s.allSatisfy({ $0.isASCII && $0.isNumber }), let n = Int(s), n <= (1 << 40) >> shift else { return nil }
+        let bytes = n << shift
+        return shift > 0 || bytes == 0 || bytes >= 1 << 20 ? bytes : nil
+    }
 
     /// Site klasörü path'i
     var sitePath: String {
@@ -287,6 +317,22 @@ struct Domain: Identifiable, Hashable {
 
 extension Domain: Codable {
 
+    /// Bu kaydın `original`a göre DEĞİŞEN alanlarını `record`a yazar. Aynı eski kayıttan kurulmuş iki ayar (açık duran
+    /// Düzenle penceresi ile yapay zekânın değişikliği gibi) böylece birbirini silmez.
+    func applyingChanges(since original: Domain, to record: Domain) -> Domain {
+        func fields(_ d: Domain) -> [String: NSObject] {
+            (try? JSONEncoder().encode(d)).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: NSObject] ?? [:]
+        }
+        let old = fields(original), new = fields(self)
+        var result = fields(record)
+        for key in Set(old.keys).union(new.keys) where old[key] != new[key] { result[key] = new[key] }
+        guard let data = try? JSONSerialization.data(withJSONObject: result),
+              var merged = try? JSONDecoder().decode(Domain.self, from: data) else { return self }
+        merged.isRunning = record.isRunning     // dosyaya yazılır ama okunmaz
+        merged.createdAt = record.createdAt
+        return merged
+    }
+
     enum CodingKeys: String, CodingKey {
         case id, name, platform, phpVersion, nodeVersion, pythonVersion
         case pythonFramework, dotnetVersion, port, sslEnabled, isRunning, createdAt
@@ -296,6 +342,7 @@ extension Domain: Codable {
         case pythonUseVenv
         case websocketEnabled, http2Enabled, sseEnabled, grpcEnabled, maxBodySize
         case serviceDependencies
+        case phpMemoryLimit, phpMaxTime, phpShowErrors, noBrowserCache, listsDirectories
     }
 
     init(from decoder: Decoder) throws {
@@ -340,6 +387,11 @@ extension Domain: Codable {
         grpcEnabled      = (try? c.decode(Bool.self, forKey: .grpcEnabled))      ?? false
         maxBodySize      = try? c.decodeIfPresent(String.self, forKey: .maxBodySize)
         serviceDependencies = try? c.decodeIfPresent([String].self, forKey: .serviceDependencies)
+        phpMemoryLimit   = try? c.decodeIfPresent(String.self, forKey: .phpMemoryLimit)
+        phpMaxTime       = try? c.decodeIfPresent(Int.self,    forKey: .phpMaxTime)
+        phpShowErrors    = try? c.decodeIfPresent(Bool.self,   forKey: .phpShowErrors)
+        noBrowserCache   = (try? c.decode(Bool.self, forKey: .noBrowserCache))   ?? false
+        listsDirectories = (try? c.decode(Bool.self, forKey: .listsDirectories)) ?? true
     }
 }
 

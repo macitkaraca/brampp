@@ -22,6 +22,9 @@ struct BrewUpgradeSheet: View {
                 Divider()
                 packageList
             }
+            if !plan.added.isEmpty {
+                note("link", String(format: loc.t("brewup.added"), plan.added.joined(separator: ", ")))
+            }
             if let obstacle = plan.obstacle {
                 note("xmark.octagon.fill", text(of: obstacle)).foregroundColor(.red)
             } else {
@@ -58,6 +61,19 @@ struct BrewUpgradeSheet: View {
         if plan.includesMariaDB {
             note("externaldrive", loc.t(plan.names.isEmpty ? "brewup.mariadbTables" : "brewup.mariadb"))
         }
+        if !plan.casualties.isEmpty {
+            note("exclamationmark.triangle", String(format: loc.t("brewup.casualties"), plan.casualties.map(text(of:)).joined(separator: ", ")))
+                .foregroundColor(.orange)
+        }
+        if !plan.unverified.isEmpty {
+            note("questionmark.circle", String(format: loc.t("brewup.unverified"), plan.unverified.joined(separator: ", ")))
+        }
+    }
+
+    /// "curl (sabitlenmiş; PHP 8.4 de açılmaz)"
+    private func text(of casualty: BrewUpdates.Casualty) -> String {
+        let services = casualty.services.isEmpty ? "" : "; " + String(format: loc.t("brewup.casualty.services"), casualty.services.joined(separator: ", "))
+        return "\(casualty.name) (\(loc.t(casualty.isPinned ? "brewup.casualty.pinned" : "brewup.casualty.noNewer"))\(services))"
     }
 
     private var packageList: some View {
@@ -93,6 +109,8 @@ struct BrewUpgradeSheet: View {
             return String(format: loc.t("brewup.obstacle.replaces"), service, package, version, command)
         case .mariaDBUnreachable(let reason):
             return String(format: loc.t("brewup.obstacle.mariadb"), reason)
+        case .pinned(let package):
+            return String(format: loc.t("brewup.obstacle.pinned"), package)
         }
     }
 }

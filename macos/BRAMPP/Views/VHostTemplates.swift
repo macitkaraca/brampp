@@ -12,6 +12,154 @@ struct VHostTemplates {
         }
     }
 
+    // MARK: - Ortak Kurallar
+
+    /// Bütün Apache sitelerine geçen kurallar (`PathConfig.apacheRules`). Sitelerin kendi dosyalarına yazılmaz:
+    /// elle düzenlenmiş ve eski sürümle yazılmış siteler de korunsun.
+    static let apacheRules = """
+        # Bütün siteler için ortak kurallar. BRAMPP bu dosyayı kendisi yazar, elle eklenen satır kalmaz.
+
+        # .env, .git gibi gizli dosyalar açılmaz. Projenin .htaccess dosyası bunu geri alamaz.
+        # .well-known sertifika doğrulaması, .tmb ise elFinder'ın küçük resimleri içindir.
+        RedirectMatch 404 "/\\.(?!(well-known|tmb)(/|$))"
+        # Ters vekilde yukarıdaki kural çalışmaz. Liste dar: geliştirme sunucuları /node_modules/.vite/ gibi yollar kullanır.
+        <LocationMatch "(?i)/\\.(env(\\.[^/]*)?|git|svn|hg)(/|$)">
+            Redirect 404
+        </LocationMatch>
+
+        # Uzun süren istek (içe aktarma, hata ayıklama) 60 saniyede kesilmesin
+        ProxyTimeout 3600
+
+        # Açık WebSocket bağlantıları her yeniden yüklemede eski süreci yaşatır; varsayılan 16 süreç dolunca Apache durur
+        <IfModule mpm_event_module>
+            ServerLimit 64
+        </IfModule>
+
+        """
+
+    /// Parolayla paylaşılan siteler. Yalnızca tünelden gelene sorulur: cloudflared `Cf-Ray` başlığını ekler, ziyaretçi
+    /// onu kaldıramaz.
+    ///
+    /// Apache'de kuralı gevşetebilecek her şey denenmiştir:
+    /// - `<Location>` içinde durur: .htaccess'teki `<If>` blokları sunucudaki `<If>`den SONRA işlenir ve
+    ///   `Require all granted` ile parolayı kaldırırdı.
+    /// - `AuthMerging And` olmadan phpMyAdmin ve Adminer'in "yalnızca bu Mac" kuralının YERİNE geçer, onları tünele açar.
+    /// - `Satisfy All` olmadan eski bir .htaccess'teki `Satisfy Any` parolayı kaldırır.
+    /// - `ErrorDocument` olmadan .htaccess'teki hata sayfası, istenen sayfanın içeriğini parolasız gösterir.
+    /// - Parola dosyası site KLASÖRÜNE bağlanır: kendi .htaccess parolası olan alt klasör kendi parolasıyla açılır,
+    ///   misafirinkiyle değil. `/`: vhost'a elle eklenmiş bir `Alias` site klasörünün dışındadır, doğru parolayla da 500
+    ///   verirdi. Aynısı `<Proxy "*">` ile YAPILMAZ: `Require`ı olmayan her ters vekil sitesi 500 vermeye başlar.
+    ///
+    /// Apache parolayı uygulamaya iletmez; `RequestHeader` ile silmek PHP'de iç yönlendirmeyi de parolasız bırakırdı.
+    static func shareRules(_ server: WebServer, _ rules: [ShareRule]) -> String {
+        guard server == .apache else {
+            let names = rules.map { NSRegularExpression.escapedPattern(for: $0.domain.name) }
+            return """
+            map "$host:$http_cf_ray$http_x_forwarded_for" $brampp_share {
+                default off;
+            \(zip(rules, names).map { "    \"~*^\($1):.\" \"\($0.domain.name)\";" }.joined(separator: "\n"))
+            }
+            map $host $brampp_share_file {
+                default "";
+            \(rules.map { "    \($0.domain.name) \"\($0.file)\";" }.joined(separator: "\n"))
+            }
+            auth_basic           $brampp_share;
+            auth_basic_user_file $brampp_share_file;
+
+            """
+        }
+        return rules.map { rule in
+            let isProxied = TunnelManager.appPlatforms.contains(rule.domain.platform)
+            let auth = """
+            AuthType Basic
+                AuthName "\(rule.domain.name)"
+                AuthUserFile "\(rule.file)"
+            """
+            return """
+            \(isProxied ? "" : ["/", rule.domain.sitePath].map { "<Directory \"\($0)\">\n    \(auth)\n</Directory>\n" }.joined())<Location "/">
+            <If "%{HTTP_HOST} =~ m#^\(NSRegularExpression.escapedPattern(for: rule.domain.name))\\.?(:[0-9]+)?$#i && (-n %{HTTP:Cf-Ray} || -n %{HTTP:X-Forwarded-For})">
+                \(isProxied ? auth + "\n    " : "")AuthMerging And
+                <IfModule mod_access_compat.c>
+                    Satisfy All
+                </IfModule>
+                Require valid-user
+                ErrorDocument 401 default
+                ErrorDocument 403 default
+                \(isProxied ? "RequestHeader unset Authorization"
+                    : "ProxyFCGISetEnvIf \"true\" !HTTP_AUTHORIZATION\n    ProxyFCGISetEnvIf \"true\" !REDIRECT_HTTP_AUTHORIZATION")
+            </If>
+            </Location>
+
+            """
+        }.joined()
+    }
+
+    /// İçerik sunan http ve https bloklarının ikisine de girer.
+    private static func apacheOptions(_ d: Domain) -> String {
+        var s = ""
+        if d.noBrowserCache {
+            s += """
+
+
+                # Tarayıcı önbelleği kapalı (sitenin kendi Cache-Control başlığının da yerine geçer)
+                <Location "/">
+                    Header unset Cache-Control
+                    Header unset Expires
+                    Header always unset Expires
+                    Header always unset Pragma
+                    Header always set Cache-Control "no-store"
+                </Location>
+            """
+        }
+        if !d.listsDirectories {
+            s += """
+
+
+                # Klasör listelenmez (.htaccess içindeki Options +Indexes bunu geri açamaz)
+                <Location "/">
+                    Options -Indexes
+                </Location>
+            """
+        }
+        return s
+    }
+
+    /// Yalnızca https bloğuna: tarayıcılar HTTP/2'yi şifresiz kullanmaz. `prefork` kipinde etkisiz ama zararsızdır.
+    private static func apacheHTTP2(_ d: Domain) -> String {
+        d.http2Enabled ? "\n    Protocols h2 http/1.1" : ""
+    }
+
+    /// Server düzeyine yazılır: konum içindeki tek bir `add_header`, buradakilerin hepsini düşürür.
+    private static func nginxOptions(_ d: Domain, upstream: String) -> String {
+        guard d.noBrowserCache else { return "" }
+        return """
+
+
+            # Tarayıcı önbelleği kapalı
+            \(upstream)_hide_header Cache-Control;
+            \(upstream)_hide_header Expires;
+            \(upstream)_hide_header Pragma;
+            add_header Cache-Control "no-store" always;
+        """
+    }
+
+    /// gRPC HTTP/2'yi ZORUNLU kılar: duyurulmazsa gRPC/TLS sessizce çalışmaz.
+    private static func nginxHTTP2(_ d: Domain) -> String {
+        d.http2Enabled || d.grpcEnabled ? "\n    http2           on;" : ""
+    }
+
+    /// Bu dosyayı 2.07 ya da öncesi mi yazmış? Yeni kurallar sitenin kendi dosyasındaysa ancak yeniden yazılınca gelir.
+    static func isOutdated(_ config: String, _ server: WebServer) -> Bool {
+        server == .nginx ? !config.contains("{ return 404; }") : config.contains("RequestHeader set X-Forwarded-Host") || config.contains("LimitRequestBody ")
+    }
+
+    /// `.php` konumundan ÖNCE yazılmalı: Nginx ilk eşleşen düzenli ifadeyi kullanır, `/.git/x.php` çalışırdı.
+    private static let nginxHidden = """
+
+        # .env, .git gibi gizli dosyalar açılmaz
+        location ~ /\\.(?!(?:well-known|tmb)(?:/|$)) { return 404; }
+    """
+
     // MARK: - Apache Dispatcher
 
     private static func generateApache(for domain: Domain) -> String {
@@ -50,6 +198,8 @@ struct VHostTemplates {
 
     private static func apachePHP(domain: Domain) -> String {
         let port     = domain.phpVersion?.port ?? 9083
+        let handler  = PHPSitePools.socket(for: domain).map { "proxy:unix:\($0)|fcgi://localhost" } ?? "proxy:fcgi://127.0.0.1:\(port)"
+        let options  = apacheOptions(domain)
         let certPath = sslCertPath(for: domain.name)
         let keyPath  = sslKeyPath(for: domain.name)
         let redirect = domain.redirectHTTPToHTTPS && domain.sslEnabled
@@ -75,7 +225,7 @@ struct VHostTemplates {
                 DocumentRoot "\(domain.documentRoot)"
 
                 <FilesMatch \\.php$>
-                    SetHandler "proxy:fcgi://127.0.0.1:\(port)"
+                    SetHandler "\(handler)"
                 </FilesMatch>
 
                 <Directory "\(domain.documentRoot)">
@@ -83,7 +233,7 @@ struct VHostTemplates {
                     AllowOverride All
                     Require all granted
                     DirectoryIndex index.php index.html
-                </Directory>
+                </Directory>\(options)
 
                 ErrorLog "\(PathConfig.httpdLogs)/\(domain.name)-error.log"
                 CustomLog "\(PathConfig.httpdLogs)/\(domain.name)-access.log" combined
@@ -104,11 +254,11 @@ struct VHostTemplates {
             # SSL
             SSLEngine on
             SSLCertificateFile "\(certPath)"
-            SSLCertificateKeyFile "\(keyPath)"
+            SSLCertificateKeyFile "\(keyPath)"\(apacheHTTP2(domain))
 
-            # PHP-FPM (Port \(port))
+            # PHP-FPM
             <FilesMatch \\.php$>
-                SetHandler "proxy:fcgi://127.0.0.1:\(port)"
+                SetHandler "\(handler)"
             </FilesMatch>
 
             # Directory
@@ -117,7 +267,7 @@ struct VHostTemplates {
                 AllowOverride All
                 Require all granted
                 DirectoryIndex index.php index.html
-            </Directory>
+            </Directory>\(options)
 
             # Logging
             ErrorLog "\(PathConfig.httpdLogs)/\(domain.name)-error.log"
@@ -147,6 +297,8 @@ struct VHostTemplates {
         let httpPort     = WebServerPorts.apacheHTTP()
         let httpsPort    = WebServerPorts.apacheHTTPS()
         let httpsSuffix  = WebServerPorts.portSuffix(httpsPort, https: true)
+        var listing      = domain; listing.listsDirectories = true      // vekilde listelenecek klasör yok
+        let options      = apacheOptions(listing)
 
         // WebSocket RewriteRule (opsiyonel)
         let wsBlock = domain.websocketEnabled ? """
@@ -167,17 +319,14 @@ struct VHostTemplates {
                 Header set Cache-Control "no-cache"
         """ : ""
 
-        // Maks. istek gövde boyutu — Apache bayt cinsinden alır (örn. 10m → 10485760)
-        // Kullanıcıdan gelen format "10m" / "100m" / "1g" vb. — doğrudan LimitRequestBody geçersiz,
-        // bu yüzden değeri olduğu gibi yazıyoruz (mod_rewrite ortam değişkeni ile hata mesajı çıkmaz)
-        let bodyBlock: String
-        if let mb = domain.maxBodySize, !mb.isEmpty {
-            // LimitRequestBody bayt ister; "10m" → 10485760 dönüşümü
-            let bytes = parseBodySize(mb)
-            bodyBlock = "\n            LimitRequestBody \(bytes)"
-        } else {
-            bodyBlock = ""
-        }
+        // `LimitRequestBody` vekilde ve PHP'de YOK SAYILIR, sınır başlıktan okunur.
+        let bodyBlock = domain.maxBodySize.flatMap(Domain.bytes).flatMap { $0 > 0 ? $0 : nil }.map { """
+
+                # En büyük istek
+                <If "%{HTTP:Content-Length} -gt \($0)">
+                    Redirect 413 /
+                </If>
+        """ } ?? ""
 
         // Uygulama (backend) kapalıyken Apache'nin çıplak 503'ü yerine kullanıcı dostu mesaj
         let errorDocBlock = "\n            ErrorDocument 503 \"\(appDownHTML(domain: domain.name))\""
@@ -200,7 +349,7 @@ struct VHostTemplates {
                 # Reverse Proxy (WebSocket RewriteRule ProxyPass'ten ÖNCE)
                 ProxyPreserveHost On\(wsBlock)
                 ProxyPass / http://127.0.0.1:\(port)/
-                ProxyPassReverse / http://127.0.0.1:\(port)/\(sseBlock)\(bodyBlock)\(errorDocBlock)
+                ProxyPassReverse / http://127.0.0.1:\(port)/\(sseBlock)\(bodyBlock)\(errorDocBlock)\(options)
 
                 ErrorLog "\(PathConfig.httpdLogs)/\(domain.name)-error.log"
                 CustomLog "\(PathConfig.httpdLogs)/\(domain.name)-access.log" combined
@@ -219,16 +368,15 @@ struct VHostTemplates {
             # SSL
             SSLEngine on
             SSLCertificateFile "\(certPath)"
-            SSLCertificateKeyFile "\(keyPath)"
+            SSLCertificateKeyFile "\(keyPath)"\(apacheHTTP2(domain))
 
             # Reverse Proxy (WebSocket RewriteRule ProxyPass'ten ÖNCE — upgrade istekleri önce yakalanır)
             ProxyPreserveHost On\(wsBlock)
             ProxyPass / http://127.0.0.1:\(port)/
-            ProxyPassReverse / http://127.0.0.1:\(port)/\(sseBlock)\(bodyBlock)\(errorDocBlock)
+            ProxyPassReverse / http://127.0.0.1:\(port)/\(sseBlock)\(bodyBlock)\(errorDocBlock)\(options)
 
-            # Headers
+            # X-Forwarded-Host'u Apache kendisi ekler; burada da yazılırsa uygulamaya iki değer gider
             RequestHeader set X-Forwarded-Proto "https"
-            RequestHeader set X-Forwarded-Host "\(domain.name)"
 
             # Logging
             ErrorLog "\(PathConfig.httpdLogs)/\(domain.name)-error.log"
@@ -262,29 +410,6 @@ struct VHostTemplates {
         "</body></html>"
     }
 
-    /// "10m" / "100m" / "1g" → bayt cinsinden Int.
-    ///
-    /// TAŞMA-GÜVENLİ: alan serbest metindir (doğrulanmıyor). "9000000000g" gibi bir girdide
-    /// çarpım Int sınırını aşar; Swift'te taşan `*` çalışma anında trap atar ve uygulamayı
-    /// ÇÖKERTİR. Sonuç ayrıca Apache LimitRequestBody tavanına (2 GiB−1) kırpılır — aksi halde
-    /// negatif/absürt bir değer geçersiz direktif üretirdi.
-    /// (test edilebilirlik için `internal` — taşma davranışı birim testle korunuyor)
-    static func parseBodySize(_ s: String) -> Int {
-        let maxBytes = 2_147_483_647   // Apache LimitRequestBody üst sınırı
-        let lower = s.lowercased().trimmingCharacters(in: .whitespaces)
-
-        func scaled(_ text: Substring, _ factor: Int) -> Int? {
-            guard let n = Int(text), n >= 0 else { return nil }
-            let (v, overflow) = n.multipliedReportingOverflow(by: factor)
-            return overflow ? maxBytes : min(v, maxBytes)
-        }
-        if lower.hasSuffix("g"), let v = scaled(lower.dropLast(), 1_073_741_824) { return v }
-        if lower.hasSuffix("m"), let v = scaled(lower.dropLast(), 1_048_576)     { return v }
-        if lower.hasSuffix("k"), let v = scaled(lower.dropLast(), 1_024)         { return v }
-        if let n = Int(lower), n >= 0 { return min(n, maxBytes) }
-        return 10_485_760              // varsayılan: 10m
-    }
-
     // MARK: - Apache: Static VHost
 
     private static func apacheStatic(domain: Domain) -> String {
@@ -293,6 +418,7 @@ struct VHostTemplates {
         let redirect = domain.redirectHTTPToHTTPS && domain.sslEnabled
         // SPA açıksa: dosyaya eşleşmeyen tüm yollar index.html'e düşer (mod_dir FallbackResource)
         let spaLine = domain.spaFallback ? "\n            FallbackResource /index.html" : ""
+        let options = apacheOptions(domain)
         let httpPort    = WebServerPorts.apacheHTTP()
         let httpsPort   = WebServerPorts.apacheHTTPS()
         let httpsSuffix = WebServerPorts.portSuffix(httpsPort, https: true)
@@ -318,7 +444,7 @@ struct VHostTemplates {
                     AllowOverride All
                     Require all granted
                     DirectoryIndex index.html index.htm\(spaLine)
-                </Directory>
+                </Directory>\(options)
 
                 ErrorLog "\(PathConfig.httpdLogs)/\(domain.name)-error.log"
                 CustomLog "\(PathConfig.httpdLogs)/\(domain.name)-access.log" combined
@@ -337,7 +463,7 @@ struct VHostTemplates {
             # SSL
             SSLEngine on
             SSLCertificateFile "\(certPath)"
-            SSLCertificateKeyFile "\(keyPath)"
+            SSLCertificateKeyFile "\(keyPath)"\(apacheHTTP2(domain))
 
             # Directory
             <Directory "\(domain.documentRoot)">
@@ -345,7 +471,7 @@ struct VHostTemplates {
                 AllowOverride All
                 Require all granted
                 DirectoryIndex index.html index.htm\(spaLine)
-            </Directory>
+            </Directory>\(options)
 
             # Logging
             ErrorLog "\(PathConfig.httpdLogs)/\(domain.name)-error.log"
@@ -369,6 +495,13 @@ struct VHostTemplates {
 
     private static func nginxPHP(domain: Domain) -> String {
         let phpPort  = domain.phpVersion?.port ?? 9083
+        let backend  = PHPSitePools.socket(for: domain).map { "unix:\($0)" } ?? "127.0.0.1:\(phpPort)"
+        // Nginx'in görünmeyen 1 MB sınırı ve 60 saniyesi yerine PHP'nin kendi ayarları geçerli olsun
+        let options  = nginxHidden + """
+
+            client_max_body_size 0;
+            fastcgi_read_timeout 3600s;
+        """ + nginxOptions(domain, upstream: "fastcgi")
         let certPath = sslCertPath(for: domain.name)
         let keyPath  = sslKeyPath(for: domain.name)
         let redirect = domain.redirectHTTPToHTTPS && domain.sslEnabled
@@ -395,13 +528,14 @@ struct VHostTemplates {
                 root        "\(domain.documentRoot)";
 
                 index index.php index.html;
+            \(options)
 
                 location / {
                     try_files $uri $uri/ /index.php?$query_string;
                 }
 
                 location ~ \\.php$ {
-                    fastcgi_pass   127.0.0.1:\(phpPort);
+                    fastcgi_pass   \(backend);
                     fastcgi_index  index.php;
                     fastcgi_param  SCRIPT_FILENAME $document_root$fastcgi_script_name;
                     include        fastcgi_params;
@@ -419,7 +553,7 @@ struct VHostTemplates {
 
         # HTTPS
         server {
-            listen      \(httpsPort) ssl;
+            listen      \(httpsPort) ssl;\(nginxHTTP2(domain))
             server_name \(domain.name);
             root        "\(domain.documentRoot)";
 
@@ -427,14 +561,15 @@ struct VHostTemplates {
             ssl_certificate_key "\(keyPath)";
 
             index index.php index.html;
+        \(options)
 
             location / {
                 try_files $uri $uri/ /index.php?$query_string;
             }
 
-            # PHP-FPM (Port \(phpPort))
+            # PHP-FPM
             location ~ \\.php$ {
-                fastcgi_pass   127.0.0.1:\(phpPort);
+                fastcgi_pass   \(backend);
                 fastcgi_index  index.php;
                 fastcgi_param  SCRIPT_FILENAME $document_root$fastcgi_script_name;
                 include        fastcgi_params;
@@ -467,24 +602,14 @@ struct VHostTemplates {
         let httpPort     = WebServerPorts.nginxHTTP()
         let httpsPort    = WebServerPorts.nginxHTTPS()
 
-        // HTTP/2 — Nginx 1.25+ standalone directive
-        // HTTP/2 — gRPC onu ZORUNLU kılar, bu yüzden TLS dinleyicide de açılmalı.
-        // (Düz metin dinleyici bunu zaten `plainHttp2` ile yapıyor.) Aksi halde grpcEnabled
-        // ama http2Enabled kapalı bir domainde ALPN h2'yi duyurmaz ve gRPC/TLS sessizce çalışmaz.
-        let http2Directive = (domain.http2Enabled || domain.grpcEnabled) ? "\n    http2           on;" : ""
+        // Boş alan sınırsız demektir; yazılmazsa Nginx 1 MB'ta keser.
+        let bodyLine = "\n                client_max_body_size \(domain.maxBodySize.flatMap(Domain.bytes) ?? 0);"
+        let options  = """
 
-        // client_max_body_size — boş string değersiz direktif üretmesin.
-        // DOĞRULAMA: alan serbest metindir. Ham yazılırsa ";" veya "}" içeren bir değer
-        // server bloğunu bozar (config enjeksiyonu), geçersiz bir değer ise nginx'in hiç
-        // başlamamasına yol açar. Yalnızca nginx'in kabul ettiği "sayı[k|m|g]" biçimi geçer;
-        // aksi halde direktif hiç yazılmaz (sunucu varsayılanı kullanılır).
-        let bodyLine: String = {
-            guard let raw = domain.maxBodySize?.trimmingCharacters(in: .whitespaces),
-                  !raw.isEmpty,
-                  raw.range(of: "^[0-9]+[kKmMgG]?$", options: .regularExpression) != nil
-            else { return "" }
-            return "\n        client_max_body_size \(raw);"
-        }()
+            # .env ve .git açılmaz
+            location ~* /\\.(env(\\.[^/]*)?|git|svn|hg)(/|$) { return 404; }
+        """ + (domain.sseEnabled && !domain.grpcEnabled ? "\n    add_header X-Accel-Buffering no;" : "")
+            + nginxOptions(domain, upstream: domain.grpcEnabled ? "grpc" : "proxy")
 
         // location / içeriği: gRPC veya HTTP proxy
         let locationContent: String
@@ -516,7 +641,6 @@ struct VHostTemplates {
 
                         proxy_buffering         off;
                         proxy_cache             off;
-                        add_header              X-Accel-Buffering no;
             """ : ""
 
             locationContent = """
@@ -570,6 +694,7 @@ struct VHostTemplates {
             server {
                 listen      \(httpPort);\(plainHttp2)
                 server_name \(domain.name);
+            \(options)
 
             \(locationBlock)
 
@@ -579,25 +704,17 @@ struct VHostTemplates {
             """
         }
 
-        // Etkin özellikleri header'a yaz
-        var features: [String] = []
-        if domain.grpcEnabled      { features.append("gRPC") }
-        if domain.http2Enabled     { features.append("HTTP/2") }
-        if domain.websocketEnabled && !domain.grpcEnabled { features.append("WebSocket") }
-        if domain.sseEnabled       { features.append("SSE") }
-        if let mb = domain.maxBodySize, !mb.trimmingCharacters(in: .whitespaces).isEmpty { features.append("MaxBody:\(mb)") }
-        let featureLine = features.isEmpty ? "" : "\n# Özellikler: \(features.joined(separator: ", "))"
-
         let httpsBlock = domain.sslEnabled ? """
 
 
         # HTTPS
         server {
-            listen      \(httpsPort) ssl;\(http2Directive)
+            listen      \(httpsPort) ssl;\(nginxHTTP2(domain))
             server_name \(domain.name);
 
             ssl_certificate     "\(certPath)";
             ssl_certificate_key "\(keyPath)";
+        \(options)
 
         \(locationBlock)
 
@@ -610,7 +727,7 @@ struct VHostTemplates {
         # ═══════════════════════════════════════════════════════════════════
         # Domain: \(domain.name)
         # Platform: \(platformName) · Nginx
-        # Uygulama Portu: \(port)\(featureLine)
+        # Uygulama Portu: \(port)
         # SSL: \(domain.sslEnabled ? "Açık" : "Kapalı")
         # Created: \(dateString())
         # ═══════════════════════════════════════════════════════════════════
@@ -626,6 +743,7 @@ struct VHostTemplates {
         let keyPath  = sslKeyPath(for: domain.name)
         // SPA açıksa bulunamayan yollar index.html'e düşer (istemci-taraflı router)
         let spaTry = domain.spaFallback ? "/index.html" : "=404"
+        let options = nginxHidden + nginxOptions(domain, upstream: "proxy")
         let redirect = domain.redirectHTTPToHTTPS && domain.sslEnabled
         let httpPort  = WebServerPorts.nginxHTTP()
         let httpsPort = WebServerPorts.nginxHTTPS()
@@ -649,6 +767,7 @@ struct VHostTemplates {
                 root        "\(domain.documentRoot)";
 
                 index index.html index.htm;
+            \(options)
 
                 location / {
                     try_files $uri $uri/ \(spaTry);
@@ -665,7 +784,7 @@ struct VHostTemplates {
 
         # HTTPS
         server {
-            listen      \(httpsPort) ssl;
+            listen      \(httpsPort) ssl;\(nginxHTTP2(domain))
             server_name \(domain.name);
             root        "\(domain.documentRoot)";
 
@@ -673,6 +792,7 @@ struct VHostTemplates {
             ssl_certificate_key "\(keyPath)";
 
             index index.html index.htm;
+        \(options)
 
             location / {
                 try_files $uri $uri/ \(spaTry);

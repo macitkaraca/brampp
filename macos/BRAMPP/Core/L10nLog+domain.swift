@@ -27,6 +27,9 @@ extension L10n {
         "log.dom.shareStopFailedDisable":
             ["tr": "❌ '%@' devre dışı bırakılmadı: açık paylaşım kapatılamadı. Vhost silinseydi herkese açık adres varsayılan siteyi yayınlamaya başlardı.",
              "en": "❌ '%@' was not disabled: its open share could not be closed. Removing the vhost would leave the public address serving the default site."],
+        "log.dom.shareStopFailedUpdate":
+            ["tr": "❌ %@ ayarları değiştirilmedi — açık paylaşım kapatılamadı, adres hâlâ yayında",
+             "en": "❌ the settings of %@ were not changed — its open share could not be stopped, the address is still live"],
         "log.dom.shareStopFailedRename":
             ["tr": "❌ '%@' yeniden adlandırılmadı: açık paylaşım kapatılamadı. Tünel eski ada bağlı — ad değişseydi ne yayın durur ne de arayüzden bulunabilirdi.",
              "en": "❌ '%@' was not renamed: its open share could not be closed. The tunnel is keyed to the old name — after a rename it would neither stop nor be findable in the UI."],
@@ -42,6 +45,24 @@ extension L10n {
         "log.dom.companionsKeptConfigWasBroken":
             ["tr": "⚠️ Apache yapılandırması bu yazımdan ÖNCE de geçersizdi — companion vhost'lar bırakıldı, silmek sorunu çözmezdi",
              "en": "⚠️ The Apache configuration was already invalid before this write — the companion vhosts were kept, removing them would not have fixed it"],
+        "log.dom.rulesWritten":
+            ["tr": "Apache'deki bütün sitelerde .env ve .git gibi gizli dosyalar kapatıldı, uzun istekler artık 60 saniyede kesilmiyor",
+             "en": "Hidden files such as .env and .git are closed on every Apache site, and long requests are no longer cut at 60 seconds"],
+        "log.dom.rulesFailed":
+            ["tr": "⚠️ Bütün siteler için ortak Apache kuralları yazılamadı — sonraki açılışta yeniden denenecek",
+             "en": "⚠️ Could not write the shared Apache rules for all sites — trying again at the next launch"],
+        "log.dom.http2Restarting":
+            ["tr": "HTTP/2 için Apache event kipine geçiyor ve bir kez yeniden başlıyor...",
+             "en": "Apache switches to event mode for HTTP/2 and restarts once..."],
+        "log.dom.http2Failed":
+            ["tr": "⚠️ Apache HTTP/2 kipine geçirilemedi, eski ayara dönüldü — %@ HTTP/1.1 ile çalışıyor",
+             "en": "⚠️ Apache could not switch to HTTP/2 mode and went back to its old settings — %@ runs over HTTP/1.1"],
+        "log.dom.phpPoolFailed":
+            ["tr": "❌ %@ siteye özel ayarları kabul etmedi — eski hâline döndü",
+             "en": "❌ %@ did not accept the site's own settings — went back to the old ones"],
+        "log.dom.apacheDied":
+            ["tr": "⚠️ Apache yeniden yüklenirken kapandı, yeniden başlatılıyor",
+             "en": "⚠️ Apache stopped while reloading, starting it again"],
         "log.diag.clean":
             ["tr": "Teşhis tamamlandı — sorun bulunamadı",
              "en": "Diagnostics finished — nothing wrong found"],
@@ -49,8 +70,8 @@ extension L10n {
             ["tr": "Teşhis tamamlandı — %@ bulgu var",
              "en": "Diagnostics finished — %@ findings"],
         "log.tunnel.dnsSlow":
-            ["tr": "⚠️ %@ adresi oluştu ama Mac'inizin DNS'i onu henüz görmüyor. Tarayıcı ERR_NAME_NOT_RESOLVED verebilir. Bazı sağlayıcılar (ör. 8.8.8.8) yeni trycloudflare adlarını geç alıyor; 1.1.1.1 kullanmak bunu çözer.",
-             "en": "⚠️ %@ exists but your Mac's DNS has not picked it up yet. The browser may show ERR_NAME_NOT_RESOLVED. Some resolvers (8.8.8.8 among them) are slow with new trycloudflare names; 1.1.1.1 resolves them immediately."],
+            ["tr": "⚠️ %@ yayımlandı ama bu Mac'in DNS'i onu görmüyor. Adres başka cihazlarda açılabilir.",
+             "en": "⚠️ %@ is published but this Mac's DNS does not see it. It may still open on other devices."],
         "log.tunnel.portRange":
             ["tr": "❌ %@ geçerli bir port değil (1–65535)",
              "en": "❌ %@ is not a valid port (1–65535)"],
@@ -69,6 +90,12 @@ extension L10n {
         "log.tunnel.blockApp":
             ["tr": "❌ %@ paylaşılamaz — arka plan uygulaması çalışmıyor, ziyaretçi 502 görür",
              "en": "❌ cannot share %@ — its app is not running, so visitors would get a 502"],
+        "log.tunnel.blockOwnPassword":
+            ["tr": "❌ %@ paylaşılmadı — sitenin kendi parola ayarı paylaşım parolasıyla çakışıyor",
+             "en": "❌ %@ was not shared — the site's own password setting conflicts with the share password"],
+        "log.tunnel.blockPassword":
+            ["tr": "❌ %@ paylaşılmadı — parola koruması devreye giremedi",
+             "en": "❌ %@ was not shared — the password could not be put in place"],
         "log.tunnel.notInstalled":
             ["tr": "cloudflared kurulu değil — paylaşım için: brew install cloudflared",
              "en": "cloudflared is not installed — for sharing: brew install cloudflared"],
@@ -85,8 +112,11 @@ extension L10n {
             ["tr": "❌ %@ için herkese açık adres alınamadı — tünel kapatıldı",
              "en": "❌ no public address arrived for %@ — the tunnel was closed"],
         "log.tunnel.live":
-            ["tr": "🌍 %@ ARTIK HERKESE AÇIK: %@",
-             "en": "🌍 %@ IS NOW PUBLIC: %@"],
+            ["tr": "🌍 %@ ARTIK HERKESE AÇIK: %@ — Cloudflare adresi DNS'e yazınca açılır",
+             "en": "🌍 %@ IS NOW PUBLIC: %@ — it opens once Cloudflare has published it in DNS"],
+        "log.tunnel.published":
+            ["tr": "✅ %@ paylaşımının adresi yayımlandı: %@",
+             "en": "✅ the shared address of %@ is published: %@"],
         "log.tunnel.stopped":
             ["tr": "%@ paylaşımı durduruldu",
              "en": "sharing stopped for %@"],

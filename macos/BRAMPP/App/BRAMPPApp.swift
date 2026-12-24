@@ -317,6 +317,9 @@ class AppState: ObservableObject {
                         self.domainManager.refreshStatus()
                     }
 
+                case .phpInstalled:
+                    Task { await self.domainManager.prunePHPPools() }
+
                 case .webServerStarted:
                     // Web sunucusu başladı — domainlerin kullandığı PHP-FPM'leri başlat (ayara bağlı)
                     let settings = AppSettings.load()
@@ -556,9 +559,7 @@ class AppState: ObservableObject {
         //
         // AYRI GÖREVDE: toparlama sinyal gönderip ölümü bekler (yarım saniyeye kadar)
         // ve ana iş parçacığında koşarsa açılış o kadar süre donar.
-        if mayMutate {
-            Task.detached(priority: .utility) { TunnelManager.reapOrphansAtLaunch() }
-        }
+        let reaping = mayMutate ? Task.detached(priority: .utility) { TunnelManager.reapOrphansAtLaunch() } : nil
 
         domainManager.loadDomains()
         // domains.json'a BRAMPP dışından yazılırsa (MCP aracı, CLI, elle düzenleme)
@@ -569,7 +570,13 @@ class AppState: ObservableObject {
         // ORTAK YAPILANDIRMAYA YAZAR: ikincil süreç Apache'nin vhost dizinine dokunmaz.
         if mayMutate {
             domainManager.ensureApacheDefaultVHost()
-            Task { await domainManager.restrictDatabaseTools() }
+            Task {
+                await domainManager.restrictDatabaseTools()
+                await domainManager.ensureApacheRules()
+                await domainManager.prunePHPPools()
+                _ = await reaping?.value        // artakalan tünel ölmeden parolası kalkmasın
+                await tunnelManager.clearShareRules()
+            }
         }
         serviceManager.refreshStatus()
         domainManager.refreshStatus()
@@ -594,6 +601,16 @@ class AppState: ObservableObject {
         // DomainManager'ı ServiceManager'a bağla (tek kaynak: servis başlatma ServiceManager'da).
         domainManager.ensureServiceRunning = { [weak serviceManager] id in
             await serviceManager?.ensureWebServerRunning(id) ?? false
+        }
+        // Kural dosyası ortaktır: ikinci bir BRAMPP kopyası, birincinin parolalı paylaşımını tanımaz ve kuralını silerdi.
+        tunnelManager.applyShareRules = { [weak domainManager] server, rules in
+            guard mayMutate || ProcessRole.mayMutateSharedEnvironment else { return rules().isEmpty }
+            return await domainManager?.applyShareRules(server, rules) ?? false
+        }
+        phpExtensionManager.onIniChange = { [weak domainManager] in await domainManager?.prunePHPPools() }
+        domainManager.restartApache = { [weak serviceManager] in
+            guard let serviceManager, let apache = serviceManager.services.first(where: { $0.id == "httpd" }) else { return false }
+            return await serviceManager.restartAndWait(apache)
         }
 
         let settings = AppSettings.load()

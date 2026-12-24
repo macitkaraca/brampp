@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UserNotifications
 
 // MARK: - BaseManager
 
@@ -33,6 +34,17 @@ class BaseManager: ObservableObject {
     /// Anahtar/argüman kuralları: Core/L10nLog.swift.
     func log(key: String, args: [String] = [], type: ConsoleEntryType = .info) {
         consoleStore.log(key: key, args: args, type: type)
+    }
+
+    /// macOS bildirimi. BRAMPP öndeyken macOS bunu göstermez; o sırada ekran zaten söyler.
+    func notify(title: String, body: String) {
+        guard ProcessRole.mayMutateSharedEnvironment, AppSettings.load().notificationsEnabled else { return }
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body  = body
+        content.sound = .default
+        UNUserNotificationCenter.current().add(
+            UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }
 
     // MARK: - Brew Guard

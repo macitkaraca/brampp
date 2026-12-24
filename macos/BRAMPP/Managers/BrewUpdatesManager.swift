@@ -22,6 +22,9 @@ final class BrewUpdatesManager: BaseManager {
     /// artık listede olmayan bir paketi yükseltmeye çalışırdı.
     @Published var selection: Set<String> = []
 
+    /// İndirilen paketlerin içeriği ("simdjson 5.6.0" → dosyaları); plan her yinelendiğinde yeniden okunmasın.
+    private var bottles: [String: Set<String>] = [:]
+
     var total: Int { managed.count + related.count + other.count }
     var hasAnything: Bool { total > 0 }
     var isBusy: Bool { isChecking || isPlanning || isUpgrading }
@@ -127,19 +130,37 @@ final class BrewUpdatesManager: BaseManager {
             kegs[service.id].map { BrewUpdates.update(for: service, keg: $0, in: packages) != nil } ?? false
         }
 
-        var plan = BrewUpdates.Plan(names: asked.map(\.name))
-        plan.displayNames = asked.map { package in
-            services.first { isAffected($0, by: [package]) }?.name ?? package.name
+        func display(_ package: BrewUpdates.Package) -> String { services.first { isAffected($0, by: [package]) }?.name ?? package.name }
+
+        // Kütüphanesi değişince açılamayacak olan da listeye girer; onunla gelenler başkasını bozabilir, yeniden bakılır.
+        var names = asked.map(\.name), added: [BrewUpdates.Package] = []
+        var preview = BrewUpdates.Preview(), broken: Set<String> = [], unverified: Set<String> = []
+        for _ in 0..<8 {
+            switch await self.preview(names) {
+            case .failure(let problem):
+                return BrewUpdates.Plan(names: names, displayNames: asked.map(display), packages: asked, obstacle: .previewFailed(problem.reason))
+            case .success(let found): preview = found
+            }
+            (broken, unverified) = await casualties(of: asked + preview.packages)
+            let rescued = known.filter { broken.contains($0.formula) && !names.contains($0.name) }
+            guard !rescued.isEmpty else { break }
+            names += rescued.map(\.name)
+            added += rescued
         }
-        let r = await Shell.runAsync(Shell.brewBin, arguments: ["upgrade", "--dry-run", "--formula"] + plan.names, timeout: 180)
-        guard r.isSuccess else {
-            plan.obstacle = .previewFailed(BrewUpdates.reason(output: r.output, error: r.error))
-            return plan
-        }
-        let preview = BrewUpdates.parsePreview(r.output), formulae = Set(asked.map(\.formula))
+
+        var plan = BrewUpdates.Plan(names: names, displayNames: asked.map(display))
+        let formulae = Set(asked.map(\.formula))
         plan.builtFromSource = preview.builtFromSource
         plan.isPartial = !formulae.isSubset(of: preview.packages.map(\.formula))
         plan.packages = asked + preview.packages.filter { !formulae.contains($0.formula) }
+        plan.added = added.map(display)
+        plan.casualties = broken.subtracting(plan.packages.map(\.formula)).sorted().map { formula in
+            let package = BrewUpdates.Package(name: formula, current: "", latest: "")
+            let affected = KegLibraries.dependents(on: formula, among: kegs.values.map(\.formula))
+            return .init(name: display(package), isPinned: KegLibraries.isPinned(formula),
+                         services: services.filter { kegs[$0.id].map { affected.contains($0.formula) } == true }.map(\.name))
+        }
+        plan.unverified = unverified.sorted().map { display(.init(name: $0, current: "", latest: "")) }
 
         let touched = services.filter { isAffected($0, by: plan.packages) }
         plan.restarts = touched.filter { $0.status == .running }.map(\.name)
@@ -153,10 +174,58 @@ final class BrewUpdatesManager: BaseManager {
 
         if let lost = BrewUpdates.replacement(by: plan.packages, services: services, kegs: kegs) {
             plan.obstacle = lost
+        } else if let pinned = plan.packages.first(where: { KegLibraries.isPinned($0.formula) }) {
+            plan.obstacle = .pinned(pinned.formula)
         } else if plan.includesMariaDB, let reason = await Self.mariaDBProblem() {
             plan.obstacle = .mariaDBUnreachable(reason)
         }
         return plan
+    }
+
+    private struct PreviewFailure: Error { let reason: String }
+
+    /// Bu adlar yükseltilince değişecek HER paket.
+    private func preview(_ names: [String]) async -> Result<BrewUpdates.Preview, PreviewFailure> {
+        var whole = BrewUpdates.Preview(), asked: Set<String> = [], next = names
+        while !next.isEmpty {
+            let r = await Shell.runAsync(Shell.brewBin, arguments: ["upgrade", "--dry-run", "--formula"] + next, timeout: 180)
+            guard r.isSuccess else { return .failure(PreviewFailure(reason: BrewUpdates.reason(output: r.output, error: r.error))) }
+            let part = BrewUpdates.parsePreview(r.output)
+            whole.packages += part.packages.filter { package in !whole.packages.contains { $0.name == package.name } }
+            whole.builtFromSource += part.builtFromSource.filter { !whole.builtFromSource.contains($0) }
+            asked.formUnion(next)
+            next = part.dependents.filter { !asked.contains($0) }       // onların bağımlılıkları ancak böyle görünür
+        }
+        return .success(whole)
+    }
+
+    /// Bu paketler değişince kütüphanesi yerinde olmayacak kurulu paketler.
+    ///
+    /// Kütüphanenin yeni paketi İNDİRİLİR (yükseltme onu zaten indirecekti; kurulu hiçbir şey değişmez) ve aranan dosya
+    /// içinde mi diye bakılır. Yalnızca başkasının kullandığı kütüphaneler indirilir.
+    private func casualties(of packages: [BrewUpdates.Package]) async -> (broken: Set<String>, unverified: Set<String>) {
+        let base = Shell.brewPrefix, changing = packages.filter { !$0.current.isEmpty }
+        let users = await KegLibraries.users(of: Set(changing.map(\.formula)))
+        let wanted = Set(users.values.joined().compactMap { KegLibraries.package(of: $0, brewPrefix: base) })
+        let libraries = changing.filter { wanted.contains($0.formula) && bottles["\($0.name) \($0.latest)"] == nil }
+        if !libraries.isEmpty {
+            log("$ brew fetch --formula \(libraries.map(\.name).joined(separator: " "))", type: .command)
+            _ = await Shell.runAsync(Shell.brewBin, arguments: ["fetch", "--formula"] + libraries.map(\.name), timeout: 300)
+            for library in libraries {
+                let path = await Shell.runAsync(Shell.brewBin, arguments: ["--cache", "--formula", library.name], timeout: 60).output
+                bottles["\(library.name) \(library.latest)"] = await KegLibraries.files(inBottle: path)
+            }
+        }
+        var broken: Set<String> = [], unverified: Set<String> = []
+        for (formula, files) in users {
+            for file in files {
+                guard let library = changing.first(where: { $0.formula == KegLibraries.package(of: file, brewPrefix: base) }) else { continue }
+                guard let path = KegLibraries.pathInKeg(file, brewPrefix: base) else { broken.insert(formula); continue }
+                guard let contents = bottles["\(library.name) \(library.latest)"] else { unverified.insert(formula); continue }
+                if !contents.contains(path) { broken.insert(formula) }
+            }
+        }
+        return (broken, unverified.subtracting(broken))
     }
 
     /// Paketi yükseltmeden yalnızca tabloları uyarlayan plan: `brew upgrade` Terminal'den
@@ -211,6 +280,7 @@ final class BrewUpdatesManager: BaseManager {
         var ok = true
         if !plan.names.isEmpty {
             log(key: "log.brew.upgrading", args: [plan.names.joined(separator: " ")], type: .command)
+            let missing = await KegLibraries.missing()      // önceden bozuk olan bu yükseltmenin işi değildir
             window.note("\n▶ " + Localizer.shared.t("brewup.run.packages"))
             // Onay planda alındı; brew bir kez daha sormasın.
             let r = await window.streamInstallLog("HOMEBREW_NO_ASK=1 \(Shell.quote(Shell.brewBin)) upgrade --formula "
@@ -219,6 +289,7 @@ final class BrewUpdatesManager: BaseManager {
                 ok = false
                 window.note("❌ " + String(format: Localizer.shared.t("brewup.run.packagesFailed"), Int(r.exitCode)))
             }
+            ok = await reportBroken(plan, since: missing, window: window) && ok
             window.note("")
         }
 
@@ -269,6 +340,25 @@ final class BrewUpdatesManager: BaseManager {
             window.note("▶ " + String(format: Localizer.shared.t("brewup.run.restarting"), app.domain.name))
             let answers = await NativeProcessManager.start(domain: app.domain)
             window.note(String(format: Localizer.shared.t(answers ? "brewup.run.appRestarted" : "brewup.run.appSlow"), app.domain.name))
+        }
+        return ok
+    }
+
+    /// Bu yükseltmeyle açılamaz hâle gelenleri ve çaresini yazar. Sonuç çıkış kodundan değil dosyalardan okunur: indirme
+    /// yarıda kalmış, brew bir paketi atlamış olabilir. Pencerede önceden yazılmış olan hata sayılmaz.
+    private func reportBroken(_ plan: BrewUpdates.Plan, since old: [String: Set<String>], window: ServiceManager) async -> Bool {
+        let text = Localizer.shared, waiting = Set((managed + related + other).map(\.formula)), kegs = Self.kegs(of: window.services)
+        var ok = true
+        for (formula, files) in await KegLibraries.missing().sorted(by: { $0.key < $1.key }) {
+            let lost = files.subtracting(old[formula] ?? [])
+            guard !lost.isEmpty else { continue }
+            let service = window.services.first { kegs[$0.id]?.formula == formula }?.name ?? formula
+            let isForeseen = plan.casualties.contains { $0.name == service }
+            let hint = KegLibraries.isPinned(formula) ? "brewup.run.brokenPinned" : waiting.contains(formula) ? "brewup.run.brokenWaiting" : "brewup.run.brokenNoNewer"
+            window.note((isForeseen ? "⚠️ " : "❌ ")
+                + String(format: text.t("brewup.run.broken"), service, lost.map { ($0 as NSString).lastPathComponent }.sorted().joined(separator: ", "))
+                + " " + String(format: text.t(hint), formula))
+            ok = ok && isForeseen
         }
         return ok
     }

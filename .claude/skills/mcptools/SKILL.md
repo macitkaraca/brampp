@@ -44,7 +44,7 @@ relevant scope. Do not try to accomplish the same thing another way.
 | --- | --- | --- |
 | Domains | `list_domains`, `health_check`, `app_status` | `create_domain`, `update_domain`, `set_domain_enabled`, `start_app`, `stop_app` |
 | Services | `service_status` | `start_service`, `stop_service`, `restart_service`, `install_service` |
-| Databases | `db_list`, `db_query` | `db_create`, `db_export`, `db_import` |
+| Databases | `db_list`, `db_tables`, `db_describe`, `db_query` | `db_create`, `db_export`, `db_import` |
 | Logs | `read_log`, `read_domain_log` | — |
 | Sharing | `list_shares` | `start_share`, `stop_share` |
 
@@ -58,8 +58,9 @@ as taking a backup before importing live there.
 ## Tools
 
 ### `list_domains`
-Returns every registered domain (name, platform, web server, port, enabled/running, SSL).
-Takes no arguments. — *Domains: read*
+Returns every registered domain: name, platform, web server, port, site folder,
+enabled/running, SSL and HTTP/2. Settings that differ from the default are listed too
+(`maxRequestSize`, `memoryLimit`, `browserCache: false`…). Takes no arguments. — *Domains: read*
 
 > Example: "List the domains in BRAMPP" → `list_domains`
 
@@ -74,8 +75,49 @@ Creates a domain: site folder, vhost, SSL certificate and `/etc/hosts` entries (
 | `web_server` | string | `apache` (default), `nginx` |
 | `port` | integer | Backend port (nodejs/python/dotnet); a free one is assigned if omitted |
 | `ssl` | boolean | Default `true` |
+| `http2` | boolean | Default `false`; see `update_domain` |
 
 > Example: `{"name": "api.test", "platform": "nodejs", "web_server": "nginx"}`
+
+### `update_domain`
+Changes the settings of an existing domain. Only the fields you pass change.
+— *Domains: write*
+
+| Argument | Type | Description |
+| --- | --- | --- |
+| `name` | string | **Required.** Domain name |
+| `php_version` | string | PHP domains, e.g. `8.3` |
+| `port` | integer | Backend port (nodejs/python/dotnet) |
+| `ssl` | boolean | Turning it off also turns off the HTTPS redirect |
+| `redirect_to_https` | boolean | Send HTTP requests to HTTPS |
+| `http2` | boolean | Needs SSL |
+| `web_server` | string | `apache`, `nginx` |
+| `document_root` | string | Absolute path of the site folder |
+| `max_request_size` | string | e.g. `100M`; on a PHP domain this is the largest file upload. Empty string: no limit (PHP: the php.ini value) |
+| `memory_limit` | string | PHP domains, e.g. `512M`; `0` = unlimited; empty string: the php.ini value |
+| `max_execution_time` | integer | PHP domains, seconds 0–3600; `0` = unlimited, `-1` = the php.ini value |
+| `display_errors` | string | PHP domains: `on`, `off`, `default` (as in php.ini) |
+| `browser_cache` | boolean | `false`: the browser stores nothing, so CSS and JavaScript changes show on reload. Files it stored earlier need ⌘⇧R once (Safari: ⌥⌘R) |
+| `directory_listing` | boolean | `false`: a folder without an index file answers 403 (PHP and static) |
+| `service_dependencies` | array | Service ids to start first, e.g. `["mariadb","redis"]`; `[]` = none |
+
+The PHP settings affect that one domain. Every other site keeps using php.ini, so prefer
+them over editing php.ini when a single site needs a higher limit. Saving one of them
+reloads PHP, and requests running at that moment on any site using the same PHP version are
+cut off: ask first if a long import may be running. The same happens when such a site moves
+to another PHP version. Always write a unit; `100` is rejected, `100M` is not. A
+`.user.ini` in the project overrides `memory_limit`, `max_execution_time` and
+`display_errors`, so look there when a value seems to have no effect.
+
+**HTTP/2 on Apache:** the first time, Apache switches to its `event` mode and restarts once,
+which drops the open connections of every Apache site. Say so before the first one. To turn
+it on for many domains, call the tool once per domain: Apache restarts only for the first.
+Moving a domain that has HTTP/2 on from Nginx to Apache can cause the same restart.
+
+The answer comes back before the web server has checked the new configuration. If it is
+rejected the old settings return; `read_log` says why.
+
+> Example: `{"name": "shop.test", "http2": true, "max_request_size": "256M"}`
 
 ### `set_domain_enabled`
 Enables or disables a domain. While disabled the record and site files are kept; only the
@@ -167,6 +209,12 @@ Opens a Cloudflare Quick Tunnel for a domain and returns a **public**
 | --- | --- | --- |
 | `name` | string | Domain name — required unless you pass `port` |
 | `port` | integer | Share a plain local HTTP port instead of a domain, e.g. `5173` for a `npm run dev` server that has no BRAMPP domain |
+| `password` | string | Optional. Visitors must enter it; the reply gives the user name. 4–64 ASCII characters, no spaces. Not available with `port` |
+
+**The address does not open at once.** Cloudflare still has to publish it in DNS: usually
+seconds, at busy hours minutes. `list_shares` shows when that has happened. Do not request
+the address before then, because a failed lookup is remembered for a minute, and do not
+restart the share: the wait starts over.
 
 Database and cache ports (3306, 5432, 6379, 11211, 27017) are refused. A Quick Tunnel
 carries HTTP only, so a database client could not connect through it anyway — and these
@@ -178,7 +226,12 @@ If sharing reports that cloudflared is missing, install it with
 **Do not call this unless the user asked for it.** It takes a site that was reachable only
 on this machine and puts it on the open internet: anyone holding the address can browse it,
 and if the site has no authentication — as local development sites usually do not — they
-can read its data too. There is no password on the tunnel itself.
+can read its data too. Offer `password` when the site shows real data. It is asked only of
+visitors from the internet, not at the local address. API calls that send their own
+`Authorization` header fail while it is on. A site that already asks everyone for its own
+password is refused with `password`; share it without one. If the refusal says that the
+site's own setting exempts this Mac, do not share it without a password: visitors arrive
+through this Mac, so they would be exempt too.
 
 Before calling it, say plainly what will become public and get a yes. Afterwards, give the
 user the address and remind them it stays open until `stop_share`, or until BRAMPP quits.

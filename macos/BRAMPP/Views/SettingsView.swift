@@ -108,6 +108,7 @@ struct SettingsView: View {
             BackupRestoreSheet(manager: appState.backupRestoreManager,
                                onImport: {
                                    appState.domainManager.loadDomains()
+                                   await appState.domainManager.loadRestoredSites()
                                    return await appState.domainManager.writeHostsForEnabledDomains()
                                })
         }

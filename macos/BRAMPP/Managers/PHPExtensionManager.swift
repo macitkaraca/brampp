@@ -574,18 +574,42 @@ class PHPExtensionManager: BaseManager {
         }
 
         for i in 0..<fresh.count {
-            let escaped = NSRegularExpression.escapedPattern(for: fresh[i].name)
-            if let regex = try? NSRegularExpression(pattern: "^\\s*\(escaped)\\s*=\\s*(.+)$", options: .anchorsMatchLines),
-               let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-               let range = Range(match.range(at: 1), in: content) {
-                let v = String(content[range]).trimmingCharacters(in: .whitespaces)
-                if !v.isEmpty {
-                    fresh[i].currentValue = v
-                    fresh[i].isDefined = true
-                }
+            if let v = Self.iniValue(fresh[i].name, in: content) {
+                fresh[i].currentValue = v
+                fresh[i].isDefined = true
             }
         }
         phpIniSettings = fresh
+    }
+
+    /// Değerin tanımlandığı yerler, dosyadaki sırayla. Yoruma alınmış satır sayılmaz.
+    private static func iniMatches(_ name: String, in content: String) -> [NSTextCheckingResult] {
+        let pattern = "^[ \\t]*\(NSRegularExpression.escapedPattern(for: name))[ \\t]*=[ \\t]*[\"']?([^\"';\\r\\n]*).*$"
+        return (try? NSRegularExpression(pattern: pattern, options: .anchorsMatchLines))?
+            .matches(in: content, range: NSRange(content.startIndex..., in: content)) ?? []
+    }
+
+    /// Tanımlı değer, PHP'nin okuduğu gibi: sonuncusu geçerlidir, tırnak ve satır sonundaki açıklama değerden sayılmaz.
+    static func iniValue(_ name: String, in content: String) -> String? {
+        guard let match = iniMatches(name, in: content).last, let range = Range(match.range(at: 1), in: content) else { return nil }
+        let value = String(content[range]).trimmingCharacters(in: .whitespaces)
+        return value.isEmpty ? nil : value
+    }
+
+    /// Değeri dosyaya yazar: geçerli tanımın yerine, yoksa yoruma alınmış satırın yerine, o da yoksa sona.
+    static func setting(_ name: String, to value: String, in content: String) -> String {
+        let commented = try? NSRegularExpression(pattern: "^[ \\t]*;[ \\t]*\(NSRegularExpression.escapedPattern(for: name))[ \\t]*=.*$", options: .anchorsMatchLines)
+        guard let match = iniMatches(name, in: content).last
+                ?? commented?.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
+              let range = Range(match.range, in: content) else { return content + "\n\(name) = \(value)" }
+        return content.replacingCharacters(in: range, with: "\(name) = \(value)")
+    }
+
+    /// Sürümün geçerli ayarları: php.ini, ardından onun yerine geçen conf.d dosyaları.
+    static func iniText(_ version: PHPVersion) -> String {
+        let folder = PathConfig.phpConfD(version: version.rawValue)
+        let extra = FileHelper.contentsOfDirectory(folder).filter { $0.hasSuffix(".ini") }.sorted().map { "\(folder)/\($0)" }
+        return ([PathConfig.phpIni(version: version.rawValue)] + extra).compactMap(FileHelper.readString).joined(separator: "\n")
     }
     
     /// Tek direktif — toplu yola indirgenir ki iki ayrı yazma/restart mantığı olmasın.
@@ -611,17 +635,7 @@ class PHPExtensionManager: BaseManager {
             log(key: "log.php.iniBackupFailed", args: [iniPath], type: .error); return
         }
 
-        for c in changes {
-            let escaped = NSRegularExpression.escapedPattern(for: c.setting.name)
-            if let regex = try? NSRegularExpression(pattern: "^\\s*;?\\s*\(escaped)\\s*=.*$",
-                                                    options: .anchorsMatchLines),
-               let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-               let range = Range(match.range, in: content) {
-                content.replaceSubrange(range, with: "\(c.setting.name) = \(c.value)")
-            } else {
-                content += "\n\(c.setting.name) = \(c.value)"
-            }
-        }
+        for c in changes { content = Self.setting(c.setting.name, to: c.value, in: content) }
 
         guard FileHelper.write(content, to: iniPath) else {
             log(key: "log.php.iniUpdateFailed", type: .error); return
@@ -632,8 +646,14 @@ class PHPExtensionManager: BaseManager {
             }
             log(key: "log.php.iniUpdated", args: [c.setting.name, c.value], type: .success)
         }
-        restartBrewService(selectedPHPVersion.brewService, displayName: "PHP-FPM")
+        let version = selectedPHPVersion
+        Task {
+            await onIniChange?()
+            restartBrewService(version.brewService, displayName: "PHP-FPM")
+        }
     }
+    /// Siteye özel havuzlar php.ini'deki `post_max_size`a göre yazılır. PHP yeniden başlamadan önce tazelenirler.
+    var onIniChange: (() async -> Void)?
     
     // MARK: - Helpers
     

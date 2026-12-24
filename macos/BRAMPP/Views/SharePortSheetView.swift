@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 
 /// BRAMPP'ta alan adı olarak kayıtlı OLMAYAN bir yerel HTTP portunu paylaşma sayfası.
 ///
@@ -25,6 +24,7 @@ struct SharePortSheetView: View {
         case .outOfRange:            return loc.t("share.port.range")
         case .reservedService(let n): return String(format: loc.t("share.port.reserved"), n)
         case .notListening:          return loc.t("share.port.closed")
+        case .noAddress:             return loc.t("dom.share.blockAddress")
         }
     }
 
@@ -35,10 +35,11 @@ struct SharePortSheetView: View {
                     .font(.title2).foregroundColor(.orange)
                 Text(loc.t("share.port.title")).font(.title3.bold())
                 Spacer()
+                if let t = tunnel, t.isLive { ShareBadge(isPublished: t.isPublished) }
             }
 
             if let t = tunnel, let url = t.publicURL {
-                live(url: url)
+                LiveShareView(tunnel: t, url: url, target: t.origin)
             } else {
                 form
             }
@@ -57,6 +58,7 @@ struct SharePortSheetView: View {
                 Text(loc.t("share.port.label"))
                 TextField("5173", text: $portText)
                     .frame(width: 90)
+                    .disabled(isWorking)
                     .onChange(of: portText) { refusal = nil }
             }
 
@@ -71,7 +73,11 @@ struct SharePortSheetView: View {
             }
 
             HStack {
-                Button(loc.t("common.cancel")) { dismiss() }
+                Button(loc.t("common.cancel")) {
+                    // Yalnız pencereyi kapatmak yetmez: başlatma arkada sürer ve port internete açılırdı.
+                    if isWorking, let p = port { Task { await tunnelManager.stop(domainName: TunnelManager.portKey(p)) } }
+                    dismiss()
+                }
                 Spacer()
                 if isWorking { ProgressView().controlSize(.small) }
                 Button(loc.t("dom.share.start")) {
@@ -85,49 +91,6 @@ struct SharePortSheetView: View {
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(port == nil || isWorking)
-            }
-        }
-    }
-
-    private func live(url: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
-            LabeledContent(loc.t("dom.share.public")) {
-                Text(url).font(.system(.footnote, design: .monospaced))
-                    .textSelection(.enabled).foregroundColor(.orange)
-            }
-            LabeledContent(loc.t("dom.share.target")) {
-                Text("http://127.0.0.1:\(portText)").font(.system(.footnote, design: .monospaced))
-            }
-            if let qr = ShareSheetView.qrImage(for: url) {
-                HStack {
-                    Spacer()
-                    VStack(spacing: 6) {
-                        Image(nsImage: qr).interpolation(.none)
-                            .resizable().frame(width: 140, height: 140)
-                        Text(loc.t("dom.share.qr")).font(.caption2).foregroundColor(.secondary)
-                    }
-                    Spacer()
-                }
-            }
-            HStack {
-                Button(loc.t("dom.share.copy")) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(url, forType: .string)
-                }
-                Button(loc.t("common.open")) {
-                    if let u = URL(string: url) { NSWorkspace.shared.open(u) }
-                }
-                Spacer()
-                Button(loc.t("dom.share.stop"), role: .destructive) {
-                    guard let p = port else { return }
-                    Task {
-                        await tunnelManager.stop(domainName: TunnelManager.portKey(p))
-                        dismiss()
-                    }
-                }
-                // Yayını sürdürerek pencereyi kapat.
-                Button(loc.t("common.close")) { dismiss() }
-                    .keyboardShortcut(.defaultAction)
             }
         }
     }

@@ -100,6 +100,7 @@ struct PathConfig {
 
     static func tunnelPid(domain: String) -> String { "\(tunnels)/\(domain).pid" }
     static func tunnelLog(domain: String) -> String { "\(tunnels)/\(domain).log" }
+    static func tunnelPassword(domain: String) -> String { "\(tunnels)/\(domain).htpasswd" }
 
     /// Tek bir KOŞUNUN hazırlık dizininin ADI — sürümün değil.
     ///
@@ -155,6 +156,12 @@ struct PathConfig {
     /// Varsayılan localhost vhost — 000- öneki sayesinde alfabetik İLK yüklenir;
     /// Host eşleşmeyen isteklerin domain vhost'larına düşmesini önler
     static let apacheDefaultVHost: String = "\(vhostsDir)/000-localhost.conf"
+    /// Bütün sitelere geçen kurallar. `000-` öneki: sitelerden önce yüklenir, yedekten dönüşün artık temizliği de ona dokunmaz.
+    static let apacheRules: String       = "\(vhostsDir)/000-brampp.conf"
+    /// Parolayla paylaşılan sitelerin kuralı — yalnızca paylaşım sürerken durur
+    static func shareRules(_ server: WebServer) -> String {
+        "\(server == .apache ? vhostsDir : nginxSitesAvailableDir)/000-brampp-share.conf"
+    }
     static let httpdExtra: String        = Brew.httpdExtra(brewBase)
     static let httpdSSLConf: String      = Brew.httpdSSLConf(brewBase)
     static let phpmyadminConf: String    = Brew.phpmyadminConf(brewBase)

@@ -56,6 +56,28 @@ class DomainManager: BaseManager {
     /// kendi neslinden daha yeni bir çağrı başladıysa (kullanıcı tekrar düzenlediyse)
     /// bayat anlık görüntüsünü uygulamadan görevi bırakır.
     private var updateGenerations: [UUID: Int] = [:]
+    /// Süren güncellemenin nesli ve vhost'u yazılmış SON kayıt. Arka arkaya iki kayıttan ikincisi geri alınırsa,
+    /// hiç uygulanmamış birinciye değil buna dönülür.
+    private var writtenRecords: [UUID: (generation: Int, record: Domain)] = [:]
+    /// Kapatılan, açılan, adı değişen ya da silinen siteler. Hosts parolası dakikalarca beklenebilir; o sırada aynı
+    /// siteye başka bir işlem girerse kapatılan site yayında kalır ya da kaydedilen ayar kaybolur.
+    private var changingIDs: Set<UUID> = []
+    /// Site meşgulken gelen ayarlar, geliş sırasıyla.
+    private var waitingEdits: [UUID: [(edited: Domain, original: Domain)]] = [:]
+
+    /// Süren işlem bitince sitenin GÜNCEL kaydı. Yeni ayar bunun üzerine kurulmalı: bekleyen iki kayıttan ikincisi
+    /// eski kayıttan kurulunca birincisini siliyordu.
+    func settled(_ id: UUID) async -> Domain? {
+        while changingIDs.contains(id) { try? await Task.sleep(for: .milliseconds(50)) }
+        return domains.first { $0.id == id }
+    }
+
+    /// Sıra gelince siteyi bu işleme ayırır ve GÜNCEL kaydını verir. Çağıran bitince `changingIDs`ten çıkarır.
+    private func claim(_ id: UUID) async -> Domain? {
+        guard let record = await settled(id) else { return nil }
+        changingIDs.insert(id)
+        return record
+    }
 
     // MARK: - Dış Değişiklik İzleyici (MCP/CLI köprüsü)
 
@@ -76,6 +98,8 @@ class DomainManager: BaseManager {
     /// ServiceManager.ensureWebServerRunning'e bağlanır. Domain eklenirken/başlatılırken
     /// bağlı sunucu durmuşsa otomatik başlatılır (yalnızca reload yerine). ServiceID → başarı.
     var ensureServiceRunning: ((String) async -> Bool)?
+    /// Apache'yi durdurup başlatır, yanıt verene kadar bekler — AppState bağlar.
+    var restartApache: (() async -> Bool)?
 
     /// Alan adının bağımlılık servislerini (varsa) uygulama başlamadan ÖNCE ayağa kaldırır.
     /// Örn. Node.js uygulaması MariaDB + Redis'e bağlıysa, ikisi çalışmadan uygulamayı
@@ -438,9 +462,11 @@ class DomainManager: BaseManager {
         let key = domain.name.lowercased()
         let domainID = domain.id
         creatingNames.insert(key)
+        changingIDs.insert(domainID)        // kayıt sonda BAŞTAKİ kopyayla yazılır: o arada gelen kapatma ya da ayar ezilirdi
         if let p = domain.port { creatingPorts[domainID] = p }
         defer {
             creatingNames.remove(key)
+            changingIDs.remove(domainID)
             creatingPorts[domainID] = nil
         }
 
@@ -503,6 +529,8 @@ class DomainManager: BaseManager {
             }
         }
 
+        await ensureApacheRules()
+        _ = await prepareHTTP2(for: &domain)
         guard await createVHostConfig(for: domain) else { await abandon(); return .vhost }
 
         // .brampp.json yaz (backend platformlar için)
@@ -562,6 +590,8 @@ class DomainManager: BaseManager {
     }
 
     func removeDomain(_ domain: Domain) async {
+        guard let domain = await claim(domain.id) else { return }
+        defer { changingIDs.remove(domain.id) }
         isLoading = true
         log(key: "log.dom.deleting", args: [domain.name], type: .command)
 
@@ -641,8 +671,22 @@ class DomainManager: BaseManager {
         isLoading = false
     }
 
-    func updateDomain(_ domain: Domain) {
-        guard let i = domains.firstIndex(where: { $0.id == domain.id }) else { return }
+    /// - Parameter original: düzenlemenin BAŞLADIĞI kayıt. Verilirse yalnızca ona göre değişen alanlar yazılır; o arada
+    ///   başka yoldan yapılan değişiklik yerinde kalır.
+    func updateDomain(_ edited: Domain, since original: Domain? = nil) {
+        guard let i = domains.firstIndex(where: { $0.id == edited.id }) else { return }
+        guard !changingIDs.contains(edited.id) else {
+            waitingEdits[edited.id, default: []].append((edited, original ?? domains[i]))
+            guard waitingEdits[edited.id]?.count == 1 else { return }       // sırayı ilk gelen bekler, hepsi birlikte uygulanır
+            Task {
+                let latest = await settled(edited.id), edits = waitingEdits.removeValue(forKey: edited.id) ?? []
+                if let latest { updateDomain(edits.reduce(latest) { $1.edited.applyingChanges(since: $1.original, to: $0) }) }
+            }
+            return
+        }
+        // Ad ve etkinlik buradan değişmez: Düzenle penceresi açıkken kapatılan site, pencerenin eski kopyasıyla geri dönerdi.
+        let record = domains[i]
+        let domain = { var d = original.map { edited.applyingChanges(since: $0, to: record) } ?? edited; d.name = record.name; d.isEnabled = record.isEnabled; return d }()
         // Document root VHost direktiflerine tırnak arasında gömülür — addDomain ile aynı
         // sınır doğrulaması burada da yapılmalı (aksi halde config enjeksiyonu/bozulması).
         if let dr = domain.customDocumentRoot, !Self.isValidDocumentRoot(dr) {
@@ -655,14 +699,13 @@ class DomainManager: BaseManager {
         // Doğrulama başarısız olursa geri dönülecek anlık görüntü (vhost geri alınırsa
         // modelin de geri alınması gerekir — aksi halde domains.json yeni ayarları iddia
         // ederken sunucu ESKİ config'i servis eder).
-        let previous = domains[i]
+        let last = updateGenerations[domain.id] ?? 0
+        let previous = writtenRecords[domain.id].flatMap { $0.generation == last ? $0.record : nil } ?? domains[i]
         let oldPHP = previous.phpVersion
-        let generation = (updateGenerations[domain.id] ?? 0) + 1
+        let generation = last + 1
         updateGenerations[domain.id] = generation
+        writtenRecords[domain.id] = (generation, previous)
         domains[i] = domain
-        if domain.platform == .php, let newPHP = domain.phpVersion, newPHP != oldPHP {
-            Task { _ = await ensureServiceRunning?("php@\(newPHP.rawValue)") }
-        }
         // Document root değiştirilmiş olabilir — web sunucusu var olmayan dizinde başlamaz
         FileHelper.createDirectory(domain.sitePath)
         // Config dosyalarını güncelle (start.sh + .brampp.json)
@@ -707,8 +750,30 @@ class DomainManager: BaseManager {
                 }
             }
 
+            // Paylaşım eski kapıya bağlıdır: site oradan kalkınca adres varsayılan siteyi yayınlardı.
+            // Parola kuralı da site klasörüne bağlıdır.
+            let hasPassword = tunnelManager?.tunnel(for: current.name)?.rule != nil
+            if previous.sslEnabled != current.sslEnabled || previous.webServer != current.webServer
+                || (hasPassword && previous.sitePath != current.sitePath) {
+                guard await stopShareBeforeVHostChange(current.name) else {
+                    if updateGenerations[current.id] == generation { await rollBack(to: previous) }
+                    log(key: "log.dom.shareStopFailedUpdate", args: [current.name], type: .error)
+                    return
+                }
+            }
+            // Havuzlar yazılmadan önce: çalışan PHP yeni havuzu hemen yükler.
+            if current.platform == .php, let newPHP = current.phpVersion, newPHP != oldPHP {
+                _ = await ensureServiceRunning?(newPHP.brewService)
+            }
+
             // Kullanıcı Düzenle'den yeni bir DB/önbellek bağımlılığı eklemiş olabilir → başlat
             await ensureDependencies(for: current)
+
+            if !(await prepareHTTP2(for: &current)), updateGenerations[current.id] == generation,
+               let j = domains.firstIndex(where: { $0.id == current.id }) {
+                domains[j].http2Enabled = false
+                saveDomains()
+            }
 
             // await'ler sırasında domain silinmiş, devre dışı bırakılmış veya YENİDEN
             // düzenlenmiş olabilir — bayat anlık görüntüyle vhost yazmak daha yeni ayarları
@@ -716,21 +781,17 @@ class DomainManager: BaseManager {
             guard domains.contains(where: { $0.id == current.id && $0.isEnabled }),
                   updateGenerations[current.id] == generation else { return }
 
-            let vhostResult = await createVHostConfigResult(for: current)
+            let vhostResult = await createVHostConfigResult(for: current) { updateGenerations[current.id] == generation }
+            if vhostResult != .failed { writtenRecords[current.id]?.record = current }
             // configtest saniyeler sürer — bu sırada daha yeni bir kayıt geldiyse bu Task'ın
             // sonucu artık geçersizdir: ne geri alma ne "güncellendi" logu. Aksi halde geri
             // alma, kullanıcının az önce kaydettiği YENİ düzenlemeyi previous'a ezerdi.
             guard updateGenerations[current.id] == generation else { return }
 
             if vhostResult == .failed {
-                // Doğrulama vhost'u ESKİ içeriğine geri aldı → modeli ve config dosyalarını
-                // da geri al. Domain bu arada silinmiş olabilir; index yeniden aranır.
-                if let j = domains.firstIndex(where: { $0.id == current.id }) {
-                    domains[j] = previous
-                    writeConfigFiles(for: previous)   // start.sh/.brampp.json eski değerlere dönsün
-                    updateUsedPorts()
-                    saveDomains()
-                }
+                // Doğrulama vhost'u ESKİ içeriğine geri aldı → modeli ve config dosyalarını da geri al.
+                await rollBack(to: previous)
+                await prunePHPPools()
                 log(key: "log.dom.updateRolledBack", args: [current.name], type: .error)
                 activeAlert = AppAlert(
                     title:   "Güncelleme Geri Alındı",
@@ -738,6 +799,7 @@ class DomainManager: BaseManager {
                 )
                 return
             }
+            writtenRecords[current.id] = nil
             log(key: "log.dom.updated", args: [current.name], type: .success)
             await reloadWebServer(for: current, autoStart: true)
 
@@ -755,6 +817,19 @@ class DomainManager: BaseManager {
         }
     }
 
+    /// Kaydı ve uygulama dosyalarını diskteki vhost'un hâline döndürür. Alan adı bu arada silinmiş olabilir.
+    private func rollBack(to previous: Domain) async {
+        let written = writtenRecords.removeValue(forKey: previous.id)?.record ?? previous
+        guard let i = domains.firstIndex(where: { $0.id == previous.id }) else { return }
+        domains[i] = written
+        writeConfigFiles(for: written)
+        updateUsedPorts()
+        saveDomains()
+        // Bir önceki güncelleme vhost'unu yazmış, yükletmeyi buna bırakmış olabilir. Dosya yerinde değilse yükletilmez:
+        // web sunucusu değişimi geri alınıyordur ve site, dosyası geri gelene kadar eski ayarla açık kalmalı.
+        if FileHelper.exists(written.vhostConfigPath) { await reloadWebServer(for: written) }
+    }
+
     // MARK: - Etkinleştir / Devre Dışı Bırak
 
     /// Domaini silmeden geçici olarak devre dışı bırakır veya tekrar etkinleştirir.
@@ -768,7 +843,8 @@ class DomainManager: BaseManager {
     ///   tarayıcıda açılmaz.
     @discardableResult
     func setDomainEnabled(_ domain: Domain, enabled: Bool) async -> Bool {
-        guard domains.contains(where: { $0.id == domain.id }) else { return true }
+        guard let domain = await claim(domain.id) else { return true }
+        defer { changingIDs.remove(domain.id) }
         guard domain.isEnabled != enabled else { return true }
         var hostsOK = true
 
@@ -793,6 +869,7 @@ class DomainManager: BaseManager {
                 }
             }
 
+            _ = await prepareHTTP2(for: &updated)
             // Vhost yazılamazsa etkinleştirme TAMAMLANMIŞ SAYILMAZ: aksi halde domains.json
             // isEnabled=true derken ortada vhost olmaz ve domain sessizce servis edilmez.
             guard await createVHostConfig(for: updated) else {
@@ -893,6 +970,8 @@ class DomainManager: BaseManager {
     @discardableResult
     func renameDomain(_ domain: Domain, to rawNewName: String) async -> RenameResult {
         let newName = rawNewName.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let domain = await claim(domain.id) else { return .failure("Domain bulunamadı.") }
+        defer { changingIDs.remove(domain.id) }
         let oldName = domain.name
         guard newName != oldName else { return .success }   // değişiklik yok
 
@@ -907,9 +986,6 @@ class DomainManager: BaseManager {
         guard !domains.contains(where: { $0.name.lowercased() == newName && $0.id != domain.id }),
               !creatingNames.contains(newName.lowercased()) else {
             return .failure("'\(newName)' adında bir domain zaten kayıtlı.")
-        }
-        guard domains.contains(where: { $0.id == domain.id }) else {
-            return .failure("Domain bulunamadı.")
         }
 
         // Doğrulamalar geçtikten SONRA, dosyalara dokunmadan ÖNCE: buradan sonrası
@@ -1007,7 +1083,9 @@ class DomainManager: BaseManager {
         //     Burada .unverified de KABUL EDİLMEZ: aşağıdaki adım eski vhost/SSL'i SİLİYOR.
         //     Config zaten bozuk olduğu için doğrulayamadıysak, silme yaparsak kullanıcı hem
         //     eski hem yeni yapılandırmayı kaybedebilir.
-        guard await createVHostConfigResult(for: newDomain) == .verified else {
+        //     Devre dışı sitenin vhost'u yoktur ve yazılmaz: yazılsaydı site yayına dönerdi.
+        let isReady = domain.isEnabled ? await createVHostConfigResult(for: newDomain) == .verified : true
+        guard isReady else {
             // Yeni SSL üretildiyse temizle; taşınan klasörleri geri al
             if !caseOnly {
                 FileHelper.remove(PathConfig.sslDirPath(for: newName))
@@ -1041,7 +1119,7 @@ class DomainManager: BaseManager {
         // ikisi ayrı adımken ilk parola iptal edildiğinde eski ad kalıyor, ikincisi
         // iptal edildiğinde yeni ad hiç çözülmüyordu.
         log(key: "log.dom.hostsAdding", type: .info)
-        let hostsOK = await applyHosts(adding: [newName], removing: [oldName],
+        let hostsOK = await applyHosts(adding: domain.isEnabled ? [newName] : [], removing: [oldName],
                                        successKey: "log.dom.hostsUpdated", failKey: "log.dom.hostsUpdateFailed")
         // İndeks await'lerden ÖNCE çözülemez: bu arada başka bir domain silinmiş olabilir ve
         // bayat pozisyonel indeks YANLIŞ kaydı ezer (veya sınır dışına çıkar). Yazımdan hemen
@@ -1051,7 +1129,7 @@ class DomainManager: BaseManager {
         }
         updateUsedPorts()
         saveDomains()
-        await reloadWebServer(for: newDomain, autoStart: true)
+        if domain.isEnabled { await reloadWebServer(for: newDomain, autoStart: true) }
         if wasRunning { await startBackend(newDomain) }
 
         if hostsOK {
@@ -1238,6 +1316,142 @@ class DomainManager: BaseManager {
         }
     }
 
+    /// Bütün Apache sitelerine geçen kuralları kurar (`VHostTemplates.apacheRules`). İçerik aynıysa dokunmaz.
+    func ensureApacheRules() async {
+        guard Shell.isBrewInstalled, FileHelper.readString(PathConfig.httpdConf)?.contains("\(PathConfig.vhostsDir)/*.conf") == true,
+              FileHelper.readString(PathConfig.apacheRules) != VHostTemplates.apacheRules else { return }
+        let isWritten = await withConfigWriteLock {
+            let old = FileHelper.readString(PathConfig.apacheRules)
+            guard await webServerConfigValid(.apache), FileHelper.write(VHostTemplates.apacheRules, to: PathConfig.apacheRules) else { return false }
+            if await webServerConfigValid(.apache) { return true }
+            if let old { FileHelper.write(old, to: PathConfig.apacheRules) } else { FileHelper.remove(PathConfig.apacheRules) }
+            return false
+        }
+        log(key: isWritten ? "log.dom.rulesWritten" : "log.dom.rulesFailed", type: isWritten ? .success : .warning)
+        if isWritten { await reloadApache() }
+    }
+
+    /// Parolayla paylaşılan sitelerin kuralını yazar ve yükletir.
+    ///
+    /// `rules` ve diskteki dosya KİLİT ALTINDA okunur. Dışarıda okununca, durdurulup hemen yeniden açılan paylaşım
+    /// kuralı "zaten yerinde" sanıyor, ardından sırası gelen durdurma onu siliyordu: site parolasız açık kalıyordu.
+    /// - Returns: `false`: kural yürürlüğe girmedi, paylaşım açılmamalı.
+    func applyShareRules(_ server: WebServer, _ rules: () -> [ShareRule]) async -> Bool {
+        let path = PathConfig.shareRules(server)
+        func put(_ content: String?) -> Bool { content.map { FileHelper.write($0, to: path) } ?? FileHelper.remove(path) }
+        return await withConfigWriteLock {
+            let current = rules(), old = FileHelper.readString(path)
+            let text = current.isEmpty ? nil : VHostTemplates.shareRules(server, current)
+            guard text != old else { return true }
+            guard await webServerConfigValid(server, reports: true) else { return false }
+            if put(text), await webServerConfigValid(server, reports: true), await server == .apache ? reloadApache() : reloadNginx() { return true }
+            _ = put(old)        // dosya hep yürürlükteki kural olsun: yoksa sonraki çağrı "zaten yerinde" sanır
+            return false
+        }
+    }
+
+    /// HTTP/2 isteyen Apache sitesi için Apache'yi hazırlar. Olmuyorsa site HTTP/1.1'de kalır (`false`).
+    private func prepareHTTP2(for domain: inout Domain) async -> Bool {
+        guard domain.http2Enabled, domain.sslEnabled, domain.webServer == .apache, !(await enableApacheHTTP2()) else { return true }
+        domain.http2Enabled = false
+        log(key: "log.dom.http2Failed", args: [domain.name], type: .warning)
+        activeAlert = AppAlert(title: Localizer.shared.t("dom.http2Failed.title"),
+                               message: String(format: Localizer.shared.t("dom.http2Failed.msg"), domain.name))
+        return false
+    }
+
+    /// Kip sıcak yeniden yüklemeyle DEĞİŞMEZ: `graceful` 0 döner ama ana süreç ölür ve bütün siteler kapanır.
+    /// Bu yüzden dosya değişir değişmez, kilit bırakılmadan, Apache durdurulup başlatılır.
+    private func enableApacheHTTP2() async -> Bool {
+        await withConfigWriteLock {
+            guard case .ok(let old, let encoding) = FileHelper.readStringDetailed(PathConfig.httpdConf) else { return false }
+            if ApacheConf.servesHTTP2(old) { return true }
+            guard await webServerConfigValid(.apache, reports: true),
+                  FileHelper.write(old, to: PathConfig.httpdConf + ".brampp.bak", encoding: encoding) else { return false }
+            // Süren bir `graceful` yeni kipi görüp Apache'yi öldürür, sonra "kapandı" sanıp ikinci kez başlatırdı.
+            apacheRestarts += 1
+            defer { apacheRestarts -= 1 }
+            while apacheReloads > 0 { try? await Task.sleep(for: .milliseconds(50)) }
+            var isRestarted = false
+            if FileHelper.write(ApacheConf.enablingHTTP2(old), to: PathConfig.httpdConf, encoding: encoding),
+               await webServerConfigValid(.apache, reports: true) {     // mod_php bu kipte çalışmaz, burada yakalanır
+                guard await Shell.isProcessAlive("httpd") else { return true }
+                log(key: "log.dom.http2Restarting", type: .command)
+                isRestarted = true
+                if await restartApacheFully() { return true }
+            }
+            FileHelper.write(old, to: PathConfig.httpdConf, encoding: encoding)
+            if isRestarted { _ = await restartApacheFully() }
+            return false
+        }
+    }
+
+    /// Sunucuların son yüklemede okuduğu havuz soketleri. Kayıt yoksa o sunucu bu oturumda henüz yüklenmedi: neye
+    /// baktığı bilinmez, çünkü diskteki dosyayı yükleyememiş olabilir.
+    private var loadedSockets: [WebServer: Set<String>] = [:]
+
+    /// Kapalı sunucu hiçbir havuza bakmaz; açılınca diskteki dosyaları okur.
+    private func usedSockets(_ server: WebServer) async -> Set<String>? {
+        await Shell.isProcessAlive(server == .apache ? "httpd" : "nginx") ? loadedSockets[server] : []
+    }
+
+    /// Siteye özel PHP havuzlarını kayıtlarla eşitler. Kilit altında çağrılmalıdır.
+    /// - Parameter prune: kullanılmayan havuzları da sil. Diskteki ya da yüklenmiş bir ayar hâlâ ona bakıyorsa kalır:
+    ///   silinirse site 503 verir.
+    private func syncPHPPools(with domain: Domain? = nil, prune: Bool) async -> Bool {
+        let list = domains.map { $0.id == domain?.id ? domain ?? $0 : $0 }
+        var inUse: Set<String>?
+        if prune, let apache = await usedSockets(.apache), let nginx = await usedSockets(.nginx) {
+            inUse = apache.union(nginx).union(PHPSitePools.sockets(in: PathConfig.vhostsDir))
+                .union(PHPSitePools.sockets(in: PathConfig.nginxSitesAvailableDir))
+        }
+        var isOK = true
+        for version in PHPVersion.allCases where version.isInstalled {
+            guard let problem = await PHPSitePools.sync(list, version, keeping: inUse, restart: { _ = await ensureServiceRunning?(version.brewService) }) else { continue }
+            log(key: "log.dom.phpPoolFailed", args: [version.displayName], type: .error)
+            if !problem.isEmpty { log("↳ \(problem)", type: .error) }
+            isOK = false
+        }
+        return isOK
+    }
+
+    /// Kullanılmayan havuzları siler, php.ini'ye bağlı değerleri tazeler.
+    func prunePHPPools() async {
+        _ = await withConfigWriteLock {
+            if PHPSitePools.hasUnused(domains) {
+                if loadedSockets[.apache] == nil { await reloadApache() }
+                if loadedSockets[.nginx] == nil { await reloadNginx() }
+            }
+            return await syncPHPPools(prune: true)
+        }
+    }
+
+    /// Artık yerinde olmayan siteye bakan paylaşımları kapatır. Tünel başladığı kapıya bağlıdır: site oradan kalktıysa,
+    /// kapandıysa ya da adı değiştiyse herkese açık adres VARSAYILAN siteyi yayınlardı. Paylaşım, site değişirken de
+    /// başlatılabildiği için sunucular yüklenmeden hemen önce bakılır.
+    /// - Returns: `false`: biri kapanmadı. Sunucular eski ayarla çalışmayı sürdürmeli.
+    private func stopMisplacedShares() async -> Bool {
+        for t in tunnelManager.map({ Array($0.tunnels.values) }) ?? [] where !t.domainName.hasPrefix(":") {
+            let d = domains.first { $0.name == t.domainName }
+            if d?.isEnabled == true, d.map(TunnelManager.origin) == t.origin,
+               t.rule == nil || t.rule?.domain.sitePath == d?.sitePath { continue }        // parola kuralı site klasörüne bağlıdır
+            guard await stopShareBeforeVHostChange(t.domainName) else {
+                log(key: "log.dom.shareStopFailedUpdate", args: [t.domainName], type: .error)
+                return false
+            }
+        }
+        return true
+    }
+
+    /// Yedekten dönen siteleri yayına alır: önce baktıkları havuzlar, sonra sunucular, en son temizlik.
+    func loadRestoredSites() async {
+        guard await stopMisplacedShares() else { return }
+        _ = await withConfigWriteLock { await syncPHPPools(prune: false) }
+        await reloadApache()
+        await reloadNginx()
+        await prunePHPPools()
+    }
+
     // MARK: - Config Yazım Serileştirme
 
     /// Config yaz/doğrula/geri-al akışı await noktaları içerdiğinden, eşzamanlı iki yazım
@@ -1247,6 +1461,16 @@ class DomainManager: BaseManager {
     private var configWriteInProgress = false
     /// /etc/hosts yazımı sürüyor (parola penceresi dâhil) — bkz. `applyHosts`.
     private var hostsWriteInProgress = false
+    /// Süren tam yeniden başlatmalar. O sırada gelen `graceful` Apache'yi brew'un dışında açardı, `reloadApache` bekler.
+    private var apacheRestarts = 0
+    /// Süren `reloadApache` çağrıları. Kip değişimi bunların bitmesini bekler.
+    private var apacheReloads = 0
+
+    private func restartApacheFully() async -> Bool {
+        apacheRestarts += 1
+        defer { apacheRestarts -= 1 }
+        return await restartApache?() ?? false
+    }
 
     private func withConfigWriteLock<T>(_ body: () async -> T) async -> T {
         while configWriteInProgress {
@@ -1273,11 +1497,15 @@ class DomainManager: BaseManager {
         await createVHostConfigResult(for: domain) != .failed
     }
 
-    private func createVHostConfigResult(for domain: Domain) async -> VHostWriteResult {
-        await withConfigWriteLock { await self.createVHostConfigLocked(for: domain) }
+    /// - Parameter isCurrent: yazan işlem hâlâ geçerli mi? Kilit saniyelerce beklenebilir; o arada site kapatılmış ya
+    ///   da yeniden kaydedilmiş olabilir. Yazımın HEMEN ÖNÜNDE sorulur, yoksa kapatılan site yayına geri döner.
+    private func createVHostConfigResult(for domain: Domain, isCurrent: () -> Bool = { true }) async -> VHostWriteResult {
+        await withConfigWriteLock {
+            isCurrent() ? await self.createVHostConfigLocked(for: domain) { isCurrent() && self.domains.contains { $0.id == domain.id } } : .failed
+        }
     }
 
-    private func createVHostConfigLocked(for domain: Domain) async -> VHostWriteResult {
+    private func createVHostConfigLocked(for domain: Domain, isCurrent: () -> Bool) async -> VHostWriteResult {
         guard requireBrew(forKey: "log.op.vhostCreate") else { return .failed }
 
         // Apache: domain vhost'undan önce varsayılan localhost vhost'u mevcut olsun
@@ -1295,6 +1523,9 @@ class DomainManager: BaseManager {
         // Yazımdan ÖNCE config zaten geçerli miydi? (Değilse, bozulmayı bize atfetmeyiz.)
         let wasValid = await webServerConfigValid(domain.webServer)
 
+        // Vhost yeni havuza bakacak: havuz ondan ÖNCE hazır olmalı.
+        guard await syncPHPPools(with: domain, prune: false) else { return .failed }
+
         // **KAYIT HÂLÂ DURUYOR MU?** Bu denetim yazımın HEMEN ÖNÜNDE olmak zorunda.
         //
         // Çağıranlar nesli yazımın ETRAFINDA denetliyordu, içinde değil — ve yukarıdaki
@@ -1304,7 +1535,7 @@ class DomainManager: BaseManager {
         // ÖKSÜZ bir vhost yaratır. `configtest` kalıcı olarak düşer, Apache hiç başlamaz
         // ve makinedeki BÜTÜN siteler gider. Üstelik çağırandaki yazım-sonrası nesil
         // koruması hata logunu da bastırdığı için sessizce olur.
-        guard domains.contains(where: { $0.id == domain.id }) else {
+        guard isCurrent() else {
             log(key: "log.dom.vhostWriteAborted", args: [domain.name], type: .warning)
             return .failed
         }
@@ -1322,7 +1553,7 @@ class DomainManager: BaseManager {
         if !nowValid {
             if wasValid {
                 // Önceden geçerliydi → bozan BU yazım. Geri al.
-                if let old = previousContent {
+                if let old = previousContent, isCurrent() {
                     FileHelper.write(old, to: domain.vhostConfigPath)
                     log(key: "log.dom.vhostSyntaxBrokeRestored", args: [domain.name, domain.webServer.displayName], type: .error)
                 } else {
@@ -1335,7 +1566,7 @@ class DomainManager: BaseManager {
             // ama DOĞRULANMIŞ sayamayız. Yeniden adlandırma gibi yıkıcı işlemler bu durumda
             // eski dosyaları SİLMEMELİ.
             log(key: "log.dom.vhostAlreadyInvalid", args: [domain.webServer.displayName], type: .warning)
-            await writeApacheCompanionIfNeeded(for: domain)
+            await writeApacheCompanionIfNeeded(for: domain, isCurrent)
             return .unverified
         }
 
@@ -1344,7 +1575,7 @@ class DomainManager: BaseManager {
         // Nginx domainleri için Apache "companion" vhost — bare URL (80/443) de app'e ulaşsın.
         // Aksi halde `https://domain/` Apache'ye (443) gider, orada vhost olmadığından
         // varsayılan localhost PHP sayfası servis edilir.
-        await writeApacheCompanionIfNeeded(for: domain)
+        await writeApacheCompanionIfNeeded(for: domain, isCurrent)
         return .verified
     }
 
@@ -1361,7 +1592,7 @@ class DomainManager: BaseManager {
         guard Shell.isBrewInstalled, FileHelper.exists(PathConfig.httpdConf) else { return }
         // Eksik companion'ı olan domainleri tespit et (yazım kilit ALTINDA yapılacak)
         // Devre dışı domainler companion almaz (vhost'ları kasıtlı kaldırılmış durumda)
-        let pending = domains.filter { $0.isEnabled && $0.webServer == .nginx && !FileHelper.exists(apacheCompanionPath(for: $0.name)) }
+        let pending = domains.filter { !changingIDs.contains($0.id) && $0.isEnabled && $0.webServer == .nginx && !FileHelper.exists(apacheCompanionPath(for: $0.name)) }
         guard !pending.isEmpty else { return }
 
         ensureApacheDefaultVHost()
@@ -1406,7 +1637,7 @@ class DomainManager: BaseManager {
     /// Nginx domainleri için Apache reverse-proxy/PHP companion vhost'u yazar — böylece
     /// bare URL (Apache 80/443) domainin app'ine/kök dizinine ulaşır. Apache domaini de
     /// (Nginx'e ek olarak) servis eder; yerel geliştirmede zararsız, bare URL çalışır.
-    private func writeApacheCompanionIfNeeded(for domain: Domain) async {
+    private func writeApacheCompanionIfNeeded(for domain: Domain, _ isCurrent: () -> Bool) async {
         guard domain.webServer == .nginx else { return }   // Apache domainleri zaten 443'te
         ensureApacheDefaultVHost()
         FileHelper.createDirectory(PathConfig.vhostsDir)
@@ -1418,13 +1649,14 @@ class DomainManager: BaseManager {
 
         let previousContent = FileHelper.readString(path)   // güncelleme ise eskiyi sakla
         let wasValid = await webServerConfigValid(.apache)
+        guard isCurrent() else { return }       // silinen sitenin dosyası geri gelirse Apache bir daha açılmaz
         guard FileHelper.write(config, to: path) else {
             log(key: "log.dom.companionWriteFailed", args: [path], type: .warning); return
         }
         // Apache sözdizimini bozduysa geri al (Nginx domaini yine de çalışır) —
         // güncelleme ise ÖNCEKİ çalışan içeriği geri yükle, silme.
         if wasValid, !(await webServerConfigValid(.apache)) {
-            if let old = previousContent {
+            if let old = previousContent, isCurrent() {
                 FileHelper.write(old, to: path)
                 log(key: "log.dom.companionUpdateReverted", type: .warning)
             } else {
@@ -1438,15 +1670,19 @@ class DomainManager: BaseManager {
     }
 
     /// Web sunucusu config sözdizimi geçerli mi? (apachectl configtest / nginx -t)
-    private func webServerConfigValid(_ ws: WebServer) async -> Bool {
+    /// - Parameter reports: geçerli değilse nedeni (dosya ve satır) konsola yaz.
+    private func webServerConfigValid(_ ws: WebServer, reports: Bool = false) async -> Bool {
+        let r: Shell.Result, isValid: Bool
         switch ws {
         case .apache:
-            let r = await Shell.bashAsync("\(Shell.brewPrefix)/bin/apachectl configtest 2>&1")
-            return r.isSuccess || r.output.contains("Syntax OK")
+            r = await Shell.bashAsync("\(Shell.brewPrefix)/bin/apachectl configtest 2>&1")
+            isValid = r.isSuccess || r.output.contains("Syntax OK")
         case .nginx:
-            let r = await Shell.bashAsync("\(Shell.brewPrefix)/bin/nginx -t 2>&1")
-            return r.isSuccess || r.output.lowercased().contains("syntax is ok")
+            r = await Shell.bashAsync("\(Shell.brewPrefix)/bin/nginx -t 2>&1")
+            isValid = r.isSuccess || r.output.lowercased().contains("syntax is ok")
         }
+        if reports, !isValid { log("↳ \(ws.displayName): \(r.output)", type: .error) }
+        return isValid
     }
 
     // MARK: - Web Server Reload
@@ -1462,6 +1698,7 @@ class DomainManager: BaseManager {
     ///   gereksiz. Nginx domainleri Apache companion vhost'una da bağlı olduğundan, autoStart'ta
     ///   Apache da (kuruluysa) çalışır duruma getirilir ki bare URL (80/443) de erişilebilsin.
     private func reloadWebServer(for domain: Domain, autoStart: Bool = false) async {
+        guard await stopMisplacedShares() else { return }
         if autoStart {
             _ = await ensureServiceRunning?(domain.webServer.brewServiceID)
             // Nginx domaini: bare URL için Apache companion da çalışmalı (kuruluysa)
@@ -1476,13 +1713,37 @@ class DomainManager: BaseManager {
             // Nginx domaini için Apache companion'ı da yenile (bare URL 80/443)
             if FileHelper.exists(PathConfig.httpdConf) { await reloadApache() }
         }
+        if domain.platform == .php { await prunePHPPools() }
     }
+
+    /// Süren ve sıradaki Apache yüklemesi. Aynı anda TEK `graceful`: httpd.conf'ta kip elle değiştirilmişse ilki
+    /// Apache'yi kapatır, üst üste gelen ikincisi de onu brew'un dışında açardı.
+    private var runningReload: Task<Bool, Never>?
+    private var queuedReload: Task<Bool, Never>?
 
     /// `false`: Apache çalışıyor ama yeni ayarı yükleyemedi.
     @discardableResult
-    private func reloadApache() async -> Bool {
+    func reloadApache() async -> Bool {
+        // Sıradaki henüz başlamadı, çağıranın yazdığını da okur: birçok site birden değişince yüklemeler birleşir.
+        if let queuedReload { return await queuedReload.value }
+        let task = Task { [previous = runningReload] in
+            _ = await previous?.value
+            runningReload = queuedReload
+            queuedReload = nil
+            return await loadApacheConfig()
+        }
+        queuedReload = task
+        return await task.value
+    }
+
+    private func loadApacheConfig() async -> Bool {
         let apachectl = "\(Shell.brewPrefix)/bin/apachectl"
+        while apacheRestarts > 0 { try? await Task.sleep(for: .milliseconds(50)) }
+        apacheReloads += 1
+        defer { apacheReloads -= 1 }
+        let sockets = PHPSitePools.sockets(in: PathConfig.vhostsDir)
         guard await Shell.isProcessAlive("httpd") else {
+            loadedSockets[.apache] = nil
             log(key: "log.dom.apacheNotRunning", type: .info)
             return true
         }
@@ -1492,8 +1753,17 @@ class DomainManager: BaseManager {
             log(key: "log.dom.apacheConfigError", args: [test.output], type: .error)
             return false
         }
+        let port = WebServerPorts.apacheHTTP()
+        let wasOpen = await Shell.isPortOpenFast(port)
         let r = await Shell.bashAsync("\(apachectl) graceful 2>&1")
+        // httpd.conf'ta kip elle değiştirilmişse `graceful` 0 döner ama Apache kapanır (`enableApacheHTTP2`).
+        if wasOpen { try? await Task.sleep(for: .milliseconds(300)) }
+        if wasOpen, !(await Shell.isPortOpenFast(port)) {
+            log(key: "log.dom.apacheDied", type: .warning)
+            return await restartApacheFully()
+        }
         if r.isSuccess {
+            loadedSockets[.apache] = sockets
             log(key: "log.dom.apacheReloaded", type: .success)
         } else {
             log(key: "log.dom.apacheReloadFailed", args: [r.output], type: .error)
@@ -1504,13 +1774,16 @@ class DomainManager: BaseManager {
     @discardableResult
     private func reloadNginx() async -> Bool {
         let nginx = "\(Shell.brewPrefix)/bin/nginx"
+        let sockets = PHPSitePools.sockets(in: PathConfig.nginxSitesAvailableDir)
         guard await Shell.isProcessAlive("nginx") else {
+            loadedSockets[.nginx] = nil
             log(key: "log.dom.nginxNotRunning", type: .info)
             return true
         }
         log(key: "log.dom.nginxReloading", type: .command)
         let r = await Shell.bashAsync("\(nginx) -s reload 2>&1")
         if r.isSuccess {
+            loadedSockets[.nginx] = sockets
             log(key: "log.dom.nginxReloaded", type: .success)
         } else {
             log(key: "log.dom.nginxReloadFailed", args: [r.output], type: .error)

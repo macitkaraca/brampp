@@ -14,6 +14,8 @@ enum ServiceManagerEvent {
     case allWebServersStopped
     /// Bir web sunucusu (httpd/nginx) başladı — bağımlı PHP-FPM servisleri başlatılabilir.
     case webServerStarted(serviceId: String)
+    /// Bir PHP sürümü kuruldu — o sürümü bekleyen sitelerin havuzları yazılmalı.
+    case phpInstalled
 }
 
 // MARK: - Kaldırma planı
@@ -966,6 +968,7 @@ class ServiceManager: BaseManager {
                 if PHPFPMConfigManager.normalize(for: phpVersion) {
                     log(key: "log.svc.phpFpmNormalized", args: [phpVersion], type: .success)
                 }
+                if r.isSuccess { events.send(.phpInstalled) }
             }
 
             // PostgreSQL kurulumu → postgresql.conf'a beklenen portu yaz (5432/5433/5434)
@@ -1063,9 +1066,7 @@ class ServiceManager: BaseManager {
 
         // 5) Web sunucularını yeniden yükle (çalışıyorlarsa)
         Task {
-            if await Shell.isProcessAlive("httpd") {
-                _ = await Shell.bashAsync("\(Shell.brewPrefix)/bin/apachectl graceful 2>&1")
-            }
+            await domainManager.reloadApache()
             if await Shell.isProcessAlive("nginx") {
                 _ = await Shell.bashAsync("\(Shell.brewPrefix)/bin/nginx -s reload 2>&1")
             }
@@ -2526,13 +2527,7 @@ class ServiceManager: BaseManager {
     }
 
     private func sendCrashNotification(for service: Service) {
-        guard AppSettings.load().notificationsEnabled else { return }
-        let content = UNMutableNotificationContent()
-        content.title = "\(service.name) Durdu"
-        content.body  = "\(service.name) beklenmedik şekilde durdu. Yeniden başlatmak için BRAMPP'i açın."
-        content.sound = .default
-        let req = UNNotificationRequest(identifier: "crash-\(service.id)-\(Date().timeIntervalSince1970)",
-                                        content: content, trigger: nil)
-        UNUserNotificationCenter.current().add(req)
+        notify(title: "\(service.name) Durdu",
+               body: "\(service.name) beklenmedik şekilde durdu. Yeniden başlatmak için BRAMPP'i açın.")
     }
 }

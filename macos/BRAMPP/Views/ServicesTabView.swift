@@ -278,7 +278,7 @@ struct ServiceRowView: View {
             actionButtons.layoutPriority(1)     // dar pencerede düğmeler değil, rozet kısalır
             // cloudflared satırında "tüm paylaşımları durdur". Ölçüt `activeCount`
             // DEĞİL `stoppableCount`: adres beklenirken (.starting) tünel çoktan
-            // ayaktadır ve bu bekleme 45 saniyeye kadar sürebilir — tam da vazgeçmek
+            // ayaktadır ve bu bekleme yarım dakika sürebilir — tam da vazgeçmek
             // isteyeceğiniz an düğme yoktu. Onay penceresi YOK: bu kod tabanında
             // durdurma eylemlerinin hiçbiri onay sormaz (menü çubuğundaki aynı komut
             // da sormuyor); uyarı pencereleri geri alınamaz işlemlere ayrılmıştır.

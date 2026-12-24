@@ -474,22 +474,252 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertTrue(r.output.contains("merhaba"), "çıktı: \(r.output)")
     }
 
-    // MARK: - VHostTemplates.parseBodySize (taşma çökmesi)
+    // MARK: - Boyut metni
 
-    /// Serbest metin alan; büyük değer eskiden çarpımda taşıp uygulamayı ÇÖKERTİYORDU.
-    func testParseBodySize_HugeValueDoesNotTrap() {
-        let maxBytes = 2_147_483_647
-        XCTAssertEqual(VHostTemplates.parseBodySize("9000000000g"), maxBytes)
-        XCTAssertEqual(VHostTemplates.parseBodySize("99999999999999m"), maxBytes)
-        XCTAssertEqual(VHostTemplates.parseBodySize("\(Int.max)k"), maxBytes)
+    /// Geçersiz değer sessizce başka bir sınıra DÖNÜŞMEZ: form uyarır, dosyaya yazılmaz.
+    /// Birimi unutulmuş "512" de geçersizdir: 512 bayt sayılsaydı site hiçbir şey yükleyemezdi.
+    func testBytes_ReadsUnitsAndRejectsTheRest() {
+        for (text, bytes) in [("10m", 10 << 20), ("100M", 100 << 20), ("1g", 1 << 30), ("512k", 512 << 10), ("1048576", 1 << 20), ("0", 0),
+                              ("  10 M  ", 10 << 20), ("512 MB", 512 << 20), ("1024g", 1 << 40)] {
+            XCTAssertEqual(Domain.bytes(text), bytes, text)
+        }
+        for text in ["", "512", "2048", "abc", "-5m", "1.5g", "10mm", "1t", "b", "1025g", "9999999999g", "\(Int.max)k", "99999999999999999999", "٣m", "10m;\n}"] {
+            XCTAssertNil(Domain.bytes(text), text)
+        }
     }
 
-    func testParseBodySize_NormalUnits() {
-        XCTAssertEqual(VHostTemplates.parseBodySize("10m"), 10 * 1_048_576)
-        XCTAssertEqual(VHostTemplates.parseBodySize("1g"),  1_073_741_824)
-        XCTAssertEqual(VHostTemplates.parseBodySize("512k"), 512 * 1_024)
-        XCTAssertEqual(VHostTemplates.parseBodySize("2048"), 2048)
-        XCTAssertEqual(VHostTemplates.parseBodySize("  10M  "), 10 * 1_048_576, "trim + büyük harf")
+    // MARK: - Alan adı ayarları
+
+    /// Bütün ayarları varsayılandan FARKLI kayıt: `CodingKeys` ya da okuma satırı unutulan alan her açılışta sıfırlanırdı.
+    private func customised(_ d: Domain) -> Domain {
+        var d = d
+        d.http2Enabled = true; d.noBrowserCache = true; d.listsDirectories = false; d.redirectHTTPToHTTPS = false
+        d.maxBodySize = "64M"; d.phpMemoryLimit = "300M"; d.phpMaxTime = 120; d.phpShowErrors = false
+        return d
+    }
+
+    func testDomainSettings_SurviveSavingAndOneBadValue() throws {
+        let d = customised(.php(name: "magaza.test"))
+        let data = try JSONEncoder().encode(DomainList(domains: [d]))
+        XCTAssertEqual(try JSONDecoder().decode(DomainList.self, from: data).domains, [d])
+
+        let broken = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"phpMaxTime\":120", with: "\"phpMaxTime\":\"çok\"")
+        let list = try JSONDecoder().decode(DomainList.self, from: Data(broken.utf8))
+        XCTAssertEqual(list.droppedCount, 0, "bozuk tek değer kaydı düşürmemeli")
+        XCTAssertNil(list.domains.first?.phpMaxTime)
+        XCTAssertEqual(list.domains.first?.phpMemoryLimit, "300M")
+    }
+
+    private var everyKind: [Domain] {
+        [WebServer.apache, .nginx].flatMap { server in
+            [Domain.php(name: "php.test", webServer: server), .nodejs(name: "node.test", port: 3001, webServer: server),
+             .staticSite(name: "statik.test", webServer: server)]
+        }
+    }
+
+    /// İçerik sunan bloklar: `<VirtualHost …>` ya da `server {` ile başlar.
+    private func blocks(_ config: String, _ server: WebServer) -> (http: String, https: String) {
+        let parts = config.components(separatedBy: server == .apache ? "<VirtualHost" : "\nserver {")
+        return (parts[1], parts[2])
+    }
+
+    /// HTTP/2 bütün sitelerde ve iki sunucuda, yalnızca https bloğunda; kapalıyken hiç yazılmaz.
+    func testHTTP2_IsWrittenOnlyInTheHTTPSBlock() {
+        for var d in everyKind {
+            d.redirectHTTPToHTTPS = false
+            let line = d.webServer == .apache ? "Protocols h2 http/1.1" : "http2           on;"
+            XCTAssertFalse(VHostTemplates.generate(for: d).contains(line), d.name)
+            d.http2Enabled = true
+            let b = blocks(VHostTemplates.generate(for: d), d.webServer)
+            XCTAssertFalse(b.http.contains(line), "\(d.webServer) \(d.name)")
+            XCTAssertTrue(b.https.contains(line), "\(d.webServer) \(d.name)")
+        }
+    }
+
+    /// Bir ayar http bloğuna yazılıp https'e yazılmazsa (ya da tersi) site iki adreste farklı davranır.
+    func testSiteSettings_ReachBothBlocks() {
+        for d in everyKind.map(customised) {
+            let config = VHostTemplates.generate(for: d), b = blocks(config, d.webServer)
+            var expected = [d.webServer == .apache ? "Header always set Cache-Control \"no-store\"" : "add_header Cache-Control \"no-store\" always;"]
+            if d.webServer == .apache, d.platform != .nodejs { expected.append("Options -Indexes") }
+            if d.platform == .nodejs { expected.append(d.webServer == .apache ? "-gt 67108864" : "client_max_body_size 67108864;") }
+            if d.platform == .php { expected.append(PHPSitePools.socket(for: d)!) }
+            for text in expected {
+                XCTAssertTrue(b.http.contains(text), "\(d.webServer) \(d.name) http: \(text)")
+                XCTAssertTrue(b.https.contains(text), "\(d.webServer) \(d.name) https: \(text)")
+            }
+            XCTAssertFalse(config.contains("LimitRequestBody"), "Apache bunu PHP'de ve vekilde yok sayar")
+        }
+        for d in everyKind {
+            let config = VHostTemplates.generate(for: d)
+            XCTAssertFalse(config.contains("no-store") || config.contains("Options -Indexes") || config.contains("brampp-"), "ayarsız site: \(d.name)")
+        }
+    }
+
+    /// Nginx ilk eşleşen düzenli ifadeyi kullanır: gizli dosya kuralı sonra gelirse `/.git/x.php` çalışır.
+    /// Ters vekilde kural dar kalır, `/node_modules/.vite/` gibi yolları geliştirme sunucuları kullanır. Apache'nin iki
+    /// kuralı da ortak dosyadadır: siteyi yeniden kaydetmeden geçerli olurlar. macOS'ta `/.ENV` de aynı dosyadır.
+    func testHiddenFiles_AreClosedOnEveryKindOfSite() throws {
+        XCTAssertTrue(VHostTemplates.apacheRules.contains(#"RedirectMatch 404 "/\.(?!(well-known|tmb)(/|$))""#))
+        XCTAssertTrue(VHostTemplates.apacheRules.contains(#"<LocationMatch "(?i)/\.(env(\.[^/]*)?|git|svn|hg)(/|$)">"#))
+        for d in everyKind where d.webServer == .nginx {
+            let config = VHostTemplates.generate(for: d)
+            let rule = d.platform == .nodejs ? #"location ~* /\.(env(\.[^/]*)?|git|svn|hg)(/|$) { return 404; }"#
+                                             : #"location ~ /\.(?!(?:well-known|tmb)(?:/|$)) { return 404; }"#
+            let at = try XCTUnwrap(config.range(of: rule), d.name)
+            if let php = config.range(of: #"location ~ \.php$"#) { XCTAssertLessThan(at.lowerBound, php.lowerBound) }
+        }
+    }
+
+    // MARK: - Siteye özel PHP havuzu
+
+    func testPHPPool_ExistsOnlyForSitesWithTheirOwnSettings() throws {
+        let plain = Domain.php(name: "magaza.test")
+        XCTAssertNil(PHPSitePools.config(for: plain))
+        XCTAssertTrue(VHostTemplates.generate(for: plain).contains("proxy:fcgi://127.0.0.1:9083"))
+
+        let own = customised(plain), pool = try XCTUnwrap(PHPSitePools.config(for: own))
+        for line in ["php_admin_value[upload_max_filesize] = 67108864", "php_value[memory_limit] = 314572800",
+                     "php_value[max_execution_time] = 120", "php_flag[display_errors] = off", "pm = ondemand"] {
+            XCTAssertTrue(pool.contains(line), line)
+        }
+        XCTAssertTrue(pool.contains("post_max_size] = 83886080"), "eşit olsaydı tam sınırdaki dosya reddedilirdi")
+        let high = try XCTUnwrap(PHPSitePools.config(for: own, iniPostMax: 256 << 20)), free = try XCTUnwrap(PHPSitePools.config(for: own, iniPostMax: 0))
+        XCTAssertTrue(high.contains("post_max_size] = 268435456"), "site sınırı php.ini'dekini düşürmemeli")
+        XCTAssertFalse(free.contains("post_max_size"), "php.ini'de sınırsız")
+        XCTAssertLessThan(try XCTUnwrap(PHPSitePools.socket(for: own)).utf8.count, 104, "uzun soket yolu sessizce kırpılır")
+
+        var node = Domain.nodejs(name: "node.test", port: 3001); node.maxBodySize = "10m"
+        XCTAssertNil(PHPSitePools.socket(for: node))
+        var unlimited = plain; unlimited.phpMemoryLimit = "0"
+        XCTAssertTrue(try XCTUnwrap(PHPSitePools.config(for: unlimited)).contains("memory_limit] = -1"))
+    }
+
+    /// Yeniden adlandırılan sitenin havuzu yer değiştirmemeli; iki PHP sürümü aynı soketi açamaz.
+    func testPHPPool_SocketFollowsTheRecordAndTheVersion() {
+        var d = customised(.php(name: "eski.test", version: .v83)); let before = PHPSitePools.socket(for: d)
+        d.name = "yeni.test"; XCTAssertEqual(PHPSitePools.socket(for: d), before)
+        d.phpVersion = .v85; XCTAssertNotEqual(PHPSitePools.socket(for: d), before)
+    }
+
+    /// Havuz, web sunucusu eski ayarla çalışırken silinirse site 503 verir: hangi sokete bakıldığı dosyalardan okunur.
+    func testPHPPool_SocketsAreReadFromSiteFiles() throws {
+        let folder = NSTemporaryDirectory() + "hy_vhost_\(UUID().uuidString)"
+        FileHelper.createDirectory(folder); defer { FileHelper.remove(folder) }
+        let own = customised(.php(name: "magaza.test")), socket = try XCTUnwrap(PHPSitePools.socket(for: own))
+        XCTAssertTrue(FileHelper.write(VHostTemplates.generate(for: own), to: folder + "/magaza.test.conf"))
+        XCTAssertTrue(FileHelper.write(VHostTemplates.generate(for: .php(name: "ayarsiz.test")), to: folder + "/ayarsiz.test.conf"))
+        XCTAssertTrue(FileHelper.write(socket, to: folder + "/not.txt"))
+        XCTAssertEqual(PHPSitePools.sockets(in: folder), [(socket as NSString).lastPathComponent])
+    }
+
+    // MARK: - php.ini
+
+    /// PHP son tanımı kullanır, tırnağı ve satır sonundaki açıklamayı saymaz. İlkini okumak da değiştirmek de yanlıştır.
+    func testPHPIni_IsReadAndWrittenTheWayPHPReadsIt() {
+        for (text, value) in [("post_max_size = 8M", "8M"), ("post_max_size=512M ; büyük formlar", "512M"), ("  post_max_size = \"512M\"", "512M"), ("post_max_size = 8M\npost_max_size = 512M\n", "512M"),
+                              ("post_max_size = 8M\r\nmemory_limit = 1G\r\n", "8M"), ("; post_max_size = 8M", nil), ("post_max_size =", nil), ("post_max_size_x = 8M", nil)] as [(String, String?)] {
+            XCTAssertEqual(PHPExtensionManager.iniValue("post_max_size", in: text), value, text)
+        }
+        for (text, result) in [("a = 1\npost_max_size = 8M ; not\nb = 2", "a = 1\npost_max_size = 64M\nb = 2"), ("post_max_size = 8M\npost_max_size = 9M", "post_max_size = 8M\npost_max_size = 64M"),
+                               ("a = 1\n\n;post_max_size = 8M\nb = 2", "a = 1\n\npost_max_size = 64M\nb = 2"), ("a = 1", "a = 1\npost_max_size = 64M")] {
+            XCTAssertEqual(PHPExtensionManager.setting("post_max_size", to: "64M", in: text), result, text)
+        }
+    }
+
+    // MARK: - Aynı siteye iki ayar
+
+    /// İkisi de aynı eski kayıttan kurulur; ikincinin tamamı yazılsaydı birincisi sessizce kaybolurdu.
+    func testDomainEdits_WriteOnlyTheFieldsTheyChanged() {
+        var start = Domain.php(name: "magaza.test"); start.maxBodySize = "64M"; start.isRunning = true
+        var a = start; a.phpMemoryLimit = "300M"; a.maxBodySize = nil
+        var b = start; b.noBrowserCache = true; b.phpVersion = .v84; b.serviceDependencies = ["mariadb"]
+        let both = b.applyingChanges(since: start, to: a.applyingChanges(since: start, to: start))
+        XCTAssertEqual([both.phpMemoryLimit, both.maxBodySize, both.phpVersion?.rawValue], ["300M", nil, "8.4"], "boşaltılan alan da değişikliktir")
+        XCTAssertTrue(both.noBrowserCache && both.isRunning); XCTAssertEqual(both.serviceDependencies, ["mariadb"])
+        XCTAssertEqual(start.applyingChanges(since: start, to: both), both, "değişmeyen kayıt hiçbir şeyi geri almaz")
+        XCTAssertEqual(both.createdAt, start.createdAt)
+    }
+
+    // MARK: - Eski site dosyaları
+
+    /// 2.07'nin yazdığı dosya tanınmalı: ayar penceresi o sitede değişiklik olmadan da Kaydet'i açar.
+    func testVHost_FilesWrittenByOlderVersionsAreRecognised() {
+        XCTAssertTrue(VHostTemplates.isOutdated("    RequestHeader set X-Forwarded-Host \"vekil.test\"", .apache))
+        XCTAssertTrue(VHostTemplates.isOutdated("    LimitRequestBody 10485760", .apache))
+        XCTAssertTrue(VHostTemplates.isOutdated("server { listen 8080; location / { try_files $uri =404; } }", .nginx))
+        for d in everyKind { XCTAssertFalse(VHostTemplates.isOutdated(VHostTemplates.generate(for: d), d.webServer), "\(d.webServer) \(d.name)") }
+    }
+
+    // MARK: - Apache HTTP/2 kipi
+
+    /// İki kip birden etkin olursa Apache başlamaz: sonuçta tam bir etkin kip satırı kalmalı.
+    func testApacheConf_SwitchesToEventInOneStep() {
+        let stock = """
+        Listen 80
+        #LoadModule mpm_event_module lib/httpd/modules/mod_mpm_event.so
+        LoadModule mpm_prefork_module lib/httpd/modules/mod_mpm_prefork.so
+        #LoadModule mpm_worker_module lib/httpd/modules/mod_mpm_worker.so
+        #LoadModule http2_module lib/httpd/modules/mod_http2.so
+        """
+        func active(_ conf: String) -> [String] {
+            conf.components(separatedBy: "\n").filter { $0.hasPrefix("LoadModule") }.map { $0.components(separatedBy: " ")[1] }
+        }
+        XCTAssertFalse(ApacheConf.servesHTTP2(stock))
+        let done = ApacheConf.enablingHTTP2(stock)
+        XCTAssertEqual(active(done), ["mpm_event_module", "http2_module"])
+        XCTAssertTrue(ApacheConf.servesHTTP2(done))
+        XCTAssertEqual(ApacheConf.enablingHTTP2(done), done)
+
+        // Satırı hiç olmayan dosyada eklenir; `worker` seçmiş kullanıcının kipine dokunulmaz.
+        XCTAssertEqual(active(ApacheConf.enablingHTTP2("LoadModule mpm_prefork_module x.so")), ["http2_module", "mpm_event_module"])
+        XCTAssertEqual(active(ApacheConf.enablingHTTP2("LoadModule mpm_worker_module x.so")), ["http2_module", "mpm_worker_module"])
+    }
+
+    // MARK: - Paylaşım parolası
+
+    /// `AuthMerging And` düşerse bu kural phpMyAdmin'in "yalnızca bu Mac" kuralının YERİNE geçer: parolayı bilen
+    /// ziyaretçi phpMyAdmin'e girer. `Satisfy All` düşerse eski bir .htaccess parolayı kaldırır.
+    func testShareRules_KeepPhpMyAdminClosedAndHideThePassword() {
+        let rules = [Domain.php(name: "magaza.test"), .nodejs(name: "node.test", port: 3001)].map { ShareRule(domain: $0, user: "misafir", password: "gizli-88") }
+        let apache = VHostTemplates.shareRules(.apache, rules)
+        XCTAssertEqual(apache.components(separatedBy: "AuthMerging And").count, 3)
+        XCTAssertEqual(apache.components(separatedBy: "Satisfy All").count, 3)
+        XCTAssertEqual(apache.components(separatedBy: "RequestHeader unset Authorization").count, 2, "PHP sitesinde parolayı da silerdi")
+        for line in ["ErrorDocument 401 default", "ErrorDocument 403 default"] { XCTAssertEqual(apache.components(separatedBy: line).count, 3, ".htaccess'teki hata sayfası içeriği sızdırırdı") }
+        XCTAssertEqual(apache.components(separatedBy: "<Location \"/\">\n<If ").count, 3, ".htaccess'teki <If>, sunucudaki <If>den sonra işlenir")
+        XCTAssertEqual(apache.components(separatedBy: "<Directory ").count, 3, "PHP sitesinde parola dosyası site klasörüne ve klasör dışındaki Alias'lara bağlıdır, vekilde klasör yoktur")
+        XCTAssertFalse(apache.contains("<Proxy"), "Require'ı olmayan bütün ters vekil siteleri 500 verirdi")
+        XCTAssertTrue(apache.contains(#"m#^magaza\.test\.?(:[0-9]+)?$#i"#))
+        for text in [apache, VHostTemplates.shareRules(.nginx, rules)] { XCTAssertFalse(text.contains("gizli-88")) }
+
+        XCTAssertTrue(ShareRule.isValid(ShareRule.randomPassword()))
+        for bad in ["", "abc", "boş luk", "parolaş", "satır\nsonu", String(repeating: "x", count: 65)] { XCTAssertFalse(ShareRule.isValid(bad), bad) }
+    }
+
+    // MARK: - MCP: site ayarları
+
+    func testMCPSiteSettings_ApplyAndClear() {
+        var d = Domain.php(name: "magaza.test"), changes: [String] = []
+        XCTAssertNil(MCPServer.applySiteSettings(["http2": true, "max_request_size": "100M", "memory_limit": "512M", "max_execution_time": 300,
+                                                  "display_errors": "on", "browser_cache": false, "directory_listing": false], to: &d, changes: &changes))
+        XCTAssertEqual([d.maxBodySize, d.phpMemoryLimit], ["100M", "512M"])
+        XCTAssertEqual([d.http2Enabled, d.noBrowserCache, !d.listsDirectories, d.phpShowErrors == true, d.phpMaxTime == 300], Array(repeating: true, count: 5))
+        XCTAssertEqual(changes.count, 7)
+        XCTAssertNil(MCPServer.applySiteSettings(["max_request_size": "", "memory_limit": "", "max_execution_time": -1, "display_errors": "default"], to: &d, changes: &changes))
+        XCTAssertFalse(d.hasPHPSettings)
+    }
+
+    func testMCPSiteSettings_RejectWhatTheFormRejects() {
+        var plain = Domain.php(name: "magaza.test"); plain.sslEnabled = false
+        for (arguments, d) in [(["http2": true], plain), (["redirect_to_https": true], plain), (["max_request_size": "çok"], plain), (["max_request_size": "0"], plain), (["max_request_size": "100"], plain),
+                               (["memory_limit": "1M\nauto_prepend_file=/x"], plain), (["max_execution_time": 3601], plain), (["display_errors": "belki"], plain),
+                               (["memory_limit": "1G"], .nodejs(name: "node.test", port: 3001)), (["directory_listing": false], .nodejs(name: "node.test", port: 3001)),
+                               (["max_request_size": "1G"], .staticSite(name: "statik.test"))] as [([String: Any], Domain)] {
+            var d = d, changes: [String] = []; let before = d
+            XCTAssertNotNil(MCPServer.applySiteSettings(arguments, to: &d, changes: &changes), "\(arguments)")
+            XCTAssertEqual(d, before); XCTAssertTrue(changes.isEmpty)
+        }
     }
 
     // MARK: - FileHelper kodlama koruması
@@ -533,12 +763,6 @@ final class BRAMPPTests: XCTestCase {
         let text = String(data: after, encoding: .isoLatin1)!
         XCTAssertTrue(text.contains("Görünüm"), "özgün Türkçe karakterler korunmalı")
         XCTAssertTrue(text.contains("Listen 8080"), "yeni satır eklenmeli")
-    }
-
-    func testParseBodySize_InvalidFallsBackToDefault() {
-        XCTAssertEqual(VHostTemplates.parseBodySize("abc"), 10_485_760)
-        XCTAssertEqual(VHostTemplates.parseBodySize(""), 10_485_760)
-        XCTAssertEqual(VHostTemplates.parseBodySize("-5m"), 10_485_760, "negatif kabul edilmemeli")
     }
 
     // MARK: - MCPToolsSkill
@@ -1464,7 +1688,9 @@ final class BRAMPPTests: XCTestCase {
         }
         XCTAssertNil(try typed(#"{"n": null}"#)["n"], "null, gönderilmemiş demektir")
         XCTAssertEqual(try typed(#"{"s": "600", "bilinmeyen": 1.5}"#)["s"] as? String, "600")
-        for bozuk in [#"{"n": "çok"}"#, #"{"n": 50.5}"#, #"{"b": "belki"}"#] {
+        XCTAssertEqual(try typed(#"{"s": 12345678}"#)["s"] as? String, "12345678", "sayı gelen parola yok sayılsaydı site parolasız açılırdı")
+        XCTAssertEqual(try typed(#"{"s": 8.3}"#)["s"] as? String, "8.3", "PHP sürümü 8.300000000000001 olurdu")
+        for bozuk in [#"{"n": "çok"}"#, #"{"n": 50.5}"#, #"{"b": "belki"}"#, #"{"s": true}"#, #"{"s": ["a"]}"#] {
             XCTAssertThrowsError(try typed(bozuk), bozuk)
         }
     }
@@ -2702,7 +2928,7 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(dead, ["gone.test"])
     }
 
-    /// PID'i henüz yazılmamış `.starting` kaydı, adres + DNS beklemesinin TOPLAMI
+    /// PID'i henüz yazılmamış `.starting` kaydı `startLimit`
     /// dolmadan ölü SAYILMAZ — `start` akışı hâlâ sürüyor olabilir.
     func testReconcile_FreshStartingRecordIsNotDead() {
         let now = Date()
@@ -2715,7 +2941,7 @@ final class BRAMPPTests: XCTestCase {
     /// "başlatılıyor" göstermemeli.
     func testReconcile_StuckStartingRecordIsDead() {
         let now = Date()
-        let stale = now.addingTimeInterval(-(TunnelManager.urlTimeout + TunnelManager.dnsTimeout + 1))
+        let stale = now.addingTimeInterval(-(TunnelManager.startLimit + 1))
         let table = ["stuck.test": makeTunnel("stuck.test", pid: nil, state: .starting, startedAt: stale)]
         XCTAssertEqual(TunnelManager.deadCandidates(in: table, now: now, isAlive: { _ in true }),
                        ["stuck.test"])
@@ -2954,7 +3180,7 @@ final class BRAMPPTests: XCTestCase {
     func testStart_StuckStartingAllowsRetryAfterCleanup() {
         let now = Date()
         let stale = makeTunnel("x.test", pid: 123, state: .starting,
-                               startedAt: now.addingTimeInterval(-(TunnelManager.urlTimeout + TunnelManager.dnsTimeout + 1)))
+                               startedAt: now.addingTimeInterval(-(TunnelManager.startLimit + 1)))
         XCTAssertEqual(TunnelManager.startConflict(existing: stale, now: now), .stale)
     }
 
@@ -3354,57 +3580,56 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertTrue(s.contains("kill -0 1"), "ana sürecin çıkışı beklenmeli")
     }
 
-    // MARK: - Tünel DNS beklemesi
+    // MARK: - Paylaşımın DNS durumu
 
-    /// Sistem çözümleyicisi adı görüyorsa iş biter — kenarın ne dediğinin önemi yok.
-    func testWaitVerdict_SystemResolutionEndsTheWait() {
-        let now = Date()
-        XCTAssertEqual(TunnelManager.waitVerdict(systemResolves: true, now: now,
-                                                 deadline: now.addingTimeInterval(45),
-                                                 edgeSeenAt: nil),
-                       .ready)
+    private func watched(_ lookup: @escaping (String) -> TunnelManager.DNSAnswer) async -> (asked: [String], tunnel: Tunnel?) {
+        let manager = TunnelManager(consoleStore: ConsoleStore())
+        let started = Date()
+        manager.setTunnelsForTesting(["a.test": makeTunnel("a.test", pid: 1, state: .active, startedAt: started,
+                                                           url: "https://x.trycloudflare.com")])
+        manager.dnsPause = .zero
+        var asked: [String] = []
+        manager.lookup = { _, server in asked.append(server); return lookup(server) }
+        await manager.watchDNS("a.test", host: "x.trycloudflare.com", started)
+        return (asked, manager.tunnel(for: "a.test"))
     }
 
-    /// Kenar adı GÖRDÜYSE gecikme artık Cloudflare'de değil, kullanıcının
-    /// çözümleyicisinde. Kalan 40 saniyeyi beklemek hiç gelmeyecek cevabı beklemektir:
-    /// kısa süre dolunca adres uyarıyla verilir.
-    func testWaitVerdict_EdgeSightingShortensTheWait() {
-        let now = Date()
-        let deadline = now.addingTimeInterval(40)   // toplam süre HÂLÂ bol
-        XCTAssertEqual(TunnelManager.waitVerdict(systemResolves: false, now: now,
-                                                 deadline: deadline,
-                                                 edgeSeenAt: now.addingTimeInterval(-7),
-                                                 grace: 6),
-                       .handOverWithWarning)
-        // Süre henüz dolmadıysa beklemeye devam
-        XCTAssertEqual(TunnelManager.waitVerdict(systemResolves: false, now: now,
-                                                 deadline: deadline,
-                                                 edgeSeenAt: now.addingTimeInterval(-2),
-                                                 grace: 6),
-                       .keepWaiting)
+    /// GERİLEME TESTİ: ad yokken başka bir DNS'e sormak "yok" yanıtını bir dakika önbelleğe
+    /// aldırıyordu. 2.07 bu yüzden adresi 45 saniye bekleyip yine de açılmadan veriyordu.
+    func testShareDNS_AsksOthersOnlyAfterCloudflarePublishes() async {
+        var early = 3
+        let (asked, tunnel) = await watched { server in
+            if server == TunnelManager.authority { early -= 1; return early < 0 ? .found : .missing }
+            return server == DNSServer.google.rawValue ? .missing : .found
+        }
+        XCTAssertEqual(asked.prefix(4), [TunnelManager.authority, TunnelManager.authority, TunnelManager.authority, TunnelManager.authority])
+        XCTAssertFalse(asked.dropFirst(4).contains(TunnelManager.authority))
+        XCTAssertEqual(tunnel?.isPublished, true)
+        XCTAssertEqual(tunnel?.dns, [.thisMac: true, .cloudflare: true, .openDNS: true, .google: false])
     }
 
-    /// Kenar adı HİÇ görmediyse tam zaman aşımı korunur: bu, tünelin gerçekten
-    /// hazır olmadığı durumdur ve erken pes etmek kullanıcıyı ölü bir adresle bırakır.
-    func testWaitVerdict_WithoutEdgeSightingFullTimeoutStands() {
-        let now = Date()
-        XCTAssertEqual(TunnelManager.waitVerdict(systemResolves: false, now: now,
-                                                 deadline: now.addingTimeInterval(30),
-                                                 edgeSeenAt: nil),
-                       .keepWaiting)
-        XCTAssertEqual(TunnelManager.waitVerdict(systemResolves: false, now: now,
-                                                 deadline: now.addingTimeInterval(-1),
-                                                 edgeSeenAt: nil),
-                       .handOverWithWarning)
+    /// Yetkili sunucuya sorulamayan ağda adresi gören ilk DNS haber verir; tek kayıp yanıt ise beklemeyi bitirmez.
+    func testShareDNS_FallsBackWhenTheAuthorityIsUnreachable() async {
+        let blocked = await watched { $0 == TunnelManager.authority ? .unreachable : .found }
+        XCTAssertEqual(blocked.asked.filter { $0 == TunnelManager.authority }.count, 5)
+        XCTAssertEqual(blocked.tunnel?.isPublished, true)
+
+        var answers: [TunnelManager.DNSAnswer] = [.unreachable, .missing, .unreachable, .missing, .found]
+        let lossy = await watched { $0 == TunnelManager.authority ? answers.removeFirst() : .found }
+        XCTAssertTrue(answers.isEmpty, "kayıp bir yanıt beklemeyi bitirdi")
+        XCTAssertEqual(lossy.tunnel?.isPublished, true)
     }
 
-    /// dig'in kendi not satırları ADRES DEĞİLDİR; sayılsaydı bir zaman aşımı uyarısı
-    /// "ad bulundu" diye okunur ve bekleme erken kesilirdi.
-    func testDigFoundAddress_IgnoresCommentaryAndEmptyOutput() {
-        XCTAssertTrue(TunnelManager.digFoundAddress(in: "104.16.231.132\n104.16.230.132\n"))
-        XCTAssertFalse(TunnelManager.digFoundAddress(in: ""))
-        XCTAssertFalse(TunnelManager.digFoundAddress(in: "\n  \n"))
-        XCTAssertFalse(TunnelManager.digFoundAddress(in: ";; connection timed out\n"))
+    /// Zaman aşımı ve geri çevrilen soru "ad yok" demek DEĞİLDİR.
+    func testShareDNS_ReadsDigOutput() {
+        let header = ";; ->>HEADER<<- opcode: QUERY, status: %@, id: 8339\n;; flags: qr aa rd; QUERY: 1, ANSWER: 0\n"
+        XCTAssertEqual(TunnelManager.answer(in: String(format: header, "NOERROR")
+            + "x.trycloudflare.com.\t300\tIN\tA\t104.16.231.132\n"), .found)
+        XCTAssertEqual(TunnelManager.answer(in: String(format: header, "NOERROR")), .missing)
+        XCTAssertEqual(TunnelManager.answer(in: String(format: header, "NXDOMAIN")), .missing)
+        XCTAssertEqual(TunnelManager.answer(in: String(format: header, "REFUSED")), .unreachable)
+        XCTAssertEqual(TunnelManager.answer(in: ";; connection timed out; no servers could be reached\n"), .unreachable)
+        XCTAssertEqual(TunnelManager.answer(in: ""), .unreachable)
     }
 
     // MARK: - Alias sırası
@@ -3610,6 +3835,7 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(p.packages[0], .init(name: "libyeni", current: "", latest: "2.1"))
         XCTAssertEqual(p.packages[4], .init(name: "mariadb", current: "13.0.2_1", latest: "13.1.2_1"))
         XCTAssertEqual(p.builtFromSource, ["groonga"])
+        XCTAssertEqual(p.dependents, ["php@8.3"], "brew bunun kendi bağımlılıklarını yazmaz, ayrıca sorulmalı")
         XCTAssertEqual(BrewUpdates.parsePreview("bambaşka bir biçim\n"), .init())
     }
 
@@ -3744,8 +3970,79 @@ final class BRAMPPTests: XCTestCase {
     func testBrewUpdates_AlwaysNamesPackagesAndRefreshesTheList() throws {
         let kaynak = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/BrewUpdatesManager.swift") }?.text)
         XCTAssertTrue(kaynak.contains(#"arguments: ["update"]"#))
-        XCTAssertTrue(kaynak.contains(#"["upgrade", "--dry-run", "--formula"] + plan.names"#))
+        XCTAssertTrue(kaynak.contains(#"["upgrade", "--dry-run", "--formula"] + next"#) && kaynak.contains("while !next.isEmpty {"))
         XCTAssertTrue(kaynak.contains("if !plan.names.isEmpty {\n            log(key: \"log.brew.upgrading\""))
+    }
+
+    // MARK: - Yükseltmenin bozduğu paketler
+
+    /// Tek mimarili bir Mach-O dosyasının başı: 32 baytlık başlık ve kütüphane komutları.
+    private func machO(_ commands: [(command: UInt32, path: String)]) -> Data {
+        func word(_ n: UInt32) -> Data { withUnsafeBytes(of: n.littleEndian) { Data($0) } }
+        let body = commands.map { item -> Data in
+            var name = Data(item.path.utf8) + [0]; while name.count % 8 != 0 { name.append(0) }
+            return word(item.command) + word(UInt32(24 + name.count)) + word(24) + word(0) + word(0) + word(0) + name
+        }.reduce(Data(), +)
+        return word(0xFEED_FACF) + word(0) + word(0) + word(2) + word(UInt32(commands.count)) + word(UInt32(body.count)) + word(0) + word(0) + body
+    }
+
+    /// Zorunlu kütüphanelerden biri yoksa program açılmaz; zayıf bağlananın eksikliği engel değildir.
+    func testKegLibraries_ReadOnlyWhatIsNeededToStart() throws {
+        let a = "/opt/homebrew/opt/simdjson/lib/libsimdjson.36.dylib", b = "/usr/lib/libSystem.B.dylib", zayif = "/opt/homebrew/opt/x/lib/libx.1.dylib"
+        let header = machO([(0xC, a), (0x8000_0018, zayif), (0x8000_001F, b)])
+        XCTAssertEqual(KegLibraries.required(in: header), [a, b])
+        XCTAssertEqual(KegLibraries.required(in: header.prefix(70)), [], "yarım dosya çökertmemeli")
+        for other in [Data(), Data("#!/bin/sh\n".utf8), Data(repeating: 0xFF, count: 64)] { XCTAssertEqual(KegLibraries.required(in: other), []) }
+        XCTAssertEqual(KegLibraries.package(of: a, brewPrefix: "/opt/homebrew"), "simdjson")
+        XCTAssertEqual(KegLibraries.package(of: "/opt/homebrew/Cellar/openssl@4/4.1.1/lib/libssl.4.dylib", brewPrefix: "/opt/homebrew"), "openssl@4")
+        XCTAssertNil(KegLibraries.package(of: b, brewPrefix: "/opt/homebrew"))
+        // Kendi elimizle kurulan başlık yetmez: gerçek bir program da okunabilmeli.
+        let program = try Data(contentsOf: XCTUnwrap(Bundle.main.executableURL), options: .alwaysMapped).prefix(1 << 20)
+        XCTAssertTrue(KegLibraries.required(in: Data(program)).contains(b))
+    }
+
+    func testKegLibraries_ScanTheInstalledKeg() throws {
+        let base = try brewTree(dirs: ["Cellar/node@22/22.1.0/bin", "Cellar/node@22/22.1.0/share", "Cellar/node@22/22.1.0/lib"], links: ["opt/node@22": "../Cellar/node@22/22.1.0"])
+        let keg = base + "/Cellar/node@22/22.1.0", needed = "\(base)/opt/simdjson/lib/libsimdjson.36.dylib"
+        try machO([(0xC, needed), (0xC, "/usr/lib/libc++.1.dylib")]).write(to: URL(fileURLWithPath: keg + "/bin/node"))
+        try machO([(0xC, "\(base)/opt/uv/lib/libuv.1.dylib")]).write(to: URL(fileURLWithPath: keg + "/lib/libnode.dylib"))
+        try machO([(0xC, "\(base)/opt/belge/lib/x.dylib")]).write(to: URL(fileURLWithPath: keg + "/share/ornek"))
+        XCTAssertEqual(KegLibraries.required(by: "node@22", brewPrefix: base), [needed, "\(base)/opt/uv/lib/libuv.1.dylib"])
+        XCTAssertEqual(KegLibraries.required(by: "kurulu-degil", brewPrefix: base), [])
+    }
+
+    /// `brew linkage` aynı işi yapar ama Homebrew'u kalıcı olarak geliştirici kipine alır: sonraki `brew update`
+    /// kullanıcıya kararlı sürüm yerine geliştirme sürümünü kurardı.
+    func testBrew_DeveloperCommandsAreNeverRun() throws {
+        for file in try appSourceFiles() {
+            let code = file.text.components(separatedBy: "\n").filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix("//") }.joined(separator: "\n")
+            for word in ["\"linkage\"", "brew linkage", "brew ruby", "brew irb"] { XCTAssertFalse(code.contains(word), "\(file.path): \(word)") }
+        }
+    }
+
+    /// Kütüphanenin yeni paketi açılmadan kimin bozulacağı bilinir: aranan yol arşivde ya vardır ya yoktur.
+    func testKegLibraries_CompareTheInstalledPathWithTheNewBottle() async throws {
+        let base = try brewTree(files: ["Cellar/py/3.1/Frameworks/P.framework/Versions/3.1/P"], links: ["opt/py": "../Cellar/py/3.1", "Cellar/py/3.1/Frameworks/P.framework/Versions/Current": "3.1"])
+        XCTAssertEqual(KegLibraries.pathInKeg("\(base)/opt/simdjson/lib/libsimdjson.36.dylib", brewPrefix: base), "lib/libsimdjson.36.dylib")
+        XCTAssertEqual(KegLibraries.pathInKeg("\(base)/opt/py/Frameworks/P.framework/Versions/Current/P", brewPrefix: base), "Frameworks/P.framework/Versions/3.1/P", "arşivde simgesel klasörün altı yazmaz")
+        XCTAssertNil(KegLibraries.pathInKeg("\(base)/Cellar/x/1.2/lib/libx.dylib", brewPrefix: base), "sürüm klasörü yükseltmeyle silinir")
+
+        try FileManager.default.createDirectory(atPath: base + "/s/simdjson/5.6.0/lib", withIntermediateDirectories: true)
+        try Data().write(to: URL(fileURLWithPath: base + "/s/simdjson/5.6.0/lib/libsimdjson.37.dylib"))
+        let bottle = base + "/abc--simdjson--5.6.0.arm64_x.bottle.tar.gz"
+        _ = await Shell.runAsync("/usr/bin/tar", arguments: ["-czf", bottle, "-C", base + "/s", "simdjson/5.6.0"])
+        let files = await KegLibraries.files(inBottle: bottle)
+        XCTAssertEqual(files?.contains("lib/libsimdjson.37.dylib"), true); XCTAssertEqual(files?.contains("lib/libsimdjson.36.dylib"), false)
+        let absent = await KegLibraries.files(inBottle: base + "/yok.bottle.tar.gz"), source = await KegLibraries.files(inBottle: base + "/kaynak-1.0.tar.gz")
+        XCTAssertNil(absent); XCTAssertNil(source, "kaynak arşivi hazır paket değildir")
+    }
+
+    func testKegLibraries_ReadTheReceiptAndSkipAliases() throws {
+        let base = try brewTree(dirs: ["Cellar/node@22/22.1.0", "Cellar/icu4c@79/79.1", "Cellar/yarim/1.0"], links: ["opt/node@22": "../Cellar/node@22/22.1.0", "opt/icu4c@79": "../Cellar/icu4c@79/79.1", "opt/icu4c": "../Cellar/icu4c@79/79.1"])
+        try Data(#"{"source":{"tap":"homebrew/core"},"runtime_dependencies":[{"full_name":"simdjson","version":"5"},{"full_name":"biri/depo/ozel"}]}"#.utf8).write(to: URL(fileURLWithPath: base + "/Cellar/node@22/22.1.0/INSTALL_RECEIPT.json"))
+        XCTAssertEqual(KegLibraries.dependencies(of: "node@22", brewPrefix: base), ["simdjson", "ozel"])
+        XCTAssertEqual(KegLibraries.dependencies(of: "icu4c@79", brewPrefix: base), [])
+        XCTAssertEqual(Set(KegLibraries.installed(brewPrefix: base)), ["node@22", "icu4c@79"], "takma ad ve bağlanmamış paket sayılmaz")
     }
 
     // MARK: - Homebrew kurulum düzeni

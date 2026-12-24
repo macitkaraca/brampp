@@ -188,9 +188,9 @@ struct DomainRowView: View {
     @State private var cachedPID:     String? = nil
     @State private var showShare:     Bool   = false
 
-    /// Bu alan adı şu anda yayında mı — satırdaki simgenin rengi buna bağlı.
-    private var isSharing: Bool {
-        tunnelManager.tunnel(for: domain.name)?.isLive == true
+    /// Açık paylaşım — satırdaki simge buna bağlı: yeşil yayında, turuncu adresi henüz DNS'e yazılmamış.
+    private var share: Tunnel? {
+        tunnelManager.tunnel(for: domain.name).flatMap { $0.isLive ? $0 : nil }
     }
 
     /// Paylaşım hiç mümkün mü — cloudflared kurulu değilse düğme pasif olur.
@@ -320,15 +320,15 @@ struct DomainRowView: View {
                     // Yayın durumu satıra bakınca anlaşılmalı: yeşil = yayında,
                     // kırmızı = kapalı. Kullanıcı sitesinin şu anda internete açık
                     // olup olmadığını pencere açmadan görebilmeli.
-                    Image(systemName: isSharing ? "antenna.radiowaves.left.and.right"
-                                                : "antenna.radiowaves.left.and.right.slash")
-                        .foregroundColor(canShare ? (isSharing ? .green : .red) : .secondary)
+                    Image(systemName: share != nil ? "antenna.radiowaves.left.and.right"
+                                                   : "antenna.radiowaves.left.and.right.slash")
+                        .foregroundColor(!canShare ? .secondary : share == nil ? .red : share?.isPublished == true ? .green : .orange)
                 }
                 // cloudflared yoksa düğme PASİF: tıklayıp kurulum ekranıyla
                 // karşılaşmaktansa neden çalışmadığını ipucunda okumak daha dürüst.
                 .disabled(!canShare)
                 .help(!canShare ? loc.t("dom.share.needsInstall")
-                      : (isSharing ? loc.t("dom.share.live") : loc.t("dom.share.off")))
+                      : (share != nil ? loc.t("dom.share.live") : loc.t("dom.share.off")))
                 Button(action: onDelete)   { Image(systemName: "trash").foregroundColor(.red) }
                     .help(loc.t("dom.delete"))
             }
@@ -746,6 +746,15 @@ struct EditDomainSheet: View {
     @State private var sseEnabled:       Bool   = false
     @State private var grpcEnabled:      Bool   = false
     @State private var maxBodySizeText:  String = ""
+    // Siteye özel PHP ayarları — boş alan php.ini'deki değerdir
+    @State private var phpMemoryText:    String = ""
+    @State private var phpTimeText:      String = ""
+    /// Seçili sürümün php.ini'si: boş alanların yerinde oradaki değer görünür
+    @State private var phpIni:           String = ""
+    /// Projenin .user.ini'sinde yazan, buradaki değerin yerine geçen ayarlar
+    @State private var userIni:          [String] = []
+    /// Sitenin dosyasını eski bir BRAMPP yazmış: başka değişiklik olmadan da kaydedilebilir
+    @State private var isVHostOutdated = false
 
     init(domain: Domain) {
         self.domain = domain
@@ -769,8 +778,13 @@ struct EditDomainSheet: View {
         _websocketEnabled    = State(initialValue: domain.websocketEnabled)
         _http2Enabled        = State(initialValue: domain.http2Enabled)
         _sseEnabled          = State(initialValue: domain.sseEnabled)
-        _grpcEnabled         = State(initialValue: domain.grpcEnabled)
+        // Apache gRPC sunamaz; Nginx'ten taşınmış kayıtta açık kaldıysa WebSocket'i de kilitlerdi.
+        _grpcEnabled         = State(initialValue: domain.grpcEnabled && domain.webServer == .nginx)
         _maxBodySizeText     = State(initialValue: domain.maxBodySize ?? "")
+        _phpMemoryText       = State(initialValue: domain.phpMemoryLimit ?? "")
+        _phpTimeText         = State(initialValue: domain.phpMaxTime.map(String.init) ?? "")
+        _isVHostOutdated     = State(initialValue: domain.isEnabled
+            && FileHelper.readString(domain.vhostConfigPath).map { VHostTemplates.isOutdated($0, domain.webServer) } == true)
     }
 
     var body: some View {
@@ -793,7 +807,7 @@ struct EditDomainSheet: View {
                         HStack(spacing: 6) {
                             Image(systemName: editedDomain.webServer.sfSymbol).foregroundColor(editedDomain.webServer.color)
                             Text(editedDomain.webServer.displayName).foregroundColor(editedDomain.webServer.color)
-                            Text("HTTP :\(editedDomain.webServer.httpPort)  HTTPS :\(editedDomain.webServer.httpsPort)")
+                            Text(verbatim: "HTTP :\(editedDomain.webServer.httpPort)  HTTPS :\(editedDomain.webServer.httpsPort)")
                                 .font(.caption).foregroundColor(.secondary)
                         }
                     }
@@ -816,6 +830,8 @@ struct EditDomainSheet: View {
                                 .font(.caption).foregroundColor(.secondary)
                             }
                         }
+                        HTTP2Toggle(server: editedDomain.webServer, isOn: $http2Enabled)
+                            .disabled(grpcEnabled && editedDomain.webServer == .nginx)
                     }
                     if editedDomain.platform == .static_ {
                         Toggle(isOn: $spaFallback) {
@@ -832,7 +848,7 @@ struct EditDomainSheet: View {
                 if editedDomain.platform == .php {
                     Section("PHP") {
                         // Kurulu sürümler ✓ ile işaretlenir (Python seçicisiyle simetrik)
-                        Picker("PHP Versiyonu", selection: $selectedPHPVersion) {
+                        Picker(loc.t("dom.php.version"), selection: $selectedPHPVersion) {
                             ForEach(PHPVersion.allCases) { v in
                                 HStack {
                                     Text(v.displayName)
@@ -844,9 +860,43 @@ struct EditDomainSheet: View {
                                 }.tag(v)
                             }
                         }
-                        Text(loc.t("dom.php.note"))
-                            .font(.caption).foregroundColor(.secondary)
+                        TextField(loc.t("dom.php.upload"), text: $maxBodySizeText, prompt: Text(String(format: loc.t("dom.php.default"), ini("upload_max_filesize", "2M"))))
+                        TextField(loc.t("dom.php.memory"), text: $phpMemoryText, prompt: Text(String(format: loc.t("dom.php.default"), ini("memory_limit", "128M"))))
+                        TextField(loc.t("dom.php.time"), text: $phpTimeText, prompt: Text(String(format: loc.t("dom.php.default"), ini("max_execution_time", "30"))))
+                        Picker(loc.t("dom.php.errors"), selection: $editedDomain.phpShowErrors) {
+                            Text(String(format: loc.t("dom.php.errorsIni"), ini("display_errors", "On"))).tag(Bool?.none)
+                            Text(loc.t("dom.php.errorsOn")).tag(Bool?.some(true))
+                            Text(loc.t("dom.php.errorsOff")).tag(Bool?.some(false))
+                        }
+                        Text(limitIssue ?? loc.t(changesPHPSettings ? "dom.php.reload" : "dom.php.note"))
+                            .font(.caption).foregroundColor(limitIssue != nil ? .red : changesPHPSettings ? .orange : .secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !userIni.isEmpty {
+                            Text(String(format: loc.t("dom.php.userIni"), userIni.joined(separator: ", ")))
+                                .font(.caption).foregroundColor(.orange)
+                        }
                     }
+                    .onAppear { loadIni() }
+                    .onChange(of: selectedPHPVersion) { loadIni() }
+                }
+
+                // MARK: Geliştirme
+                Section(loc.t("dom.dev")) {
+                    Toggle(isOn: $editedDomain.noBrowserCache) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(loc.t("dom.dev.noCache"))
+                            Text(loc.t("dom.dev.noCacheHint")).font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                    if !isAppPlatform {
+                        Toggle(isOn: Binding(get: { !editedDomain.listsDirectories }, set: { editedDomain.listsDirectories = !$0 })) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(loc.t("dom.dev.noListing"))
+                                Text(loc.t("dom.dev.noListingHint")).font(.caption).foregroundColor(.secondary)
+                            }
+                        }
+                    }
+                    if closesHiddenFiles { Text(loc.t("dom.dev.hidden")).font(.caption).foregroundColor(.secondary) }
                 }
 
                 // MARK: Uygulama Ayarları (Node.js / Python / .NET)
@@ -1134,13 +1184,16 @@ struct EditDomainSheet: View {
             Divider()
 
             HStack {
+                if isVHostOutdated {
+                    Text(loc.t("dom.outdated")).font(.caption).foregroundColor(.orange).fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer()
                 Button(loc.t("common.cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(loc.t("common.save")) { saveChanges() }
                     .buttonStyle(.borderedProminent)
                     // Geçersiz/çakışan port ve geçersiz ENV anahtarı sessizce YUTULMAZ —
                     // kaydetme engellenir (geçersiz anahtar start.sh'a hiç yazılmazdı)
-                    .disabled(isSaving || !hasChanges || portIssue != nil || docRootIssue != nil
+                    .disabled(isSaving || !(hasChanges || isVHostOutdated) || portIssue != nil || docRootIssue != nil || limitIssue != nil
                               || EnvPair.hasInvalid(envPairs))
                     .keyboardShortcut(.defaultAction)
             }
@@ -1211,6 +1264,41 @@ struct EditDomainSheet: View {
         return DomainManager.isValidDocumentRoot(dr) ? nil : loc.t("dom.docRootInvalid")
     }
 
+    /// Boş metin → `nil` (ayar yok)
+    private func value(_ text: String) -> String? {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? nil : t
+    }
+
+    /// Boyut ve süre alanlarındaki sorun (nil = sorun yok).
+    private var limitIssue: String? {
+        if let size = value(maxBodySizeText), Domain.bytes(size) == nil || (editedDomain.platform == .php && Domain.bytes(size) == 0) { return loc.t("dom.sizeInvalid") }
+        guard editedDomain.platform == .php else { return nil }
+        if let memory = value(phpMemoryText), Domain.bytes(memory) == nil { return loc.t("dom.sizeInvalid") }
+        if let time = value(phpTimeText), !(0...3600).contains(Int(time) ?? -1) { return loc.t("dom.timeInvalid") }
+        return nil
+    }
+
+    /// Kaydetmek PHP'yi yeniden yükletir ve o sürümde süren istekleri keser; önceden söylenir.
+    private var changesPHPSettings: Bool {
+        editedDomain.platform == .php && (value(maxBodySizeText) != domain.maxBodySize || value(phpMemoryText) != domain.phpMemoryLimit
+            || value(phpTimeText).flatMap(Int.init) != domain.phpMaxTime || editedDomain.phpShowErrors != domain.phpShowErrors
+            || (domain.hasPHPSettings && selectedPHPVersion != (domain.phpVersion ?? .v83)))
+    }
+
+    /// Kural Apache'de ortak dosyadadır (yazılamamış olabilir), Nginx'te sitenin kendi dosyasında.
+    private var closesHiddenFiles: Bool {
+        domain.webServer == .apache ? FileHelper.exists(PathConfig.apacheRules) : !isVHostOutdated
+    }
+
+    private func loadIni() {
+        phpIni = PHPExtensionManager.iniText(selectedPHPVersion)
+        let own = FileHelper.readString("\(resolvedSitePath)/.user.ini") ?? ""
+        userIni = ["memory_limit", "max_execution_time", "display_errors"].filter { PHPExtensionManager.iniValue($0, in: own) != nil }
+    }
+    /// php.ini'deki değer; tanımlı değilse PHP'nin kendi varsayılanı.
+    private func ini(_ name: String, _ builtIn: String) -> String { PHPExtensionManager.iniValue(name, in: phpIni) ?? builtIn }
+
     private var defaultAppCmd: String {
         switch editedDomain.platform {
         case .nodejs: return "npm start"
@@ -1257,7 +1345,12 @@ struct EditDomainSheet: View {
         || http2Enabled     != domain.http2Enabled
         || sseEnabled       != domain.sseEnabled
         || grpcEnabled      != domain.grpcEnabled
-        || (maxBodySizeText.trimmingCharacters(in: .whitespaces).isEmpty ? nil : maxBodySizeText.trimmingCharacters(in: .whitespaces)) != domain.maxBodySize
+        || value(maxBodySizeText)          != domain.maxBodySize
+        || value(phpMemoryText)            != domain.phpMemoryLimit
+        || value(phpTimeText).flatMap(Int.init) != domain.phpMaxTime
+        || editedDomain.phpShowErrors      != domain.phpShowErrors
+        || editedDomain.noBrowserCache     != domain.noBrowserCache
+        || editedDomain.listsDirectories   != domain.listsDirectories
     }
 
     /// Mevcut state'den Domain önizlemesi oluşturur (resolvedBinDir/resolvedCmd için)
@@ -1354,9 +1447,10 @@ struct EditDomainSheet: View {
         editedDomain.http2Enabled     = http2Enabled
         editedDomain.sseEnabled       = sseEnabled
         editedDomain.grpcEnabled      = grpcEnabled
-        let bodyTrimmed = maxBodySizeText.trimmingCharacters(in: .whitespaces)
-        editedDomain.maxBodySize = bodyTrimmed.isEmpty ? nil : bodyTrimmed
-        domainManager.updateDomain(editedDomain)
+        editedDomain.maxBodySize      = value(maxBodySizeText)
+        editedDomain.phpMemoryLimit   = value(phpMemoryText)
+        editedDomain.phpMaxTime       = value(phpTimeText).flatMap(Int.init)
+        domainManager.updateDomain(editedDomain, since: domain)
         isSaving = false
         dismiss()
     }
@@ -1431,7 +1525,7 @@ struct EditDomainSheet: View {
         Toggle(isOn: $websocketEnabled) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(loc.t("dom.websocket"))
-                Text("ws:// / wss:// upgrade isteklerini proxy'ye iletir")
+                Text(loc.t("dom.websocketHint"))
                     .font(.caption).foregroundColor(.secondary)
             }
         }
@@ -1446,22 +1540,10 @@ struct EditDomainSheet: View {
             }
         }
 
-        // HTTP/2 (Nginx only)
-        Toggle(isOn: $http2Enabled) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("HTTP/2")
-                Text(isNginx
-                     ? loc.t("dom.http2On")
-                     : loc.t("dom.http2Nginx"))
-                    .font(.caption).foregroundColor(.secondary)
-            }
-        }
-        .disabled(!isNginx)
-
         // gRPC (Nginx only)
         Toggle(isOn: $grpcEnabled) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("gRPC Modu")
+                Text(loc.t("dom.grpc"))
                 Text(isNginx
                      ? loc.t("dom.grpcOn")
                      : loc.t("dom.grpcNginx"))
@@ -1480,14 +1562,34 @@ struct EditDomainSheet: View {
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 80)
-            Text(loc.t("dom.bodySizePh"))
-                .font(.caption).foregroundColor(.secondary)
+            Text(limitIssue ?? loc.t("dom.bodySizePh"))
+                .font(.caption).foregroundColor(limitIssue == nil ? .secondary : .red)
             Spacer()
         }
-        Text(isNginx
-             ? loc.t("dom.bodyNginx")
-             : loc.t("dom.bodyApache"))
-            .font(.caption2).foregroundColor(.secondary)
+    }
+}
+
+/// HTTP/2 anahtarı — Ekle ve Düzenle ortak kullanır. Apache'nin kipi uygun değilse kaydedince bir kez yeniden
+/// başlar (`DomainManager.enableApacheHTTP2`); açık bağlantılar koptuğu için önceden söylenir.
+struct HTTP2Toggle: View {
+    @EnvironmentObject var loc: Localizer
+    let server: WebServer
+    @Binding var isOn: Bool
+    @State private var isApacheReady = true
+
+    var body: some View {
+        let restarts = isOn && server == .apache && !isApacheReady
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("HTTP/2")
+                Text(isOn && server == .nginx && !isApacheReady
+                     ? String(format: loc.t("dom.http2Nginx"), "\(server.httpsPort)")      // portsuz adresi Apache sunar
+                     : loc.t(restarts ? "dom.http2Restart" : "dom.http2Hint"))
+                    .font(.caption).foregroundColor(restarts ? .orange : .secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onAppear { isApacheReady = FileHelper.readString(PathConfig.httpdConf).map(ApacheConf.servesHTTP2) ?? true }
     }
 }
 
@@ -1657,6 +1759,10 @@ struct AddDomainSheet: View {
 
     private var isAppPlatform: Bool {
         [Platform.nodejs, .python, .dotnet].contains(selectedPlatform)
+    }
+
+    private var isSizeValid: Bool {
+        maxBodySizeText.trimmingCharacters(in: .whitespaces).isEmpty || Domain.bytes(maxBodySizeText) != nil
     }
 
     private func defaultPort(for p: Platform) -> Int {
@@ -1862,6 +1968,7 @@ struct AddDomainSheet: View {
                                 .font(.caption).foregroundColor(.secondary)
                             }
                         }
+                        HTTP2Toggle(server: selectedWebServer, isOn: $http2Enabled).disabled(grpcEnabled)
                     }
                     if sslEnabled && !isCAInstalled {
                         HStack(spacing: 8) {
@@ -1886,7 +1993,7 @@ struct AddDomainSheet: View {
                 Button(isCreating ? loc.t("dom.creating") : loc.t("common.create")) { createDomain() }
                     .buttonStyle(.borderedProminent)
                     // Geçersiz ENV anahtarı start.sh'a hiç yazılmaz — oluşturmayı engelle
-                    .disabled(domainName.trimmingCharacters(in: .whitespaces).isEmpty || nameIssue != nil || isCreating || customPortIssue != nil || docRootIssue != nil
+                    .disabled(domainName.trimmingCharacters(in: .whitespaces).isEmpty || nameIssue != nil || isCreating || customPortIssue != nil || docRootIssue != nil || !isSizeValid
                               || EnvPair.hasInvalid(envPairs))
                     .keyboardShortcut(.defaultAction)
             }
@@ -1937,7 +2044,7 @@ struct AddDomainSheet: View {
     private var versionPicker: some View {
         switch selectedPlatform {
         case .php:
-            Picker("PHP Versiyonu", selection: $selectedPHPVersion) {
+            Picker(loc.t("dom.php.version"), selection: $selectedPHPVersion) {
                 ForEach(PHPVersion.allCases) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
             }
         case .nodejs:
@@ -2156,7 +2263,7 @@ struct AddDomainSheet: View {
         Toggle(isOn: $websocketEnabled) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(loc.t("dom.websocket"))
-                Text("ws:// / wss:// upgrade isteklerini proxy'ye iletir")
+                Text(loc.t("dom.websocketHint"))
                     .font(.caption).foregroundColor(.secondary)
             }
         }
@@ -2170,20 +2277,9 @@ struct AddDomainSheet: View {
             }
         }
 
-        Toggle(isOn: $http2Enabled) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("HTTP/2")
-                Text(isNginx
-                     ? loc.t("dom.http2On")
-                     : loc.t("dom.http2Nginx"))
-                    .font(.caption).foregroundColor(.secondary)
-            }
-        }
-        .disabled(!isNginx)
-
         Toggle(isOn: $grpcEnabled) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("gRPC Modu")
+                Text(loc.t("dom.grpc"))
                 Text(isNginx
                      ? loc.t("dom.grpcOn")
                      : loc.t("dom.grpcNginx"))
@@ -2195,7 +2291,7 @@ struct AddDomainSheet: View {
             if enabled { http2Enabled = true; websocketEnabled = false }
         }
         .onChange(of: selectedWebServer) { _, ws in
-            if ws == .apache { http2Enabled = false; grpcEnabled = false }
+            if ws == .apache { grpcEnabled = false }
         }
 
         HStack(spacing: 10) {
@@ -2204,12 +2300,10 @@ struct AddDomainSheet: View {
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 80)
-            Text(loc.t("dom.bodySizePh"))
-                .font(.caption).foregroundColor(.secondary)
+            Text(loc.t(isSizeValid ? "dom.bodySizePh" : "dom.sizeInvalid"))
+                .font(.caption).foregroundColor(isSizeValid ? .secondary : .red)
             Spacer()
         }
-        Text(isNginx ? "Nginx: client_max_body_size" : "Apache: LimitRequestBody")
-            .font(.caption2).foregroundColor(.secondary)
     }
 
     private func platformIcon(_ p: Platform) -> String {
