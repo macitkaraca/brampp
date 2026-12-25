@@ -613,6 +613,50 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
+<section id="v208">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">25 Aralık 2026</span>
+      <h2>2.08</h2>
+      <p class="lede">Alan adı ayarlarına HTTP/2, siteye özel PHP sınırları ve iki geliştirme ayarı geldi. <code>.env</code> ve <code>.git</code> gibi gizli dosyalar artık tarayıcıdan açılmıyor. Paylaşım penceresi adresi beklemeden gösteriyor, isterseniz ziyaretçiden parola da istiyor. Sitelerinizi paylaşıyorsanız güncelleyin.</p>
+    </div>
+
+    <h3 class="sub-h">Eklendi</h3>
+    <ul class="bullets">
+      <li><b>HTTP/2 artık Apache'de ve bütün site türlerinde açılabiliyor.</b> Eskiden yalnızca Nginx'teki Node.js, Python ve .NET sitelerinde vardı. Apache bunun için "event" kipine geçmek zorunda; ilk sitede açtığınızda BRAMPP kipi değiştirip Apache'yi bir kez yeniden başlatıyor ve bunu kaydetmeden önce yazıyor. Apache yeni kiple açılmazsa eski ayarına dönüyor, site HTTP/1.1 ile çalışmayı sürdürüyor.</li>
+      <li><b>PHP sınırları tek bir siteye verilebiliyor.</b> En büyük yükleme, bellek, çalışma süresi ve hata gösterimi. Boş bıraktığınız alan <code>php.ini</code>'deki değeri kullanıyor. BRAMPP'ta eskiden bir siteye büyük dosya yüklemek için aynı PHP sürümünü kullanan bütün sitelerin sınırını değiştirmek gerekiyordu. Kaydederken PHP yeniden yükleniyor ve o sürümde süren istekler kesiliyor; pencere bunu kaydetmeden önce yazıyor.</li>
+      <li><b>"Tarayıcı önbelleğini kapat" ve "Klasör listelemeyi kapat".</b> İlkiyle CSS ve JavaScript değişiklikleri sayfayı yenileyince görünüyor; tarayıcının önceden sakladığı dosyalar için bir kez ⌘⇧R'ye (Safari'de ⌥⌘R) basın. İkincisiyle, içinde index dosyası olmayan bir klasör dosya listesi yerine 403 veriyor.</li>
+      <li><b>Paylaşırken ziyaretçiden parola istenebiliyor.</b> Varsayılan olarak kapalı. Parola yalnızca internetten gelene soruluyor, sitenin yerel adresinde sorulmuyor. Kendi parolası olan klasörler yine kendi parolasıyla açılıyor. Koruma devreye girmeden adres açılmıyor; giremezse site hiç paylaşılmıyor. phpMyAdmin ve Adminer parolayla da ziyaretçiye kapalı.</li>
+      <li><b>Paylaşım penceresi, adresi hangi DNS'in gördüğünü gösteriyor.</b> Bu Mac, Cloudflare, Google ve OpenDNS için "yanıt alındı", "bekleniyor" ya da "yanıt alınamadı" yazıyor. BRAMPP arkadayken adres hazır olunca bildirim geliyor.</li>
+      <li><b>Yapay zekâ yardımcıları bu ayarları görüp değiştirebiliyor.</b> "Bütün sitelerde HTTP/2'yi aç" gibi bir istek yetiyor. Güncelledikten sonra Ayarlar → MCP'de <b>Beceriyi Kaldır</b>'a, ardından <b>Beceriyi Kur</b>'a basın; yardımcı yeni ayarları oradan öğreniyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b><code>.env</code>, <code>.git</code> ve başka gizli dosyalar tarayıcıdan açılabiliyordu.</b> Site paylaşıldığında internetten de. Artık 404 dönüyor; sertifika doğrulamasının kullandığı <code>/.well-known</code> açık kalıyor. Node.js, Python ve .NET sitelerinde yalnızca <code>.env</code>, <code>.git</code>, <code>.svn</code> ve <code>.hg</code> kapalı, çünkü geliştirme sunucuları noktayla başlayan başka klasörler kullanıyor.</li>
+      <li><b>Paylaşım adresi geç geliyor, geldiğinde de açılmıyordu.</b> Cloudflare adresi verdikten sonra DNS'e yazması saniyeler, yoğun saatlerde dakikalar sürüyor. BRAMPP 45 saniye bekleyip "yayında" diyordu. Üstelik adresi yazılmadan sorduğu için Mac'iniz onu bir dakika boyunca yok sayıyordu. Artık adres ve karekod hemen çıkıyor, öbür DNS'lere ancak Cloudflare adresi yazınca soruluyor. Cloudflare hiç adres vermezse pencere bunu hemen söylüyor.</li>
+      <li><b>Uzun süren PHP istekleri 60 saniyede 504 ile kesiliyordu.</b> Büyük bir içe aktarma ya da adım adım hata ayıklama yarıda kalıyordu. Sınır artık bir saat; PHP'nin kendi <code>max_execution_time</code> değeri yine geçerli.</li>
+      <li><b>Nginx'teki PHP sitelerine 1 MB'tan büyük dosya yüklenemiyordu.</b> Nginx'in kendi sınırı PHP'ninkinden önce devreye giriyor ve 413 veriyordu.</li>
+      <li><b>"Maks. Boyut" Apache'deki Node.js, Python ve .NET sitelerinde işe yaramıyordu.</b> Apache bu tür sitelerde o yönergeyi yok sayıyor. Geçersiz bir değer de sessizce 10 MB sayılıyordu; artık form uyarıyor.</li>
+      <li><b>Paylaşılan bir sitenin SSL'i kapatılınca adres <code>localhost</code> sayfanızı yayınlıyordu.</b> Web sunucusu değiştirildiğinde de aynısı oluyordu. Artık önce paylaşım kapanıyor.</li>
+      <li><b>Adres beklenirken iptal edilen paylaşım arkada sürebiliyordu.</b> Yarım dakika sonra konsola yanlış bir hata düşüyordu. Çok erken iptal edilirse tünel, pencerede görünmeden açık kalabiliyordu.</li>
+      <li><b>Bir servisi güncellemek başka bir paketi açılamaz hâle getirebiliyordu.</b> Homebrew servisle birlikte kütüphanelerini de yükseltiyor ama aynı kütüphaneyi kullanan öbür paketlere bakmıyor; MariaDB güncellenince Node.js böyle bozulabiliyordu. BRAMPP artık yeni kütüphanenin içine önceden bakıyor, bozulacak paketi de güncelleme listesine ekliyor. Yenisi olmadığı için güncellenemeyen paket varsa, açılamayacağını siz onaylamadan önce yazıyor.</li>
+      <li><b>Devre dışı bir sitenin adı değiştirilince site yayına dönüyordu.</b> Kapatılırken aynı siteye ayar kaydedilirse de kapalı görünen site açık kalabiliyordu.</li>
+      <li><b>Aynı siteye yapılan iki değişiklikten biri kaybolabiliyordu.</b> Ayar penceresi açıkken yapay zekâ yardımcısının değiştirdiği bir ayar, Kaydet'e basınca eski hâline dönüyordu.</li>
+      <li><b><code>php.ini</code>'de iki kez yazılmış bir ayar BRAMPP'tan değiştirilemiyordu.</b> PHP sonuncusunu kullanıyor, BRAMPP ilkini değiştiriyordu.</li>
+      <li><b>Apache arkasındaki uygulamalara sitenin adı iki kez gidiyordu.</b> <code>X-Forwarded-Host</code> başlığında aynı ad yineleniyor, bazı çerçeveler bundan bozuk adres üretiyordu.</li>
+      <li><b>Apache yeniden yüklenirken kapanırsa BRAMPP onu geri açıyor.</b> <code>httpd.conf</code>'ta çalışma kipini elle değiştirenlerde bir sonraki kayıt bütün siteleri kapatıyor, BRAMPP da bunu başarı sayıyordu.</li>
+    </ul>
+
+    <h3 class="sub-h">Değişti</h3>
+    <ul class="bullets">
+      <li><b>2.08 ilk açılışında Apache'ye ortak bir kural dosyası ekliyor.</b> <code>VirtualHosts/000-brampp.conf</code>; gizli dosya kuralı ile bir saatlik süre burada duruyor. Sitelerin kendi dosyalarına dokunulmuyor, Apache bağlantıları koparmadan yeniden yükleniyor.</li>
+      <li><b>Bazı düzeltmeler var olan siteye, ayarları bir kez kaydedilince geçiyor.</b> Nginx'teki siteler ile Apache'deki Node.js, Python ve .NET siteleri için geçerli. Ayar penceresinin altında bunu yazan bir satır çıkıyor; başka bir şeyi değiştirmeden Kaydet'e basmak yetiyor. BRAMPP, elle düzenlemiş olabileceğiniz site dosyalarını kendiliğinden yeniden yazmıyor.</li>
+      <li><b>Nginx'te boş bırakılan "Maks. Boyut" artık sınırsız demek.</b> Eskiden Nginx'in 1 MB'lık sınırı geçerliydi.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v207">
   <div class="wrap">
     <div class="shead">

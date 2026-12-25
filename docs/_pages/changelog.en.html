@@ -5,6 +5,50 @@
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
+<section id="v208">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">25 December 2026</span>
+      <h2>2.08</h2>
+      <p class="lede">Domain settings gained HTTP/2, PHP limits for a single site and two development options. Hidden files such as <code>.env</code> and <code>.git</code> no longer open in a browser. The sharing window shows the address without waiting and can ask visitors for a password. Update if you share your sites.</p>
+    </div>
+
+    <h3 class="sub-h">Added</h3>
+    <ul class="bullets">
+      <li><b>HTTP/2 can now be turned on in Apache and for every kind of site.</b> It used to exist only for Node.js, Python and .NET sites on Nginx. Apache has to switch to its "event" mode for this. The first time you turn it on, BRAMPP changes the mode and restarts Apache once, and says so before you save. If Apache does not start in the new mode, it goes back to its old settings and the site keeps running over HTTP/1.1.</li>
+      <li><b>PHP limits can be given to a single site.</b> The largest upload, memory, running time and error display. A field you leave empty uses the value in <code>php.ini</code>. In BRAMPP, uploading a large file to one site used to mean changing the limit of every site on the same PHP version. Saving reloads PHP, which cuts off requests running on that version; the window says so before you save.</li>
+      <li><b>"Turn off the browser cache" and "Turn off folder listings".</b> With the first, CSS and JavaScript changes show up when you reload the page; for files the browser stored earlier, press ⌘⇧R once (⌥⌘R in Safari). With the second, a folder without an index file answers 403 instead of a file list.</li>
+      <li><b>A shared site can ask visitors for a password.</b> Off by default. Only visitors from the internet are asked; the site's local address does not ask. Folders that have their own password still open with that one. The address does not open until the protection is in place; if it cannot be put in place, the site is not shared at all. phpMyAdmin and Adminer stay closed to visitors even with the password.</li>
+      <li><b>The sharing window shows which DNS servers see the address.</b> For this Mac, Cloudflare, Google and OpenDNS it says "answered", "waiting" or "no answer". If BRAMPP is in the background, a notification arrives when the address is ready.</li>
+      <li><b>AI assistants can read and change these settings.</b> A request such as "turn on HTTP/2 for every site" is enough. After updating, press <b>Remove Skill</b> and then <b>Install Skill</b> under Settings → MCP; that is where the assistant learns about them.</li>
+    </ul>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b><code>.env</code>, <code>.git</code> and other hidden files opened in a browser.</b> From the internet too, when the site was shared. They now answer 404; <code>/.well-known</code>, which certificate checks use, stays open. On Node.js, Python and .NET sites only <code>.env</code>, <code>.git</code>, <code>.svn</code> and <code>.hg</code> are closed, because development servers use other folders that start with a dot.</li>
+      <li><b>The shared address came late and did not open when it came.</b> After handing out an address, Cloudflare takes seconds, at busy hours minutes, to write it to DNS. BRAMPP waited 45 seconds and then said "live". It also asked for the address before it was written, so your Mac treated it as missing for a minute. The address and QR code now appear at once, and other DNS servers are asked only after Cloudflare has written the address. If Cloudflare gives no address at all, the window says so right away.</li>
+      <li><b>Long PHP requests were cut with a 504 after 60 seconds.</b> A large import or a step-by-step debugging session stopped halfway. The limit is now one hour; PHP's own <code>max_execution_time</code> still applies.</li>
+      <li><b>Files larger than 1 MB could not be uploaded to PHP sites on Nginx.</b> Nginx's own limit applied before PHP's and answered 413.</li>
+      <li><b>"Max Size" did nothing for Node.js, Python and .NET sites on Apache.</b> Apache ignores that directive for such sites. An invalid value was also silently taken as 10 MB; the form now warns you.</li>
+      <li><b>Turning off SSL on a shared site made the address publish your <code>localhost</code> page.</b> Changing the web server did the same. The share is now closed first.</li>
+      <li><b>A share cancelled while waiting for its address could keep running in the background.</b> Half a minute later a false error appeared in the console. If it was cancelled very early, the tunnel could stay open without showing up in the window.</li>
+      <li><b>Upgrading one service could leave another package unable to start.</b> Homebrew upgrades a service's libraries along with it, but does not look at other packages that use them; a MariaDB upgrade could break Node.js this way. BRAMPP now looks inside the new library beforehand and adds any package that would break to the upgrade list. If such a package has no newer version, the sheet says that it will stop working before you agree.</li>
+      <li><b>Renaming a disabled site put it back online.</b> Saving settings for a site while it was being disabled could also leave it open although it was shown as off.</li>
+      <li><b>One of two changes to the same site could get lost.</b> A setting that an AI assistant changed while the settings window was open went back to its old value when you pressed Save.</li>
+      <li><b>A setting written twice in <code>php.ini</code> could not be changed from BRAMPP.</b> PHP uses the last one, and BRAMPP changed the first.</li>
+      <li><b>Apps behind Apache received the site's name twice.</b> The <code>X-Forwarded-Host</code> header repeated it, and some frameworks built broken addresses from that.</li>
+      <li><b>If Apache stops while reloading, BRAMPP starts it again.</b> For anyone who had changed Apache's mode by hand in <code>httpd.conf</code>, the next save took every site down, and BRAMPP reported success.</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b>On its first start 2.08 adds a shared rules file to Apache.</b> <code>VirtualHosts/000-brampp.conf</code> holds the hidden-file rule and the one-hour limit. The sites' own files are not touched, and Apache reloads without dropping connections.</li>
+      <li><b>Some fixes reach an existing site once its settings are saved.</b> This applies to sites on Nginx and to Node.js, Python and .NET sites on Apache. A line at the bottom of the settings window says so; pressing Save without changing anything else is enough. BRAMPP does not rewrite site files on its own, because you may have edited them by hand.</li>
+      <li><b>An empty "Max Size" on Nginx now means no limit.</b> Nginx's 1 MB limit used to apply.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v207">
   <div class="wrap">
     <div class="shead">
