@@ -1,15 +1,15 @@
 {
-  "version": "2.07",
+  "version": "2.08",
   "channel": "stable",
-  "published": "2026-12-23",
-  "release": "https://github.com/macitkaraca/brampp/releases/tag/v2.07",
+  "published": "2026-12-25",
+  "release": "https://github.com/macitkaraca/brampp/releases/tag/v2.08",
   "minimumOS": "14.0",
   "mandatory": false,
   "blockedVersions": [],
   "downloads": {
     "arm64": {
-      "url": "https://github.com/macitkaraca/brampp/releases/download/v2.07/BRAMPP-2.07.dmg",
-      "sha256": "b054f4964696d29e29af62fbc18b3ff5df0c7f65f37fa2c6feaf90ed65367352"
+      "url": "https://github.com/macitkaraca/brampp/releases/download/v2.08/BRAMPP-2.08.dmg",
+      "sha256": "40a20c2c68574ec774c71bf377cdbfde2a28fac27ca77ff0336a91cad82742f3"
     }
   }
 }
