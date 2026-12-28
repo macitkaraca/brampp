@@ -14,9 +14,30 @@ struct ShareRule: Equatable {
 
     var file: String { PathConfig.tunnelPassword(domain: domain.name) }
 
+    /// Apache parola dosyasını site klasörüne bağlar (`VHostTemplates.shareRules`): aynı klasördeki iki siteden yalnızca
+    /// birinin bilgileri geçerli olur, öbürünün ziyaretçisi doğru parolayla da giremez.
+    func clashes(with other: ShareRule) -> Bool {
+        domain.name != other.domain.name
+            && [self, other].allSatisfy { $0.domain.webServer == .apache && !TunnelManager.appPlatforms.contains($0.domain.platform) }
+            && (user, password) != (other.user, other.password)
+            && folder == other.folder
+    }
+
+    /// `..` ve `.` çözülür: Apache de çözer.
+    private var folder: [String] { URL(fileURLWithPath: domain.sitePath).standardizedFileURL.pathComponents }
+
     /// Tarayıcı ASCII dışındaki harfleri farklı kodlar, doğru parola reddedilirdi.
     nonisolated static func isValid(_ password: String) -> Bool {
-        (4...64).contains(password.count) && password.unicodeScalars.allSatisfy { (0x21...0x7E).contains($0.value) }
+        (4...64).contains(password.count) && isPlain(password)
+    }
+
+    /// `:` adı paroladan ayırır, `#` ile başlayan satır parola dosyasında yorumdur.
+    nonisolated static func isValidUser(_ user: String) -> Bool {
+        (1...64).contains(user.count) && isPlain(user) && !user.contains(where: ":#".contains)
+    }
+
+    nonisolated private static func isPlain(_ text: String) -> Bool {
+        text.unicodeScalars.allSatisfy { (0x21...0x7E).contains($0.value) }
     }
 
     /// Telefonda yazılacağı için birbirine benzeyen harfler (l, 1, o, 0) yok.

@@ -29,14 +29,8 @@ struct SharePortSheetView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                Image(systemName: "antenna.radiowaves.left.and.right")
-                    .font(.title2).foregroundColor(.orange)
-                Text(loc.t("share.port.title")).font(.title3.bold())
-                Spacer()
-                if let t = tunnel, t.isLive { ShareBadge(isPublished: t.isPublished) }
-            }
+        VStack(alignment: .leading, spacing: 18) {
+            ShareHeader(title: loc.t("share.port.title"), subtitle: nil, tunnel: tunnel)
 
             if let t = tunnel, let url = t.publicURL {
                 LiveShareView(tunnel: t, url: url, target: t.origin)
@@ -44,49 +38,50 @@ struct SharePortSheetView: View {
                 form
             }
         }
-        .padding(22)
-        .frame(width: 460)
+        .padding(24)
+        .frame(width: LiveShareView.sheetWidth)
+        .interactiveDismissDisabled(isWorking)
     }
 
     private var form: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(loc.t("share.port.hint"))
-                .font(.callout).foregroundColor(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Text(loc.t("share.port.label"))
-                TextField("5173", text: $portText)
-                    .frame(width: 90)
-                    .disabled(isWorking)
-                    .onChange(of: portText) { refusal = nil }
-            }
-
-            if let r = refusal {
-                Label(refusalText(r), systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundColor(.orange)
+            VStack(alignment: .leading, spacing: 12) {
+                Text(loc.t("share.port.hint"))
+                    .font(.callout).foregroundColor(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(loc.t("dom.share.warn"))
-                    .font(.caption).foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Text(loc.t("share.port.label"))
+                    TextField("5173", text: $portText)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 90)
+                        .disabled(isWorking)
+                        .onChange(of: portText) { refusal = nil }
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .shareCard()
 
+            ShareNotice(title: refusal == nil ? nil : loc.t("share.port.refused"), text: refusal.map(refusalText) ?? loc.t("dom.share.warn"))
+
+            Divider()
             HStack {
                 Button(loc.t("common.cancel")) {
                     // Yalnız pencereyi kapatmak yetmez: başlatma arkada sürer ve port internete açılırdı.
                     if isWorking, let p = port { Task { await tunnelManager.stop(domainName: TunnelManager.portKey(p)) } }
                     dismiss()
                 }
+                .keyboardShortcut(.cancelAction)
                 Spacer()
                 if isWorking { ProgressView().controlSize(.small) }
                 Button(loc.t("dom.share.start")) {
                     guard let p = port else { refusal = .outOfRange; return }
                     Task {
                         isWorking = true
+                        refusal = nil
                         let ok = await tunnelManager.startPort(p)
                         isWorking = false
-                        if !ok { refusal = tunnelManager.lastPortRefusal ?? .notListening }
+                        if !ok { refusal = tunnelManager.lastPortRefusal }
                     }
                 }
                 .keyboardShortcut(.defaultAction)

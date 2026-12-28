@@ -697,6 +697,41 @@ final class BRAMPPTests: XCTestCase {
         for bad in ["", "abc", "boş luk", "parolaş", "satır\nsonu", String(repeating: "x", count: 65)] { XCTAssertFalse(ShareRule.isValid(bad), bad) }
     }
 
+    /// `ad:soyad` adı ikiye böler, `#` ile başlayan satırı sunucu yorum sayar: ikisinde de doğru parola reddedilirdi.
+    func testShareRule_UserNameSurvivesThePasswordFile() {
+        for good in ["misafir", "guest", "a", "Magaza-2026", "ayse@ornek.test", String(repeating: "x", count: 64)] { XCTAssertTrue(ShareRule.isValidUser(good), good) }
+        for bad in ["", "iki kelime", "ayşe", "ad:soyad", "#ad", "satır\nsonu", String(repeating: "x", count: 65)] { XCTAssertFalse(ShareRule.isValidUser(bad), bad) }
+    }
+
+    /// Apache parola dosyasını klasöre bağlar: ikinci paylaşım açılsaydı birincinin ziyaretçisi doğru parolayla da giremezdi.
+    func testShareRule_SameApacheFolderNeedsTheSameLogin() {
+        func rule(_ site: Domain, _ folder: String, user: String, password: String = "gizli-88") -> ShareRule {
+            var site = site
+            site.customDocumentRoot = folder
+            return ShareRule(domain: site, user: user, password: password)
+        }
+        let shop = rule(.php(name: "magaza.test"), "/site", user: "ayse"), demo = Domain.php(name: "demo.magaza.test")
+        for folder in ["/site/", "/./site", "/baska/../site"] { XCTAssertTrue(shop.clashes(with: rule(demo, folder, user: "veli")), folder) }
+        XCTAssertTrue(shop.clashes(with: rule(demo, "/site", user: "ayse", password: "baska-99")), "en olağanı: ad öntanımlı, yalnız parola farklı")
+        XCTAssertFalse(shop.clashes(with: rule(shop.domain, "/site", user: "veli")), "site kendisiyle çakışmaz")
+        XCTAssertFalse(shop.clashes(with: rule(demo, "/site", user: "ayse")), "aynı bilgilerle ikisi de açılır")
+        for folder in ["/site/demo", "/site2"] { XCTAssertFalse(shop.clashes(with: rule(demo, folder, user: "veli")), folder) }
+        for site in [Domain.php(name: "nginx.test", webServer: .nginx), .nodejs(name: "node.test", port: 3001, webServer: .apache)] {
+            XCTAssertFalse(shop.clashes(with: rule(site, "/site", user: "veli")), site.name)
+        }
+    }
+
+    /// Yok sayılan bir ad ya da parola, isteyen siteyi parolalı sanırken herkese açardı.
+    func testMCPStartShare_NeverIgnoresALogin() {
+        let bad: [[String: Any]] = [["username": "ayse"], ["username": "a:b", "password": "gizli-88"], ["password": "abc"],
+                                    ["port": 5173, "username": "ayse"], ["port": 5173, "password": "gizli-88"],
+                                    ["name": "magaza.test", "pass": "gizli-88"], ["name": "magaza.test", "Password": "gizli-88"]]
+        for a in bad { XCTAssertNotNil(MCPServer.shareLoginMistake(a), "\(a)") }
+        let good: [[String: Any]] = [["name": "magaza.test"], ["port": 5173], ["name": "magaza.test", "password": "gizli-88"],
+                                     ["name": "magaza.test", "username": "ayse", "password": "gizli-88"]]
+        for a in good { XCTAssertNil(MCPServer.shareLoginMistake(a), "\(a)") }
+    }
+
     // MARK: - MCP: site ayarları
 
     func testMCPSiteSettings_ApplyAndClear() {
@@ -1233,6 +1268,12 @@ final class BRAMPPTests: XCTestCase {
                                            webServerName: "Apache",
                                            isAppPlatform: false, appRunning: false),
             .domainDisabled)
+    }
+
+    /// Kapatılan sitenin kaydı, yönetici parolası beklenirken etkin görünür. Adresi o sırada varsayılan siteyi yayınlardı.
+    func testShareBlock_RefusesASiteWhoseVHostFileIsGone() async {
+        let block = await TunnelManager.shareBlockReason(for: .php(name: "vhostu-yok.test"))
+        XCTAssertEqual(block, .domainDisabled)
     }
 
     /// Her şey yerindeyse engel YOK — PHP/statik alan adları uygulama süreci istemez.
@@ -2945,6 +2986,15 @@ final class BRAMPPTests: XCTestCase {
         let table = ["stuck.test": makeTunnel("stuck.test", pid: nil, state: .starting, startedAt: stale)]
         XCTAssertEqual(TunnelManager.deadCandidates(in: table, now: now, isAlive: { _ in true }),
                        ["stuck.test"])
+    }
+
+    /// Parola denetimi `startLimit`i aşabilir. Kayıt o sırada ölü sayılsaydı kuralı kalkar, süren başlatma siteyi parolasız açardı.
+    func testReconcile_PasswordedShareIsNotDeadWhileStarting() {
+        let now = Date()
+        var share = makeTunnel("magaza.test", pid: nil, state: .starting, startedAt: now.addingTimeInterval(-(TunnelManager.startLimit + 1)))
+        share.rule = ShareRule(domain: .php(name: "magaza.test"), user: "misafir", password: "gizli-88")
+        XCTAssertTrue(TunnelManager.deadCandidates(in: ["magaza.test": share], now: now, isAlive: { _ in true }).isEmpty)
+        XCTAssertEqual(TunnelManager.startConflict(existing: share, now: now), .inProgress, "yerine geçen çağrı parola istemiyorsa da aynısı olurdu")
     }
 
     /// Zaten `.failed` işaretli kayıt tekrar ölü ilan edilmez — yoksa her turda

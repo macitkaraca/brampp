@@ -606,6 +606,7 @@ final class MCPServer: ObservableObject {
         ]
         let startShareProperties: [String: Any] = [
             "name": property("string", "Paylaşılacak alan adı — 'port' verilmezse zorunlu"),
+            "username": property("string", "İsteğe bağlı: parolayla birlikte istenecek kullanıcı adı (1–64 ASCII karakter; boşluk, ':' ve '#' olmaz). Verilmezse '\(Localizer.shared.t("share.user"))'. Yalnızca 'password' ile birlikte verilir."),
             "password": property("string", "İsteğe bağlı: ziyaretçiden istenecek parola (4–64 ASCII karakter, boşluksuz). Verilmezse adresi bilen herkes girer. Port paylaşımında kullanılamaz. API'si kendi Authorization başlığını kullanan uygulamalar parolayla çalışmaz."),
             "port": property("integer", "Alan adı yerine YEREL BİR HTTP PORTU paylaş "
                              + "(ör. 5173 — npm run dev). Veritabanı/önbellek portları reddedilir.")
@@ -1709,15 +1710,31 @@ final class MCPServer: ObservableObject {
         + "dakikalar sürer. Durumu list_shares gösterir; yayımlanmadan adrese istek atmayın ve paylaşımı yeniden "
         + "başlatmayın, bekleme uzar.\n\n"
 
+    /// `start_share`in ad ve parola yanlışları. Yok sayılsalardı ("pass" gibi yanlış yazılmış bir ad da) site, isteyen
+    /// parolalı sanırken herkese açılırdı.
+    static func shareLoginMistake(_ arguments: [String: Any]) -> String? {
+        let known = ["name", "port", "username", "password"]
+        if let unknown = arguments.keys.sorted().first(where: { !known.contains($0) }) {
+            return "Bilinmeyen argüman: '\(unknown)'. Kabul edilenler: \(known.joined(separator: ", "))"
+        }
+        let user = arguments["username"] as? String, password = arguments["password"] as? String
+        if arguments["port"] != nil {
+            return user == nil && password == nil ? nil : "Port paylaşımında parola istenemez: önünde parolayı soracak bir web sunucusu yok. Alan adını paylaşın."
+        }
+        if let user {
+            guard ShareRule.isValidUser(user) else { return "'username' 1–64 ASCII karakter olmalı; boşluk, ':' ve '#' içeremez" }
+            guard password != nil else { return "'username' yalnızca 'password' ile birlikte verilir" }
+        }
+        return password.map(ShareRule.isValid) == false ? "'password' 4–64 ASCII karakter olmalı, boşluk içeremez" : nil
+    }
+
     private func toolStartShare(_ arguments: [String: Any]) async -> ToolOutcome {
         guard let manager = tunnelManager else { return .failure("TunnelManager hazır değil") }
+        if let mistake = Self.shareLoginMistake(arguments) { return .invalidParams(mistake) }
 
         // Alan adı yerine düz bir yerel port paylaşımı — BRAMPP'ta kayıtlı olmayan
         // bir geliştirme sunucusu (npm run dev gibi) için.
         if let port = arguments["port"] as? Int {
-            guard arguments["password"] == nil else {
-                return .failure("Port paylaşımında parola istenemez: önünde parolayı soracak bir web sunucusu yok. Alan adını paylaşın.")
-            }
             guard await manager.startPort(port) else {
                 switch manager.lastPortRefusal {
                 case .outOfRange:
@@ -1755,15 +1772,13 @@ final class MCPServer: ObservableObject {
         // Önkoşul denetimi TEK yerde: TunnelManager.start(). Burada ikinci bir kopya
         // tutmak, MCP yolundan gelen reddin konsola iz bırakmamasına yol açıyordu —
         // oysa paylaşım güvenlikle ilgili ve her denemesi görünür olmalı.
-        let password = arguments["password"] as? String
-        if let password {
-            guard ShareRule.isValid(password) else { return .invalidParams("'password' 4–64 ASCII karakter olmalı, boşluk içeremez") }
-            // Aynı parolayla yinelenen çağrı zararsızdır, açık adresi döndürür.
-            if let open = manager.tunnel(for: domain.name), open.isLive, open.rule?.password != password {
-                return .failure("'\(domain.name)' zaten paylaşılıyor. Parolayı eklemek ya da değiştirmek için önce stop_share ile kapatın.")
-            }
+        let password = arguments["password"] as? String, user = arguments["username"] as? String
+        // Aynı adla ve parolayla yinelenen çağrı zararsızdır, açık adresi döndürür.
+        if let password, let open = manager.tunnel(for: domain.name), open.isLive,
+           open.rule?.password != password || user != nil && open.rule?.user != user {
+            return .failure("'\(domain.name)' zaten paylaşılıyor. Kullanıcı adını ya da parolayı eklemek veya değiştirmek için önce stop_share ile kapatın.")
         }
-        guard await manager.start(domain: domain, password: password) else {
+        guard await manager.start(domain: domain, user: user, password: password) else {
             switch manager.lastBlock {
             case .domainDisabled:
                 return .failure("'\(domain.name)' devre dışı — vhost'u yok, paylaşılamaz. "
@@ -1780,6 +1795,8 @@ final class MCPServer: ObservableObject {
                 return .failure("'\(domain.name)' paylaşılmadı: sitenin kendi parolası var, paylaşım parolası onun yerine geçemez. password vermeden paylaşın; ziyaretçiye sitenin kendi parolası sorulur.")
             case .ownPassword(asksEveryone: false):
                 return .failure("'\(domain.name)' paylaşılmadı: sitenin kendi parola ayarı (çoğunlukla .htaccess'te) paylaşım parolasıyla çakışıyor; bu Mac'i muaf tutuyor ya da parola dosyası bu Mac'te yok. password vermeden PAYLAŞMAYIN: site herkese açık olabilir. Önce o ayarın kaldırılması gerekir.")
+            case .folderInUse(let other):
+                return .failure("'\(domain.name)' paylaşılmadı: '\(other)' aynı klasörü kullanıyor ve başka bir kullanıcı adı ya da parolayla paylaşılıyor. Aynı username ve password ile paylaşın ya da önce '\(other)' paylaşımını stop_share ile kapatın.")
             case .noAddress:
                 return .failure("'\(domain.name)' paylaşılmadı: Cloudflare adres vermedi. Art arda çok paylaşım açıldıysa birkaç dakika bekleyip yeniden deneyin.")
             case nil:
@@ -1791,7 +1808,7 @@ final class MCPServer: ObservableObject {
         }
         let rule = manager.tunnel(for: domain.name)?.rule
         return .text("'\(domain.name)' ARTIK HERKESE AÇIK: \(url)\n\n" + Self.dnsNote
-                     + (rule.map { "Ziyaretçi kullanıcı adı '\($0.user)' ve verdiğiniz parolayla girer. İşiniz bitince " }
+                     + (rule.map { "Ziyaretçi kullanıcı adı '\($0.user)' ve paylaşım açılırken belirlenen parolayla girer. İşiniz bitince " }
                         ?? "Bu adresi bilen herkes siteye erişebilir. İşiniz bitince ")
                      + "stop_share ile kapatın; uygulama kapanırken de otomatik kapanır.")
     }

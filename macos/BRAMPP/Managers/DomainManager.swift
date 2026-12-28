@@ -1085,7 +1085,8 @@ class DomainManager: BaseManager {
         //     eski hem yeni yapılandırmayı kaybedebilir.
         //     Devre dışı sitenin vhost'u yoktur ve yazılmaz: yazılsaydı site yayına dönerdi.
         let isReady = domain.isEnabled ? await createVHostConfigResult(for: newDomain) == .verified : true
-        guard isReady else {
+        // Paylaşım yukarıdaki beklemelerde yeniden açılmış olabilir: eski vhost silinince adresi varsayılan siteyi yayınlardı.
+        guard isReady, await stopShareBeforeVHostChange(oldName) else {
             // Yeni SSL üretildiyse temizle; taşınan klasörleri geri al
             if !caseOnly {
                 FileHelper.remove(PathConfig.sslDirPath(for: newName))
@@ -1433,8 +1434,9 @@ class DomainManager: BaseManager {
     private func stopMisplacedShares() async -> Bool {
         for t in tunnelManager.map({ Array($0.tunnels.values) }) ?? [] where !t.domainName.hasPrefix(":") {
             let d = domains.first { $0.name == t.domainName }
-            if d?.isEnabled == true, d.map(TunnelManager.origin) == t.origin,
-               t.rule == nil || t.rule?.domain.sitePath == d?.sitePath { continue }        // parola kuralı site klasörüne bağlıdır
+            // Kapatılan sitenin kaydı yönetici parolası beklenirken etkin görünür, vhost dosyası ise çoktan silinmiştir.
+            if let d, d.isEnabled, FileHelper.exists(d.vhostConfigPath), TunnelManager.origin(for: d) == t.origin,
+               t.rule == nil || t.rule?.domain.sitePath == d.sitePath { continue }        // parola kuralı site klasörüne bağlıdır
             guard await stopShareBeforeVHostChange(t.domainName) else {
                 log(key: "log.dom.shareStopFailedUpdate", args: [t.domainName], type: .error)
                 return false

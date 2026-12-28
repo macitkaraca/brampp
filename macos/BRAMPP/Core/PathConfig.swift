@@ -100,7 +100,8 @@ struct PathConfig {
 
     static func tunnelPid(domain: String) -> String { "\(tunnels)/\(domain).pid" }
     static func tunnelLog(domain: String) -> String { "\(tunnels)/\(domain).log" }
-    static func tunnelPassword(domain: String) -> String { "\(tunnels)/\(domain).htpasswd" }
+    /// Süreç numarası: ikinci bir BRAMPP kopyası, birincinin açık paylaşımının parola dosyasını ezip silerdi.
+    static func tunnelPassword(domain: String) -> String { "\(tunnels)/\(domain).\(ProcessInfo.processInfo.processIdentifier).htpasswd" }
 
     /// Tek bir KOŞUNUN hazırlık dizininin ADI — sürümün değil.
     ///

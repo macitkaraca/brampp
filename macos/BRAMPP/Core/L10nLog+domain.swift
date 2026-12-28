@@ -93,6 +93,9 @@ extension L10n {
         "log.tunnel.blockOwnPassword":
             ["tr": "❌ %@ paylaşılmadı — sitenin kendi parola ayarı paylaşım parolasıyla çakışıyor",
              "en": "❌ %@ was not shared — the site's own password setting conflicts with the share password"],
+        "log.tunnel.blockFolder":
+            ["tr": "❌ %@ paylaşılmadı — %@ aynı klasörü kullanıyor ve başka bir ad ya da parolayla paylaşılıyor",
+             "en": "❌ %@ was not shared — %@ uses the same folder and is shared with a different login"],
         "log.tunnel.blockPassword":
             ["tr": "❌ %@ paylaşılmadı — parola koruması devreye giremedi",
              "en": "❌ %@ was not shared — the password could not be put in place"],

@@ -49,6 +49,8 @@ struct VHostTemplates {
     /// - Parola dosyası site KLASÖRÜNE bağlanır: kendi .htaccess parolası olan alt klasör kendi parolasıyla açılır,
     ///   misafirinkiyle değil. `/`: vhost'a elle eklenmiş bir `Alias` site klasörünün dışındadır, doğru parolayla da 500
     ///   verirdi. Aynısı `<Proxy "*">` ile YAPILMAZ: `Require`ı olmayan her ters vekil sitesi 500 vermeye başlar.
+    ///   Bedeli: aynı klasördeki iki site ayrı parolayla paylaşılamaz (`ShareRule.clashes`). Klasörü başka bir sitenin
+    ///   içinde olan site de paylaşılıyorsa üstteki sitenin o alt klasörü onun parolasını ister; `Alias` da öyle.
     ///
     /// Apache parolayı uygulamaya iletmez; `RequestHeader` ile silmek PHP'de iç yönlendirmeyi de parolasız bırakırdı.
     static func shareRules(_ server: WebServer, _ rules: [ShareRule]) -> String {

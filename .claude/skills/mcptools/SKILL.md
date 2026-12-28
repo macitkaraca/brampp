@@ -209,7 +209,8 @@ Opens a Cloudflare Quick Tunnel for a domain and returns a **public**
 | --- | --- | --- |
 | `name` | string | Domain name — required unless you pass `port` |
 | `port` | integer | Share a plain local HTTP port instead of a domain, e.g. `5173` for a `npm run dev` server that has no BRAMPP domain |
-| `password` | string | Optional. Visitors must enter it; the reply gives the user name. 4–64 ASCII characters, no spaces. Not available with `port` |
+| `password` | string | Optional. Visitors must enter it together with the user name. 4–64 ASCII characters, no spaces. Not available with `port` |
+| `username` | string | Optional, only with `password`. The user name visitors must enter; without it BRAMPP picks one (`misafir`, or `guest` when BRAMPP is in English) and the reply names it. 1–64 ASCII characters, no spaces, `:` or `#` |
 
 **The address does not open at once.** Cloudflare still has to publish it in DNS: usually
 seconds, at busy hours minutes. `list_shares` shows when that has happened. Do not request
@@ -235,6 +236,7 @@ through this Mac, so they would be exempt too.
 
 Before calling it, say plainly what will become public and get a yes. Afterwards, give the
 user the address and remind them it stays open until `stop_share`, or until BRAMPP quits.
+If you set a password, give the user name with it: the browser asks for both.
 
 A site that is not currently serving cannot be shared, and the call is refused rather than
 handing back an address that returns nothing. The same applies to `port`: nothing listening

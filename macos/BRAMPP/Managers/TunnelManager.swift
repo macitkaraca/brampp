@@ -187,6 +187,8 @@ final class TunnelManager: BaseManager {
         /// Sitenin kendi parola ayarı paylaşım parolasıyla çakışıyor. `asksEveryone`: herkese soruyor, parolasız paylaşılsa
         /// da korunur. Değilse bu Mac'i muaf tutuyordur; tünel de bu Mac'ten bağlandığı için ziyaretçi de muaf olurdu.
         case ownPassword(asksEveryone: Bool)
+        /// Aynı klasördeki bu site başka bir ad ya da parolayla paylaşılıyor (`ShareRule.clashes`)
+        case folderInUse(String)
         /// Cloudflare adres vermedi (çoğu kez art arda çok paylaşım açıldığı için)
         case noAddress
 
@@ -197,13 +199,16 @@ final class TunnelManager: BaseManager {
             case .appDown:        return "log.tunnel.blockApp"
             case .passwordFailed: return "log.tunnel.blockPassword"
             case .ownPassword:    return "log.tunnel.blockOwnPassword"
+            case .folderInUse:    return "log.tunnel.blockFolder"
             case .noAddress:      return "log.tunnel.urlTimeout"
             }
         }
 
         var logArgs: [String] {
-            if case .webServerDown(let name) = self { return [name] }
-            return []
+            switch self {
+            case .webServerDown(let name), .folderInUse(let name): return [name]
+            default: return []
+            }
         }
     }
 
@@ -265,7 +270,8 @@ final class TunnelManager: BaseManager {
         // Web sunucusu kapalıysa uygulama durumunu sormaya gerek yok — hem gereksiz
         // kabuk çağrısı hem de zaten bildirilmeyecek bir bilgi.
         let appUp = (isApp && serverUp) ? await NativeProcessManager.isRunning(domain: domain) : false
-        return shareBlockReason(isEnabled: domain.isEnabled,
+        // Site kapatılırken kayıt, yönetici parolası beklendiği sürece etkin görünür ama vhost dosyası çoktan silinmiştir.
+        return shareBlockReason(isEnabled: domain.isEnabled && FileHelper.exists(domain.vhostConfigPath),
                                 webServerRunning: serverUp,
                                 webServerName: domain.webServer.displayName,
                                 isAppPlatform: isApp,
@@ -293,6 +299,8 @@ final class TunnelManager: BaseManager {
         case inProgress
         /// `.starting` kaydı `startLimit`i aştı: o akış çoktan
         /// bitmiş, kayıt takılı kalmış. Yeniden denemeden önce eski süreç kapatılır.
+        /// Parolalı paylaşım hariç (`deadCandidates` ile aynı neden): süren parola denetiminin yerine geçen çağrı
+        /// parola istemiyorsa site parolasız açılırdı.
         case stale
     }
 
@@ -301,7 +309,7 @@ final class TunnelManager: BaseManager {
         if existing.isLive { return .alreadyLive }
         // `.failed` kayıt yeniden denemeyi engellemez — zaten durdurulacak süreci yok.
         guard existing.state == .starting else { return nil }
-        return now.timeIntervalSince(existing.startedAt) > startLimit ? .stale : .inProgress
+        return existing.rule == nil && now.timeIntervalSince(existing.startedAt) > startLimit ? .stale : .inProgress
     }
 
     /// Parola kuralını web sunucusuna yazar — AppState, `DomainManager.applyShareRules`e bağlar.
@@ -355,9 +363,16 @@ final class TunnelManager: BaseManager {
         return .passwordFailed
     }
 
-    /// - Parameter password: `nil`: adresi bilen herkes girer.
+    /// Aynı klasördeki başka bir site, başka bilgilerle paylaşılıyor mu?
+    func folderBlock(_ rule: ShareRule) -> ShareBlock? {
+        tunnels.values.compactMap(\.rule).first(where: rule.clashes).map { .folderInUse($0.domain.name) }
+    }
+
+    /// - Parameters:
+    ///   - user: `nil`: "misafir". Parola verilmediyse kullanılmaz.
+    ///   - password: `nil`: adresi bilen herkes girer.
     @discardableResult
-    func start(domain: Domain, password: String? = nil) async -> Bool {
+    func start(domain: Domain, user: String? = nil, password: String? = nil) async -> Bool {
         lastBlock = nil         // önceki sitenin nedeni bunun nedeni gibi görünmesin
         guard Self.isCloudflaredInstalled else {
             log(key: "log.tunnel.notInstalled", type: .error)
@@ -404,9 +419,13 @@ final class TunnelManager: BaseManager {
         // Parola tünelden ÖNCE yürürlüğe girer. Parolasız paylaşımda da eşitlenir: eski kural kalmış olabilir.
         let failure: ShareBlock?
         if let password {
-            let rule = ShareRule(domain: domain, user: Localizer.shared.t("share.user"), password: password)
-            tunnels[domain.name]?.rule = rule
-            failure = await protect(rule)
+            let rule = ShareRule(domain: domain, user: user ?? Localizer.shared.t("share.user"), password: password)
+            if let block = folderBlock(rule) {
+                failure = block
+            } else {
+                tunnels[domain.name]?.rule = rule
+                failure = await protect(rule)
+            }
         } else {
             failure = await syncShareRules(domain.webServer) ? nil : .passwordFailed
         }
@@ -417,17 +436,18 @@ final class TunnelManager: BaseManager {
         if let failure {
             tunnels.removeValue(forKey: domain.name)
             await dropRule(domain)
-            log(key: failure.logKey, args: [domain.name], type: .error)
+            log(key: failure.logKey, args: [domain.name] + failure.logArgs, type: .error)
             lastBlock = failure
             return false
         }
         return await launch(domain.name, startedAt, Self.buildCommand(for: domain))
     }
 
-    /// Paylaşımı biten sitenin parola kuralını ve dosyasını kaldırır. Önce kural: dosyası silinmiş kural 500 verir.
+    /// Paylaşımı biten sitenin parola kuralını ve dosyasını kaldırır. Önce kural: dosyası silinmiş kural 500 verir. Kural
+    /// kalkmadıysa (başka bir vhost bozuk) dosyası da kalır; aynı klasördeki öbür paylaşım onu kullanıyor olabilir.
     /// Site bu arada yeniden parolayla açıldıysa ikisi de onundur, dokunulmaz.
     private func dropRule(_ domain: Domain) async {
-        _ = await syncShareRules(domain.webServer)
+        guard await syncShareRules(domain.webServer) else { return }
         if tunnels[domain.name]?.rule == nil { FileHelper.remove(PathConfig.tunnelPassword(domain: domain.name)) }
     }
 
@@ -451,20 +471,28 @@ final class TunnelManager: BaseManager {
             if let rule { await dropRule(rule.domain) }
             return false
         }
+        // Sahiplik kaydı: açılış toparlaması bu PID'e DOKUNMAZ, çıkış kapatması ise
+        // YALNIZCA bu kayıttakileri hedefler.
+        Self.rememberOwned(pid, key: key)
+        // Kabuk milisaniyeler sonra cloudflared'e dönüşür. Kayda daha önce girseydi o sırada gelen `reconcile` ya da `stop`
+        // onu tanımaz, kaydı ve parola kuralını kaldırır, tünel internette sahipsiz ve parolasız açık kalırdı.
+        for _ in 0..<250 where NativeProcessManager.isAlive(pid) {
+            if await ProcessControl.live.isCloudflared(pid) { break }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
         // Süreç doğarken iptal edildiyse `stop` onu göremedi: burada kapatılmazsa internete açık kalır.
         guard isCurrent(key, startedAt) else {
-            try? await Task.sleep(for: .milliseconds(300))      // kabuk henüz cloudflared'e dönüşmemiş olabilir
             _ = await Self.terminate(pid: pid)
+            Self.forgetOwned(pid)
             return false
         }
         _ = FileHelper.write("\(pid)", to: PathConfig.tunnelPid(domain: key))
         tunnels[key]?.pid = pid
-        // Sahiplik kaydı: açılış toparlaması bu PID'e DOKUNMAZ, çıkış kapatması ise
-        // YALNIZCA bu kayıttakileri hedefler.
-        Self.rememberOwned(pid, key: key)
+        // Ayar kilidi uzun sürdüyse kayıt bu arada ölü sayılmış olabilir; öyle kalırsa durdurma bu süreci görmez.
+        tunnels[key]?.state = .starting
 
         guard let url = await waitForURL(key, startedAt) else {
-            guard isCurrent(key, startedAt) else { return false }   // iptal edildi, hata değil
+            guard isCurrent(key, startedAt), !stopping.contains(key) else { return false }   // iptal edildi, hata değil
             await stop(domainName: key)
             log(key: "log.tunnel.urlTimeout", args: [key], type: .error)
             lastBlock = .noAddress
@@ -740,11 +768,16 @@ final class TunnelManager: BaseManager {
         return !control.isAlive(pid)
     }
 
+    /// Kapatılmakta olanlar: süreci ölmüş, kaydı henüz silinmemiş olabilir.
+    private var stopping: Set<String> = []
+
     /// - Returns: paylaşım GERÇEKTEN kapandıysa `true`. `false`, sürecin sinyalleri
     ///   atlattığı ve adresin hâlâ yayında olduğu anlamına gelir — çağıran, kaydın
     ///   yerine yenisini koymamalıdır (yoksa yayında olan sürecin tutamağı kaybolur).
     @discardableResult
     func stop(domainName: String) async -> Bool {
+        stopping.insert(domainName)
+        defer { stopping.remove(domainName) }
         let pidFile = PathConfig.tunnelPid(domain: domainName)
         var pid = tunnels[domainName]?.pid
         if pid == nil, let raw = FileHelper.readString(pidFile) {
@@ -832,7 +865,9 @@ final class TunnelManager: BaseManager {
                 // Henüz PID yazılmamış `.starting` kaydı: `start` akışı sürüyor olabilir.
                 // `startLimit`i aşmışsa o akış çoktan bitmiştir ve kayıt takılı kalmıştır —
                 // sonsuza kadar "başlatılıyor" göstermesin.
-                if now.timeIntervalSince(t.startedAt) > startLimit {
+                // Parolalı paylaşım hariç: parola denetimi daha uzun sürebilir. Ölü sayılırsa kuralı kalkar, süren
+                // başlatma da siteyi parolasız açardı.
+                if t.rule == nil, now.timeIntervalSince(t.startedAt) > startLimit {
                     dead.insert(name)
                 }
                 continue
