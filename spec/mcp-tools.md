@@ -1,6 +1,6 @@
 # MCP tool contract
 
-**Version 1.2**
+**Version 1.3**
 
 The tools an assistant sees. A build may implement a subset — a Linux build with no
 Homebrew equivalent for some service can omit it — but a tool that *is* present must
@@ -108,7 +108,7 @@ Defaults to **no access** — the only scope that does. These tools put a local 
 
 `start_share` returns as soon as the address is known. The address opens only once it is in DNS, and `list_shares` must say whether that has happened. Ask the zone's authoritative server first; a resolver asked too early remembers the missing name and hides the address after it appears.
 
-With `password`, the tunnel must not open until a request that looks as if it came through the tunnel is answered with 401, and the same request with the right password is not. If the site is already shared without a password, the call is refused. The password never appears in a log or a reply, and it must not reopen what is closed to tunnel visitors anyway, such as phpMyAdmin. A password that arrives as a number is converted, and any other wrong type is refused. An argument that is silently ignored would open the site without a password.
+With `password`, the tunnel must not open until a request that looks as if it came through the tunnel is answered with 401, and the same request with the right user name and password is not. `username` is optional; the reply always names the user name, because the browser asks for both. If the site is already shared without a password, the call is refused. It is also refused when the web server ties the password to the folder and another site in the same folder is shared with a different login: opening it would lock out that site's visitors. The refusal names that site. The password never appears in a log or a reply, and it must not reopen what is closed to tunnel visitors anyway, such as phpMyAdmin. A password that arrives as a number is converted. Any other wrong type is refused, and so is an argument the tool does not know, such as `pass`: silently ignoring one would open the site without a password.
 
 ## What a refusal must say
 

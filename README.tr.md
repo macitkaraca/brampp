@@ -117,7 +117,7 @@ Sınırları baştan bilmek bir akşamınızı kurtarır:
 - **Kurulum sihirbazı** — Apache portları, PHP-FPM, mkcert CA, localhost SSL, MariaDB root erişimi ve phpMyAdmin'i adım adım yapılandırır. Tek bir config dosyasına dokunmadan `https://localhost`.
 - **Yedekleme** — alan adları, ayarlar, vhost'lar, SSL sertifikaları ve php.ini'ler tek tıkla; eksik yedek asla sessizce geri yüklenmez.
 - **PHP profilleyici** — Xdebug'ın profil kipini `php.ini` elle düzenlenmeden yönetir, cachegrind çıktılarını tek klasörde toplar ve listeler. Siz istemedikçe yalnızca `XDEBUG_TRIGGER` taşıyan istekler ölçülür.
-- **Siteyi geçici olarak paylaşın** — tek tıkla Cloudflare Quick Tunnel açılır ve herkese açık bir `trycloudflare.com` adresi döner; müşteriye göstermek ya da telefondan açmak için, isterseniz parolayla. Cloudflare hesabı gerekmez; BRAMPP kapanınca tüneller kapanır.
+- **Siteyi geçici olarak paylaşın** — tek tıkla Cloudflare Quick Tunnel açılır ve herkese açık bir `trycloudflare.com` adresi döner; müşteriye göstermek ya da telefondan açmak için, isterseniz sizin belirlediğiniz kullanıcı adı ve parolayla. Cloudflare hesabı gerekmez; BRAMPP kapanınca tüneller kapanır.
 - **Yapay zekâ araçları için MCP sunucusu** — yerleşik [Model Context Protocol](https://modelcontextprotocol.io) uç noktası (yalnızca 127.0.0.1, varsayılan kapalı). Claude, Codex ve arkadaşları **alan bazlı izinlerin** arkasındaki **25 araca** erişir; yaptıkları her değişiklik BRAMPP penceresine anında yansır. → [ayrıntılar](#bramppi-yapay-zekâ-araçlarından-kullanmak-mcp)
 - **Menü çubuğu** — tüm stack menü çubuğunuzda. Türkçe & İngilizce arayüz, çalışırken değiştirilebilir.
 
@@ -333,7 +333,7 @@ Bir yapılandırma dosyası ya da `AGENTS.md` değiştirilmeden önce mevcut dos
 | Araç | Ne yapar | Erişim |
 | --- | --- | --- |
 | `list_shares` | Şu anda açık olan Cloudflare tünellerini ve herkese açık adreslerini listeler | okuma |
-| `start_share` | Bir alan adı için Cloudflare Quick Tunnel açar ve **herkese açık** bir `trycloudflare.com` adresi döndürür; istenirse parolayla | yazma |
+| `start_share` | Bir alan adı için Cloudflare Quick Tunnel açar ve **herkese açık** bir `trycloudflare.com` adresi döndürür; istenirse kullanıcı adı ve parolayla | yazma |
 | `stop_share` | Tüneli kapatır; herkese açık adres anında ölür | yazma |
 
 Varsayılanı **İzin yok** olan tek alan paylaşımdır. Bu araçlar yalnızca sizin
