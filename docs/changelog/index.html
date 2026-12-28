@@ -613,6 +613,35 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
+<section id="v209">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">28 December 2026</span>
+      <h2>2.09</h2>
+      <p class="lede">When you share a site, both the user name and the password are now yours to choose, and the sharing window has a new layout. Pressing Esc while a share was opening still put the site on the internet; that is fixed. Update if you share your sites.</p>
+    </div>
+
+    <h3 class="sub-h">Added</h3>
+    <ul class="bullets">
+      <li><b>You choose the user name of a shared site too.</b> Only the password could be changed before; the name was always "guest". The browser asks for both, and a visitor who did not know the name typed the password into the name box and could not get in.</li>
+      <li><b>The sharing window has a new layout.</b> It is wider, the address stays on one line and the DNS answers line up. The user name and password have a line each and can be copied one by one or together with the address. The window for sharing a port looks the same.</li>
+      <li><b>AI assistants can set the user name as well.</b> After updating, press <b>Remove Skill</b> and then <b>Install Skill</b> under Settings → MCP; that is where the assistant learns about it.</li>
+    </ul>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>Pressing Esc while a share was opening still put the site on the internet.</b> The window closed, but the tunnel went on opening in the background. Sharing a port did the same. Esc now stops the share, as Cancel does.</li>
+      <li><b>In very rare cases BRAMPP could lose track of a tunnel it had just opened.</b> When a status check fell into the milliseconds in which the tunnel started, the window said that Cloudflare gave no address, while the site stayed on the internet without a password, even if you had set one; quitting BRAMPP did not close it either. To be sure, search for <code>cloudflared</code> in Activity Monitor while none of your shares is open. If it is there and is not a Cloudflare tunnel you set up yourself, end it or restart the Mac.</li>
+      <li><b>A site that asks for a password could open without it if the web server hung.</b> The server had to hang for more than 45 seconds just as the share was starting. The site no longer opens until the password is in place.</li>
+      <li><b>Sharing a site while it was being disabled could publish a different page.</b> While the administrator password was awaited, the site's file was already gone; if the web server reloaded in that time, for example because the site was shared with a password, the address showed the default site. Renaming a site could do the same. Such a site is no longer shared.</li>
+      <li><b>When two Apache sites that use the same folder were shared with different passwords, visitors of the first could not get in.</b> Apache ties the password to the folder, not to the site. The second share is now refused, and the window names the site it conflicts with. With the same user name and password, both can be shared.</li>
+      <li><b>If an AI assistant sent the password under the wrong name, the site opened without one.</b> Writing <code>pass</code> instead of <code>password</code> was silently ignored. An unknown option is now refused.</li>
+      <li><b>The sharing windows could show the wrong reason.</b> A share stopped from somewhere else was reported as "Cloudflare gave no address" or "Nothing is listening on that port". An old warning also stayed on screen during a new attempt.</li>
+      <li><b>While cloudflared was being installed, the button said "Opening the tunnel…".</b> It now says that it is being installed.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v208">
   <div class="wrap">
     <div class="shead">

@@ -613,6 +613,35 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
+<section id="v209">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">28 Aralık 2026</span>
+      <h2>2.09</h2>
+      <p class="lede">Bir siteyi paylaşırken kullanıcı adını da parolayı da artık siz belirliyorsunuz, paylaşım penceresi de yeniden düzenlendi. Paylaşım açılırken Esc'e basılınca sitenin yine de internete açılması düzeldi. Sitelerinizi paylaşıyorsanız güncelleyin.</p>
+    </div>
+
+    <h3 class="sub-h">Eklendi</h3>
+    <ul class="bullets">
+      <li><b>Paylaşırken kullanıcı adını da siz belirliyorsunuz.</b> Eskiden yalnızca parola değiştirilebiliyordu, ad hep "misafir"di. Tarayıcı ikisini birden soruyor; adı bilmeyen ziyaretçi parolayı ad kutusuna yazıp giremiyordu.</li>
+      <li><b>Paylaşım penceresi yeniden düzenlendi.</b> Pencere daha geniş, adres tek satırda duruyor, DNS yanıtları hizalı. Kullanıcı adı ve parola alt alta; tek tek ya da adresle birlikte kopyalanıyor. Port paylaşma penceresi de aynı düzende.</li>
+      <li><b>Yapay zekâ yardımcıları da kullanıcı adı verebiliyor.</b> Güncelledikten sonra Ayarlar → MCP'de <b>Beceriyi Kaldır</b>'a, ardından <b>Beceriyi Kur</b>'a basın; yardımcı yeni seçeneği oradan öğreniyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>Paylaşım açılırken Esc'e basılınca site yine de internete açılıyordu.</b> Pencere kapanıyor, tünel arkada açılmayı sürdürüyordu. Port paylaşırken de aynısı oluyordu. Esc artık İptal gibi paylaşımı durduruyor.</li>
+      <li><b>Açılan bir tünel, çok seyrek de olsa BRAMPP'ın gözünden kaçabiliyordu.</b> Durum denetimi tam tünelin açıldığı milisaniyelere denk gelirse pencere "Cloudflare adres vermedi" diyor, site ise parola istemiş olsanız bile internette parolasız açık kalıyordu; BRAMPP'ı kapatmak da onu kapatmıyordu. Emin olmak isterseniz hiçbir paylaşımınız açık değilken Etkinlik Monitörü'nde <code>cloudflared</code> arayın. Listede varsa ve kendi kurduğunuz başka bir Cloudflare tüneli değilse sonlandırın ya da Mac'i yeniden başlatın.</li>
+      <li><b>Parola istenen bir site, web sunucusu donarsa parolasız açılabiliyordu.</b> Bunun için sunucunun tam paylaşım başlarken 45 saniyeden uzun donması gerekiyordu. Artık parola devreye girmeden site açılmıyor.</li>
+      <li><b>Kapatılmakta olan bir site paylaşılınca adres başka bir sayfayı yayınlayabiliyordu.</b> Yönetici parolası beklenirken sitenin dosyası çoktan silinmiş oluyor; web sunucusu o sırada yeniden yüklenirse, örneğin site parolayla paylaşıldığında, adres varsayılan siteyi gösteriyordu. Ad değiştirirken de aynısı olabiliyordu. Böyle bir site artık paylaşılmıyor.</li>
+      <li><b>Aynı klasörü kullanan iki Apache sitesi farklı parolalarla paylaşılınca ilkinin ziyaretçisi giremiyordu.</b> Apache parolayı siteye değil klasöre bağlıyor. Artık ikinci paylaşım açılmıyor ve pencere hangi siteyle çakıştığını yazıyor. Aynı kullanıcı adı ve parolayla ikisi de paylaşılabiliyor.</li>
+      <li><b>Yapay zekâ yardımcısı parolayı yanlış adla gönderirse site parolasız açılıyordu.</b> <code>password</code> yerine <code>pass</code> yazılması sessizce yok sayılıyordu. Tanınmayan bir seçenek artık reddediliyor.</li>
+      <li><b>Paylaşım pencereleri yanlış neden gösterebiliyordu.</b> Başka bir yerden durdurulan paylaşım için "Cloudflare adres vermedi" ya da "Bu portu dinleyen bir şey yok" yazıyordu. Eski uyarı, yeni bir deneme sırasında da ekranda kalıyordu.</li>
+      <li><b>cloudflared kurulurken düğmede "Tünel açılıyor…" yazıyordu.</b> Artık kurulduğu yazıyor.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v208">
   <div class="wrap">
     <div class="shead">
