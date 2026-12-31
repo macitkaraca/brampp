@@ -5,6 +5,46 @@
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
+<section id="v210">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">31 Aralık 2026</span>
+      <h2>2.10</h2>
+      <p class="lede">Unutulan paylaşım açık kalmasın diye süre seçebiliyorsunuz, menü çubuğu simgesi de paylaşımı gösteriyor. Ayarında hata olan Apache ya da Nginx artık yeniden başlatılmıyor, siteler açık kalıyor. PHP 8.6 eklendi; localhost ve phpMyAdmin artık PHP 8.5 ile çalışıyor.</p>
+    </div>
+
+    <h3 class="sub-h">Eklendi</h3>
+    <ul class="bullets">
+      <li><b>Paylaşımın ne kadar açık kalacağını seçebiliyorsunuz.</b> 1, 4, 8 ya da 24 saat sonra site kendiliğinden internetten çekiliyor, on dakika kala bildirim geliyor. Süreyi paylaşım sürerken de değiştirebilirsiniz, adres aynı kalır. Varsayılanı süresiz; son seçiminiz hatırlanıyor.</li>
+      <li><b>Paylaşım açıkken menü çubuğu simgesi bunu gösteriyor.</b> Simgenin yanında yayın dalgaları beliriyor, pencereyi açmadan fark ediyorsunuz. Bağlantı kendiliğinden koparsa dalgalar hemen kayboluyor ve bildirim geliyor.</li>
+      <li><b>PHP 8.6 eklendi.</b> Öbür sürümlerin yanında çalışır, her site kendi sürümünü seçer. Xdebug 8.6'yı henüz desteklemiyor.</li>
+      <li><b>Yapay zekâ yardımcıları paylaşıma süre verebiliyor.</b> Güncelledikten sonra Ayarlar → MCP'de <b>Beceriyi Kaldır</b>'a, ardından <b>Beceriyi Kur</b>'a basın; yardımcı yeni seçeneği oradan öğreniyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>phpMyAdmin ve Adminer büyük SQL dosyalarını yükleyemiyordu.</b> Homebrew'un PHP'siyle 2 MB'ı geçen dosya reddediliyor, sayfa çoğu zaman nedenini de söylemiyordu; uzun süren içe aktarma ise beş dakikada yarıda kesiliyordu. Artık 2 GB'a kadar dosya yükleniyor, içe aktarma bir saate kadar sürebiliyor. Bu sınırlar yalnızca iki araçta geçerli: php.ini dosyanız ve siteleriniz aynı kalıyor.</li>
+      <li><b>Ayarında hata olan Apache ya da Nginx yeniden başlatılınca bütün siteler kapanıyordu.</b> Yeniden başlatma sunucuyu önce durduruyor, hatalı satır yüzünden sunucu geri açılamıyordu. Artık ayar önce denetleniyor. Hatalıysa çalışan sunucuya dokunulmuyor; hangi dosyanın hangi satırında ne olduğu pencerede yazıyor. Port değiştirirken de başka bir programın kullandığı port reddediliyor, sunucunun kabul etmediği ayar geri alınıyor.</li>
+      <li><b>Başlamayan bir servisin nedeni yalnızca konsolda yazıyordu.</b> Bir servisi başlatamaz, durduramaz ya da yeniden başlatamazsanız nedeni artık pencerede çıkıyor; portu başka bir program tutuyorsa adı da yazıyor. Tümünü Başlat'ta nedenler konsolda kalıyor.</li>
+      <li><b>Nginx yeni ayarı açamadığında konsol yine "yüklendi" yazıyordu.</b> Nginx eski ayarla çalışmayı sürdürüyordu. Artık nedeni yazıyor.</li>
+      <li><b>Tümünü Başlat'tan hemen sonra Tümünü Durdur'a basınca servisler açık kalabiliyordu.</b> Başlamakta olanlar atlanıyordu; artık son istek geçerli. Bir siteyi kaydedip hemen Apache'yi yeniden başlatmak da siteleri iki kez kapatmıyor.</li>
+      <li><b>BRAMPP çökerse ya da zorla kapatılırsa paylaşılan site internette kalıyordu.</b> BRAMPP yeniden açılana kadar adres çalışmayı sürdürüyordu. Artık hemen kapanıyor.</li>
+      <li><b>Kapalı bir site açılırken paylaşılınca adres başka bir sayfayı gösterebiliyordu.</b> Yönetici parolası beklenirken web sunucusu siteyi henüz bilmiyordu. Site artık parola sorulmadan önce yükleniyor; sunucu sitenin son ayarını yükleyemediyse paylaşım açılmıyor. Kapattığınız site de parolayı beklemeden yayından kalkıyor.</li>
+      <li><b>Paylaşım penceresi gibi bir pencere açıkken Oturumu Kapat ve Yeniden Başlat engelleniyordu.</b> BRAMPP artık oturum kapatmayı durdurmuyor. Kurulum ya da yükseltme sürerken yine bekletir.</li>
+      <li><b>Homebrew'un artık kurmadığı sürümler hâlâ öneriliyordu.</b> PHP 8.1 ve Node.js 20 gibi sürümler artık kurulacaklar listesinde ve sürüm seçicilerde görünmüyor. Kurulu olanlar duruyor.</li>
+      <li><b>Claude Desktop bağlanamazken Ayarlar → MCP yine "kayıtlı" diyordu.</b> Bağlantı Node.js ile kuruluyor; Node.js açılmıyorsa artık bunu ve ne yapacağınızı yazıyor.</li>
+      <li><b>Yapay zekâ yardımcısının oluşturduğu site, kurulu olmayan bir sürümle açılabiliyordu.</b> Node.js, Python ve .NET sitelerinde artık kurulu olan sürüm seçiliyor.</li>
+      <li><b>Kurulamayan bir PHP eklentisinin nedeni boş kalabiliyordu.</b> Eklenti o PHP sürümünü desteklemiyorsa konsolda artık bu yazıyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Değişti</h3>
+    <ul class="bullets">
+      <li><b>localhost, phpMyAdmin ve Adminer artık PHP 8.5 ile çalışıyor.</b> Kurulum sihirbazı 8.5 kuruyor, yeni sitede 8.5 seçili geliyor; sitenin sürümünü yine siz seçiyorsunuz. Mevcut sitelerinizin sürümü değişmiyor. 8.5 kurulu değilse kurulu olanların en yenisi kullanılıyor. Ayarlar'daki "Varsayılan PHP sürümü" bu yüzden kaldırıldı.</li>
+      <li><b>2.10 ilk açılışında birkaç ayar dosyasını güncelliyor.</b> localhost, phpMyAdmin ve Adminer'in dosyalarında PHP portu değişiyor. İki aracın yükleme sınırları için PHP 8.5'in <code>conf.d</code> klasörüne <code>brampp.ini</code>, Nginx kullanıyorsanız <code>nginx.conf</code>'a iki satır ekleniyor; PHP 8.5 bir kez yeniden yükleniyor. Sitelerin dosyalarına dokunulmuyor.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v209">
   <div class="wrap">
     <div class="shead">

@@ -5,6 +5,46 @@
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
+<section id="v210">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">31 December 2026</span>
+      <h2>2.10</h2>
+      <p class="lede">You can choose how long a share stays online, so a forgotten one closes by itself, and the menu bar icon shows while something is shared. Apache or Nginx with a mistake in its configuration is no longer restarted, so your sites stay up. PHP 8.6 is here, and localhost and phpMyAdmin now run on PHP 8.5.</p>
+    </div>
+
+    <h3 class="sub-h">Added</h3>
+    <ul class="bullets">
+      <li><b>You can choose how long a share stays online.</b> After 1, 4, 8 or 24 hours the site leaves the internet by itself, with a notification ten minutes before. You can change the time while the share is open, and the address stays the same. The default is no limit; your last choice is remembered.</li>
+      <li><b>The menu bar icon shows while something is shared.</b> Radio waves appear beside it, so you notice without opening the window. If the connection breaks by itself, the waves disappear at once and you get a notification.</li>
+      <li><b>PHP 8.6.</b> It runs beside the other versions, and every site picks its own. Xdebug does not support 8.6 yet.</li>
+      <li><b>AI assistants can set a time limit on a share.</b> After updating, press <b>Remove Skill</b> and then <b>Install Skill</b> under Settings → MCP; that is where the assistant learns about it.</li>
+    </ul>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>phpMyAdmin and Adminer could not upload large SQL files.</b> With the PHP that Homebrew installs, a file over 2 MB was refused, usually without a word of explanation, and a long import was cut off after five minutes. Files of up to 2 GB now upload, and an import may run for up to an hour. These limits apply to the two tools only: your php.ini file and your sites stay as they are.</li>
+      <li><b>Restarting Apache or Nginx with a mistake in its configuration took every site down.</b> A restart stops the server first, and the broken line kept it from coming back. The configuration is now checked first. If it is broken, the running server is left alone and a window shows the file, the line and the reason. When you change ports, a port that another program uses is refused, and settings the server does not accept are restored.</li>
+      <li><b>The reason why a service did not start was shown in the console only.</b> When one service cannot be started, stopped or restarted, a window now says why, and names the program if another one holds the port. With Start All the reasons stay in the console.</li>
+      <li><b>When Nginx could not open its new configuration, the console still said "reloaded".</b> Nginx kept running with the old one. The console now shows the reason.</li>
+      <li><b>Pressing Stop All right after Start All could leave services running.</b> Those still starting were skipped; the last request now counts. Saving a site and restarting Apache at once no longer takes the sites down twice.</li>
+      <li><b>If BRAMPP crashed or was force-quit, a shared site stayed on the internet.</b> The address kept working until BRAMPP was opened again. It now closes at once.</li>
+      <li><b>Sharing a site while it was being enabled could show a different page.</b> While the administrator password was awaited, the web server did not know the site yet. The site is now loaded before the password is asked for, and a share does not open if the server could not load the site's latest settings. A site you disable also goes offline without waiting for the password.</li>
+      <li><b>Log Out and Restart were blocked while a window such as the sharing window was open.</b> BRAMPP no longer holds them up. It still does while something is being installed or upgraded.</li>
+      <li><b>Versions that Homebrew no longer installs were still offered.</b> Versions such as PHP 8.1 and Node.js 20 no longer appear among the packages to install or in the version pickers. Installed ones stay.</li>
+      <li><b>Settings → MCP still said "registered" when Claude Desktop could not connect.</b> The connection runs on Node.js; if Node.js does not start, the row now says so and tells you what to do.</li>
+      <li><b>A site created by an AI assistant could use a version that is not installed.</b> Node.js, Python and .NET sites now get an installed one.</li>
+      <li><b>The reason why a PHP extension could not be installed was sometimes empty.</b> If the extension does not support that PHP version, the console now says so.</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b>localhost, phpMyAdmin and Adminer now run on PHP 8.5.</b> The setup wizard installs 8.5, and a new site starts with 8.5 selected; you still choose the version of each site. Your existing sites keep theirs. If 8.5 is not installed, the newest installed version is used. The "Default PHP version" setting is gone for that reason.</li>
+      <li><b>On its first start 2.10 updates a few configuration files.</b> In the files of localhost, phpMyAdmin and Adminer the PHP port changes. For the upload limits of the two tools <code>brampp.ini</code> is added to the <code>conf.d</code> folder of PHP 8.5 and, if you use Nginx, two lines to <code>nginx.conf</code>; PHP 8.5 reloads once. The files of your sites are not touched.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v209">
   <div class="wrap">
     <div class="shead">
