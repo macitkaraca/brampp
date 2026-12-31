@@ -626,7 +626,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
         <tbody>
           <tr><th scope="row">Apache <code>httpd</code></th><td>Homebrew current</td><td>Ports, vhosts, modules, per-domain document roots, graceful reloads</td></tr>
           <tr><th scope="row">Nginx</th><td>Homebrew current</td><td>Server blocks, per-domain SSL, reverse proxies to app servers</td></tr>
-          <tr><th scope="row">PHP-FPM</th><td>8.1 – 8.5, side by side</td><td>A pool per version; a domain picks its own version without touching the others</td></tr>
+          <tr><th scope="row">PHP-FPM</th><td>8.2 – 8.6, side by side</td><td>A pool per version; a domain picks its own version without touching the others</td></tr>
           <tr><th scope="row">MariaDB / MySQL</th><td>Homebrew current</td><td>Start/stop, root access, <code>my.cnf</code> editing, dump and restore</td></tr>
           <tr><th scope="row">PostgreSQL</th><td>Several majors</td><td>The running instance is detected, not guessed — no wrong-port surprises</td></tr>
           <tr><th scope="row">Redis</th><td>Homebrew current</td><td>Start/stop, <code>redis.conf</code>, and a live stats panel built into the app</td></tr>
@@ -648,7 +648,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <p class="lede">Name it, pick a platform, done. Behind that single step BRAMPP writes a virtual host, adds the <code>/etc/hosts</code> entry, creates the site folder, generates a starter project and issues an SSL certificate.</p>
     </div>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🐘</span><h3>PHP</h3><p>Pick the PHP version <i>per domain</i>. A legacy project stays on 8.1 while the new one runs 8.4, and neither knows the other exists.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🐘</span><h3>PHP</h3><p>Pick the PHP version <i>per domain</i>. A legacy project stays on 8.2 while the new one runs 8.6, and neither knows the other exists.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🟩</span><h3>Node.js</h3><p>Express, Next.js or anything that listens on a port. BRAMPP puts a reverse proxy in front and supervises the process.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django and Flask templates, each with its own virtual environment, created the first time the app starts.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🟪</span><h3>ASP.NET Core</h3><p>Kestrel behind Apache or Nginx, with the proxy headers set correctly so the app sees the real scheme and host.</p></div>
@@ -683,7 +683,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <li><b>Export</b> with <code>mysqldump --single-transaction --routines --triggers</code> — a consistent snapshot that does not lock InnoDB tables, keeping stored routines and triggers.</li>
       <li><b>Import</b> a <code>.sql</code> file into a target database, creating it first if it does not exist.</li>
       <li><b>A partial dump is never left behind.</b> If an export fails the incomplete file is deleted — a corrupt backup is worse than no backup, because you only discover it when you need it.</li>
-      <li><b>Web clients</b> — phpMyAdmin and Adminer install from inside the app if you want them. Both answer only this Mac's browser, even while a site is shared.</li>
+      <li><b>Web clients</b> — phpMyAdmin and Adminer install from inside the app if you want them. They take SQL files of up to 2 GB without touching php.ini. Both answer only this Mac's browser, even while a site is shared.</li>
       <li><b>Config editors</b> for <code>my.cnf</code>, <code>postgresql.conf</code> and <code>redis.conf</code>, with a backup written before every save.</li>
     </ul>
     <h3 class="sub-h">Redis, with numbers</h3>
@@ -719,9 +719,9 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Setup wizard</h3><p>Apache ports, PHP-FPM, the mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin — configured in order, installing only what you approve, reporting every step in the console. An existing MariaDB root password is never removed without asking.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Logs in the app</h3><p>Apache, PHP-FPM and per-domain access and error logs, readable without hunting through <code>/opt/homebrew/var/log</code>.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🗃️</span><h3>Honest backups</h3><p>One click backs up domains, settings, vhosts, SSL certificates and php.ini files. Incomplete backups are detected and flagged — never silently restored as though they were whole.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Menu bar</h3><p>The stack in your menu bar: start and stop services, open the main window, launch at login, crash notifications. Turkish and English, switchable while running.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Menu bar</h3><p>The stack in your menu bar: start and stop services, open the main window, launch at login, crash notifications. The icon shows while a site is shared. Turkish and English, switchable while running.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP server</h3><p>A local Model Context Protocol endpoint with 25 tools behind per-area permissions, off by default. Details on the <a href="../mcp/">MCP page</a>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📡</span><h3>Share a site, temporarily</h3><p>One click opens a Cloudflare Quick Tunnel and hands you a public <code>trycloudflare.com</code> address — for showing a client, or for opening the site on your phone. No Cloudflare account. You can ask visitors for a user name and password you choose. The address and its QR code appear at once, and the window shows when it starts opening. Every tunnel closes when BRAMPP quits.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">📡</span><h3>Share a site, temporarily</h3><p>One click opens a Cloudflare Quick Tunnel and hands you a public <code>trycloudflare.com</code> address — for showing a client, or for opening the site on your phone. No Cloudflare account. You can ask visitors for a user name and password you choose. The address and its QR code appear at once, and the window shows when it starts opening. Pick a time and the share closes by itself, with a notice ten minutes before. Every tunnel closes when BRAMPP quits, even if it crashes.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">⏱️</span><h3>PHP profiler</h3><p>Drives Xdebug's profile mode without editing <code>php.ini</code> by hand, collects the cachegrind output in one folder and lists it. Trigger mode is the default — profiling every request costs hundreds of megabytes in minutes and a visibly slower site, so only requests you mark get measured.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔄</span><h3>Update check</h3><p>BRAMPP asks GitHub whether a newer release exists and tells you. It does not install anything behind your back.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🍏</span><h3>Native arm64, end to end</h3><p>The app is a native Apple Silicon binary on macOS 14+, and so is everything it manages — <code>httpd</code>, <code>php-fpm</code>, <code>mariadbd</code> and <code>redis-server</code> all come from Homebrew's arm64 bottles. No Rosetta, no emulation layer, at any level.</p></div>

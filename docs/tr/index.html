@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BRAMPP — Homebrew üzerine kurulu macOS geliştirme platformu</title>
 <meta name="google-site-verification" content="Dr_pnPKU4C_cQ7uToJkgdmhoa7GJ_3wBqu1x2vewY8c">
-<meta name="description" content="macOS için Homebrew üzerine kurulu geliştirme platformu. Apache, Nginx, PHP 8.1-8.5, Node.js, Python, ASP.NET Core, MariaDB, PostgreSQL ve Redis tek bir native uygulamadan — yerel alan adları, otomatik HTTPS, geçici herkese açık paylaşım. Ücretsiz, MIT.">
+<meta name="description" content="macOS için Homebrew üzerine kurulu geliştirme platformu. Apache, Nginx, PHP 8.2-8.6, Node.js, Python, ASP.NET Core, MariaDB, PostgreSQL ve Redis tek bir native uygulamadan — yerel alan adları, otomatik HTTPS, geçici herkese açık paylaşım. Ücretsiz, MIT.">
 <link rel="icon" type="image/png" href="../assets/icon-256.png">
 <link rel="canonical" href="https://macitkaraca.github.io/brampp/tr/">
 <link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/">
@@ -18,7 +18,7 @@
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:site_name" content="BRAMPP">
 <meta property="og:title" content="BRAMPP — Homebrew üzerine kurulu macOS geliştirme platformu">
-<meta property="og:description" content="macOS için Homebrew üzerine kurulu geliştirme platformu. Apache, Nginx, PHP 8.1-8.5, Node.js, Python, ASP.NET Core, MariaDB, PostgreSQL ve Redis tek bir native uygulamadan — yerel alan adları, otomatik HTTPS, geçici herkese açık paylaşım. Ücretsiz, MIT.">
+<meta property="og:description" content="macOS için Homebrew üzerine kurulu geliştirme platformu. Apache, Nginx, PHP 8.2-8.6, Node.js, Python, ASP.NET Core, MariaDB, PostgreSQL ve Redis tek bir native uygulamadan — yerel alan adları, otomatik HTTPS, geçici herkese açık paylaşım. Ücretsiz, MIT.">
 <meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-cover.png">
 <meta property="og:url" content="https://macitkaraca.github.io/brampp/tr/">
 <meta property="og:image:width" content="1200">
@@ -63,7 +63,7 @@
     "Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL ve Redis'i Homebrew üzerinden başlat/durdur",
     "Yerel alan adı oluşturma: vhost, /etc/hosts kaydı ve örnek proje",
     "mkcert ile otomatik yerel HTTPS (yerel CA + alan adı başına sertifika)",
-    "PHP 8.1–8.5 yan yana, alan adı başına sabitlenebilir",
+    "PHP 8.2–8.6 yan yana, alan adı başına sabitlenebilir",
     "Node.js, Python (FastAPI/Django/Flask) ve ASP.NET Core uygulama süpervizörü",
     "Veritabanı yönetimi: MariaDB ve PostgreSQL oluştur, sil, yedekle, geri yükle",
     "phpMyAdmin ve Adminer kurulumu",
@@ -136,7 +136,7 @@
       "name": "Hangi PHP sürümleri destekleniyor?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "PHP 8.1, 8.2, 8.3, 8.4 ve 8.5 yan yana — her alan adı kendi sürümünü sabitleyebilir; eklenti yöneticisi de sürüm başına çalışır."
+        "text": "PHP 8.2, 8.3, 8.4, 8.5 ve 8.6 yan yana — her alan adı kendi sürümünü sabitleyebilir; eklenti yöneticisi de sürüm başına çalışır."
       }
     },
     {
@@ -766,7 +766,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       <p class="lede">Altısı burada. Her biri, yoksa gece bir'de bir yapılandırma dosyasında elle yapacağınız bir iş — tam liste özellikler sayfasında.</p>
     </div>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">⚙️</span><h3>Servis kontrolü</h3><p>Apache, Nginx, PHP-FPM 8.1–8.5, MariaDB, PostgreSQL ve Redis'i başlatın, durdurun, yeniden başlatın. Port kontrollü canlı durum, çökme bildirimleri, son çalışan servisleri açılışta başlatma.</p></div>
+      <div class="card"><span class="ico" aria-hidden="true">⚙️</span><h3>Servis kontrolü</h3><p>Apache, Nginx, PHP-FPM 8.2–8.6, MariaDB, PostgreSQL ve Redis'i başlatın, durdurun, yeniden başlatın. Port kontrollü canlı durum, çökme bildirimleri, son çalışan servisleri açılışta başlatma.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🌐</span><h3>Yerel alan adları</h3><p>Saniyeler içinde <code>projem.test</code>: vhost, <code>/etc/hosts</code> kaydı, site klasörü ve örnek proje sizin için oluşturulur. Alan adı başına Apache ya da Nginx.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🚀</span><h3>Her platform, tek uygulama</h3><p>Alan adı başına sürümüyle PHP, Node.js, Python (venv ile FastAPI, Django, Flask), ASP.NET Core, statik siteler ve history-mode yönlendirmeli SPA'lar.</p></div>
       <div class="card"><span class="ico" aria-hidden="true">🔒</span><h3>Gerçek yerel HTTPS</h3><p>Tek tıkla mkcert entegrasyonu: yerel sertifika otoritesi, alan adı başına sertifika ve HTTP→HTTPS yönlendirme. Yeşil kilit, artık evinizde.</p></div>
@@ -800,7 +800,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       </figure>
       <figure>
         <div class="frame"><img src="../assets/tr/phpExtensions.webp" alt="BRAMPP PHP Eklentileri sekmesi — sürüm başına eklenti yöneticisi" width="1500" height="953" loading="lazy"></div>
-        <figcaption><span class="n">04 — PHP Eklentileri</span><b>PHP sürümü başına 26 seçilmiş eklenti.</b> xdebug, redis, imagick ve arkadaşları; tek tıkla aç/kapat, PECL kurulumu ve <code>php.ini</code> hızlı ayarları — 8.1'den 8.5'e, her sürüm için ayrı ayrı.</figcaption>
+        <figcaption><span class="n">04 — PHP Eklentileri</span><b>PHP sürümü başına 26 seçilmiş eklenti.</b> xdebug, redis, imagick ve arkadaşları; tek tıkla aç/kapat, PECL kurulumu ve <code>php.ini</code> hızlı ayarları — 8.2'den 8.6'ya, her sürüm için ayrı ayrı.</figcaption>
       </figure>
       <figure>
         <div class="frame"><img src="../assets/tr/logs.webp" alt="BRAMPP Günlükler sekmesi — birleşik canlı günlük görüntüleyici" width="1500" height="953" loading="lazy"></div>
@@ -867,7 +867,7 @@ pre code{white-space:pre;overflow-wrap:normal}
       <details><summary>Uygulama imzalı ve noter onaylı mı?</summary><p>Evet. Yayın sürümleri Developer ID Application sertifikasıyla imzalanır ve Apple noter onayından geçer; bilet hem DMG'ye hem uygulamaya zımbalanır, böylece ilk açılışta internet olmasa bile doğrulanır. <code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code> komutu <code>source=Notarized Developer ID</code> demeli. Proje tümüyle açık kaynaktır; dilerseniz kendiniz derleyin.</p></details>
       <details><summary>Şifremi ne için soruyor?</summary><p><code>/etc/hosts</code> düzenlemeleri (<code>127.0.0.1 projem.test</code> ve <code>::1 projem.test</code> satırlarını eklemek ya da kaldırmak) ve bir günlük dosyasını temizlemek için; parola tam o anda sorulur. Homebrew'un kendisini kurmak da parola ister. Yerel sertifika otoritesine güvenirken macOS bir kez kendi hesabınızın parolasını sorar; bu yönetici parolası değildir.</p></details>
       <details><summary>BRAMPP Node.js / Python / ASP.NET uygulamamı çalıştırabilir mi?</summary><p>Evet — her uygulama, bağımlılığı olmayan bir süpervizör altında otomatik yeniden başlatma ve birleşik günlüklerle çalışır; önünde ters vekil (reverse proxy) olarak Apache ya da Nginx durur (WebSocket, SSE, HTTP/2 ve gRPC seçenekleri dahil). Uygulamanızdan önce otomatik başlayacak servis bağımlılıkları da tanımlayabilirsiniz (örneğin MariaDB + Redis).</p></details>
-      <details><summary>Hangi PHP sürümleri destekleniyor?</summary><p>PHP 8.1, 8.2, 8.3, 8.4 ve 8.5 yan yana — her alan adı kendi sürümünü sabitleyebilir; eklenti yöneticisi de sürüm başına çalışır.</p></details>
+      <details><summary>Hangi PHP sürümleri destekleniyor?</summary><p>PHP 8.2, 8.3, 8.4, 8.5 ve 8.6 yan yana — her alan adı kendi sürümünü sabitleyebilir; eklenti yöneticisi de sürüm başına çalışır.</p></details>
       <details><summary>Hangi Mac'lerde çalışır?</summary><p>Yalnızca Apple Silicon. Dağıtılan sürüm yerel bir <code>arm64</code> ikilisidir ve macOS 14 (Sonoma) veya üstünü gerektirir — Intel Mac'ler desteklenmez. Homebrew prefix'i (<code>/opt/homebrew</code>) otomatik algılanır.</p></details>
       <details><summary>Claude gibi yapay zekâ araçları BRAMPP'i kullanabilir mi?</summary><p>Evet — yerleşik MCP sunucusunu açtığınızda (Ayarlar → MCP) MCP destekleyen her istemci 25 araca kavuşur: alan adı listeleme/oluşturma/güncelleme, uygulama sunucusu başlat/durdur, servis durumu, kurma ve başlat/durdur/yeniden başlat, BRAMPP ve alan adı loglarını okuma, veritabanı listeleme/oluşturma, tabloları listeleme ve inceleme, SQL (varsayılanı salt okunur), mysqldump/pg_dump ile yedekleme ve geri yükleme, site paylaşımı (varsayılanı kapalı). Alan bazlı izinlerle (Alan Adları, Servisler, Veritabanları, Loglar, Paylaşım) her alana <i>izin yok</i>, <i>okuma</i> ya da <i>okuma + yazma</i> verilir — izin vermediğiniz araçlar istemcide hiç görünmez. Yalnızca <code>127.0.0.1</code> üzerinden dinler ve varsayılan olarak kapalıdır.</p></details>
       <details><summary>Nasıl kaldırırım?</summary><p>BRAMPP'ten çıkın, uygulamayı silin ve <code>~/Library/Application Support/BRAMPP</code> klasörünü kaldırın. Yedekleriniz de o klasördedir (MariaDB güncellenmeden önce alınanlar dahil); saklamak istiyorsanız önce taşıyın. Homebrew servisleriniz ve site klasörleriniz olduğu gibi kalır.</p></details>

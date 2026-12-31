@@ -105,19 +105,19 @@ Being clear about the edges saves you an evening:
 
 ## Features
 
-- **Service control** — start/stop/restart Apache, Nginx, PHP-FPM (8.1–8.5), MariaDB, PostgreSQL (multi-version), Redis and more. Live status with port checks, crash notifications, auto-start of last-running services.
+- **Service control** — start/stop/restart Apache, Nginx, PHP-FPM (8.2–8.6), MariaDB, PostgreSQL (multi-version), Redis and more. Live status with port checks, crash notifications, auto-start of last-running services. Before Apache or Nginx is restarted its configuration is checked; a syntax error no longer takes every site down.
 - **Upgrades you can see coming** — **Check versions** on the Services tab refreshes Homebrew's package list and puts the new version next to each service. Nothing is upgraded until you have seen which packages change and which services restart. MariaDB is backed up first and its tables are adapted afterwards (`mariadb-upgrade`). If the upgrade would leave another package unable to start because they share a library, that package is added to the list.
 - **Local domains** — create `myproject.test` in seconds: virtual host, `/etc/hosts` entry, site folder and sample project generated automatically. Apache *or* Nginx per domain.
 - **Settings per site** — HTTP/2, the largest upload, PHP memory and running time, error display, browser cache and folder listings, each for one site without touching the others. Hidden files such as `.env` and `.git` do not open in a browser.
 - **Every stack, one app** — PHP (per-domain PHP version), Node.js, Python (FastAPI/Django/Flask + venv), ASP.NET Core, static sites & SPAs (history-mode fallback included).
 - **Real HTTPS locally** — one-click [mkcert](https://github.com/FiloSottile/mkcert) integration: local CA, per-domain certificates, HTTP→HTTPS redirect. The green padlock, at home.
-- **Databases without the CLI** — create/drop databases, dump & restore (single-transaction for PostgreSQL), phpMyAdmin / Adminer installers, `my.cnf` / `postgresql.conf` / `redis.conf` editors with safe writes.
+- **Databases without the CLI** — create/drop databases, dump & restore (single-transaction for PostgreSQL), phpMyAdmin / Adminer installers (SQL uploads of up to 2 GB), `my.cnf` / `postgresql.conf` / `redis.conf` editors with safe writes.
 - **PHP extension manager** — 26 curated extensions (xdebug, redis, imagick…), toggle on/off, PECL install, `php.ini` quick settings.
 - **Process manager for app servers** — Node/Python/.NET apps run under a zero-dependency supervisor: auto-restart, combined logs, safe stop that never kills a process it doesn't own.
 - **Setup wizard** — checks and configures Apache ports, PHP-FPM, mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin. From zero to `https://localhost` without touching a config file.
 - **Backups** — one click backs up domains, settings, vhosts, SSL certs and php.ini files; partial backups are detected and never silently restored.
 - **PHP profiler** — drives Xdebug's profile mode without hand-editing `php.ini`, collects the cachegrind output in one folder and lists it. Only requests carrying `XDEBUG_TRIGGER` are measured unless you ask for all of them.
-- **Share a site temporarily** — one click opens a Cloudflare Quick Tunnel and returns a public `trycloudflare.com` address, for showing a client or opening the site on a phone, behind a user name and password of your choice if you want. No Cloudflare account; every tunnel closes when BRAMPP quits.
+- **Share a site temporarily** — one click opens a Cloudflare Quick Tunnel and returns a public `trycloudflare.com` address, for showing a client or opening the site on a phone, behind a user name and password of your choice if you want. Set how long it stays online, and the menu bar icon shows while anything is shared. No Cloudflare account; every tunnel closes when BRAMPP quits, even if it crashes.
 - **MCP server for AI tools** — a built-in [Model Context Protocol](https://modelcontextprotocol.io) endpoint (127.0.0.1 only, off by default). Claude, Codex and friends get **25 tools** behind **per-scope permissions** — and every change they make appears in the BRAMPP window instantly. → [details](#using-brampp-from-ai-tools-mcp)
 - **Menu bar app** — the whole stack lives in your menu bar. Turkish & English UI, live-switchable.
 
@@ -302,10 +302,10 @@ Before a configuration file or `AGENTS.md` is changed, the existing file is copi
 | Tool | What it does | Access |
 | --- | --- | --- |
 | `service_status` | Status of every service (id, name, state, port, version) | read |
-| `start_service` | Starts a brew service (`httpd`, `nginx`, `mariadb`, `php@8.3`, `redis`…) | write |
+| `start_service` | Starts a brew service (`httpd`, `nginx`, `mariadb`, `php@8.5`, `redis`…). Apache or Nginx with a broken configuration is refused, with the reason | write |
 | `stop_service` | Stops a brew service | write |
 | `install_service` | Installs a service from BRAMPP's catalogue through Homebrew. An arbitrary formula name is refused | write |
-| `restart_service` | Restarts a service to apply a config change (expect a short outage) | write |
+| `restart_service` | Restarts a service to apply a config change (expect a short outage). Apache or Nginx with a broken configuration keeps running and the reason comes back | write |
 
 **Databases**
 
@@ -331,7 +331,7 @@ Before a configuration file or `AGENTS.md` is changed, the existing file is copi
 | Tool | What it does | Access |
 | --- | --- | --- |
 | `list_shares` | Lists the Cloudflare tunnels open right now, with their public addresses | read |
-| `start_share` | Opens a Cloudflare Quick Tunnel for a domain and returns a **public** `trycloudflare.com` address, optionally behind a user name and password | write |
+| `start_share` | Opens a Cloudflare Quick Tunnel for a domain and returns a **public** `trycloudflare.com` address, optionally behind a user name and password, and for a limited time | write |
 | `stop_share` | Closes the tunnel; the public address dies immediately | write |
 
 Sharing is the one scope that defaults to **no access**. Its tools take a site that was

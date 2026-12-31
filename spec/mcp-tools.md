@@ -1,6 +1,6 @@
 # MCP tool contract
 
-**Version 1.3**
+**Version 1.4**
 
 The tools an assistant sees. A build may implement a subset — a Linux build with no
 Homebrew equivalent for some service can omit it — but a tool that *is* present must
@@ -54,6 +54,8 @@ Site settings follow three rules:
 | `restart_service` | write, destructive |
 
 Starting and stopping must verify that the process on the port is the one being managed. Killing whatever holds a port is not acceptable.
+
+Before a web server is started or restarted its configuration must be checked. A restart stops the running server first, so with a broken file no site would come back: the server is left alone and the reply carries the server's own error line. A package that its source no longer installs is refused, and the refusal says so.
 
 ### Databases
 
@@ -109,6 +111,8 @@ Defaults to **no access** — the only scope that does. These tools put a local 
 `start_share` returns as soon as the address is known. The address opens only once it is in DNS, and `list_shares` must say whether that has happened. Ask the zone's authoritative server first; a resolver asked too early remembers the missing name and hides the address after it appears.
 
 With `password`, the tunnel must not open until a request that looks as if it came through the tunnel is answered with 401, and the same request with the right user name and password is not. `username` is optional; the reply always names the user name, because the browser asks for both. If the site is already shared without a password, the call is refused. It is also refused when the web server ties the password to the folder and another site in the same folder is shared with a different login: opening it would lock out that site's visitors. The refusal names that site. The password never appears in a log or a reply, and it must not reopen what is closed to tunnel visitors anyway, such as phpMyAdmin. A password that arrives as a number is converted. Any other wrong type is refused, and so is an argument the tool does not know, such as `pass`: silently ignoring one would open the site without a password.
+
+With `minutes` (1–1440) the share closes by itself. On a share that is already open the time restarts from now, and `list_shares` says when it will close. A share is refused while the web server has not loaded the site's latest settings, because the address would show a different site. A tunnel must never outlive the application, not even when it crashes.
 
 ## What a refusal must say
 
