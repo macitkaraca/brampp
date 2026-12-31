@@ -86,7 +86,7 @@
       <li><b>Oluşturma ve silme.</b> MariaDB ve PostgreSQL veritabanlarını Veritabanı sekmesinden oluşturur ve silersiniz.</li>
       <li><b><code>.sql</code> yedeği alma.</b> BRAMPP <code>mysqldump</code> ve <code>pg_dump</code> kullanır. MariaDB yedeğinde saklı yordamlar ve tetikleyiciler de bulunur. Yedek yarıda kalırsa eksik dosya silinir.</li>
       <li><b><code>.sql</code> dosyasından geri yükleme.</b> Veritabanı yoksa BRAMPP onu oluşturur.</li>
-      <li><b>phpMyAdmin ve Adminer</b> uygulamadan kurulur. phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar SQL dosyası alır; bir saate kadar süren içe aktarma yarıda kesilmez. <code>php.ini</code> dosyanız aynı kalır. İkisi de yalnızca bu Mac'in tarayıcısında açılır, bir site paylaşılırken bile.</li>
+      <li><b>phpMyAdmin ve Adminer</b> uygulamadan kurulur. 2 GB'a kadar SQL dosyası alırlar; bir saate kadar süren içe aktarma yarıda kesilmez. <code>php.ini</code> dosyanız aynı kalır. İkisi de yalnızca bu Mac'in tarayıcısında açılır, bir site paylaşılırken bile.</li>
       <li><b>Ayar değiştirme.</b> MariaDB, PostgreSQL ve Redis ayarlarını uygulamadan değiştirirsiniz. MariaDB'nin değerleri ayrı bir dosyaya yazılır, <code>my.cnf</code> dosyanız aynı kalır. BRAMPP, <code>postgresql.conf</code> ve <code>redis.conf</code> dosyalarını değiştirmeden önce kopyalarını alır.</li>
       <li><b>Redis'in canlı değerleri:</b> çalışma süresi, bağlı istemciler, bellek, komut sayısı, isabet oranı ve her veritabanındaki anahtar sayısı.</li>
     </ul>
@@ -107,7 +107,7 @@
       <li><b>Port paylaşma.</b> BRAMPP'te alan adı olmayan bir geliştirme sunucusu için Alan Adları sekmesinde <b>Port paylaş</b>'a basıp portunu yazın, örneğin 5173. Portta süre sınırı vardır, parola yoktur. MariaDB, PostgreSQL, Redis, Memcached ve MongoDB'nin varsayılan portları reddedilir.</li>
       <li><b>Açmadan önce denetim.</b> Site devre dışıysa ya da web sunucusu veya uygulaması çalışmıyorsa BRAMPP onu paylaşmaz.</li>
     </ul>
-    <p class="para">BRAMPP'ten çıkınca bütün paylaşımlar kapanır, BRAMPP çökse bile. Sonraki paylaşım yeni bir adres alır. Cloudflare bu tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez.</p>
+    <p class="para">BRAMPP'ten çıkınca bütün paylaşımlar kapanır, BRAMPP çökse bile. Mac uzun süre uyursa ya da ağ kesilirse Cloudflare adresi siler; BRAMPP o paylaşımı kapatır ve bildirim gönderir. Sonraki paylaşım yeni bir adres alır. Cloudflare bu tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez.</p>
   </div>
 </section>
 
@@ -122,7 +122,7 @@
       <li>Ayarında hata olan Apache ya da Nginx yeniden başlatılmaz, siteleriniz açık kalır.</li>
       <li>Bir servis başlatılamaz, durdurulamaz ya da yeniden başlatılamazsa nedeni pencerede yazar.</li>
       <li>PHP 8.6, öbür sürümlerin yanında kullanılabilir.</li>
-      <li>phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar SQL dosyası alır.</li>
+      <li>phpMyAdmin 2 GB'a kadar SQL dosyası alır; 2.11'den beri Adminer de alır.</li>
       <li><code>localhost</code>, phpMyAdmin ve Adminer PHP 8.5 ile çalışır.</li>
     </ul>
     <p class="para">Bu sürümde ve öncekilerde değişenlerin tamamı <a href="{{UP}}changelog/#v210">değişiklik günlüğündedir</a>.</p>

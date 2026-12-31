@@ -5,6 +5,29 @@
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
+<section id="v211">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 Ocak 2027</span>
+      <h2>2.11</h2>
+      <p class="lede">Mac'inizde kendi Cloudflare ayar dosyanız varsa paylaşım, seçtiğiniz site yerine o dosyadaki siteyi yayınlayabiliyordu; Mac uyuyunca kapanan paylaşım da açık görünüyordu. İkisi de düzeldi. Adminer'e artık boş parolayla girebiliyor, 2 GB'a kadar SQL dosyası yükleyebiliyorsunuz. Site paylaşıyorsanız güncelleyin.</p>
+    </div>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>Kendi Cloudflare ayarınız varsa paylaşım başka bir siteyi yayınlayabiliyordu.</b> Kendi tüneliniz için yazılmış bir <code>~/.cloudflared/config.yml</code> dosyanız varsa paylaşım adresi, seçtiğiniz site yerine o dosyadaki siteyi ya da yalnızca bir hata sayfasını gösterebiliyordu. Port paylaşırken de aynısı olabiliyordu. BRAMPP'in paylaşımları artık bu dosyayı okumuyor. Dosyanız ve kendi tünelleriniz olduğu gibi kalıyor.</li>
+      <li><b>Mac uyuyunca kapanan paylaşım açık görünüyordu.</b> Mac uzun süre uyuduğunda ya da ağ kesildiğinde Cloudflare paylaşımın adresini siliyor. BRAMPP bunu fark etmiyordu: adres açılmazken paylaşım saatlerce açık görünüyordu. Artık paylaşım kapanıyor ve bildirim geliyor; yeniden paylaşınca yeni bir adres alırsınız. Birkaç dakikalık kesintilerde adres aynı kalır.</li>
+      <li><b>Adminer'e parolası olmayan bir hesapla girilemiyordu.</b> Veritabanı sekmesinde yazan bilgiler (root, boş parola) bu yüzden işe yaramıyordu. Artık bu Mac'teki MySQL/MariaDB ve PostgreSQL'e boş parolayla giriliyor. Boş parola yalnızca <code>localhost/adminer</code> adresinde geçiyor: tarayıcınızda açık olan başka bir web sayfası veritabanına giremesin diye.</li>
+      <li><b>Adminer yaklaşık 1 GB'tan büyük SQL dosyalarını içe aktaramıyordu.</b> Artık 2 GB'a kadar dosya alıyor. İçe aktarırken dosya boyutunun yaklaşık iki katı kadar bellek kullanıyor, çok sayıda küçük komuttan oluşan dosyalarda da yavaşlıyor. Çok büyük dosyalarda phpMyAdmin daha hızlıdır ve az bellek ister.</li>
+    </ul>
+
+    <h3 class="sub-h">Değişti</h3>
+    <ul class="bullets">
+      <li><b>2.11 ilk açılışında Adminer'in ayarlarını güncelliyor.</b> PHP 8.5'in <code>conf.d</code> klasöründeki <code>brampp.ini</code> dosyası yeni sınırla baştan yazılıyor, PHP 8.5 bir kez yeniden yükleniyor. Adminer kuruluysa klasörüne küçük bir dosya ekleniyor: <code>adminer-plugins/brampp.php</code>. Boş parolayla girişi bu dosya sağlıyor. Sitelerin dosyalarına dokunulmuyor.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v210">
   <div class="wrap">
     <div class="shead">

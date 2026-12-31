@@ -25,7 +25,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BRAMPP: three rack units switched on, a local site running over HTTPS">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP Changelog: What Changed in Each Release","description":"Every BRAMPP release with what it added, changed and fixed: share time limits, PHP 8.6, large SQL uploads in phpMyAdmin, the MCP server and more.","inLanguage":"en","datePublished":"2026-08-10","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/changelog/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP Changelog: What Changed in Each Release","description":"Every BRAMPP release with what it added, changed and fixed: share time limits, PHP 8.6, large SQL uploads in phpMyAdmin, the MCP server and more.","inLanguage":"en","datePublished":"2026-08-10","dateModified":"2027-01-01","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/changelog/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/"},{"@type":"ListItem","position":2,"name":"Changelog","item":"https://macitkaraca.github.io/brampp/changelog/"}]}</script>
 <style>
 :root{
@@ -314,7 +314,30 @@ html{scroll-behavior:auto}
   <h1>What changed, release by release</h1>
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
-<nav class="wrap" aria-label="Jump to a version"><p class="ver"><a href="#v210">2.10</a><a href="#v209">2.09</a><a href="#v208">2.08</a><a href="#v207">2.07</a><a href="#v206">2.06</a><a href="#v205">2.05</a><a href="#v204">2.04</a><a href="#v203">2.03</a><a href="#v202">2.02</a><a href="#v201">2.01</a><a href="#v20">2.0</a><a href="#v19">1.9</a><a href="#v18">1.8</a><a href="#v17">1.7</a><a href="#v16">1.6</a><a href="#v15">1.5</a><a href="#v14">1.4</a><a href="#v13">1.3</a><a href="#v12">1.2</a></p></nav>
+<nav class="wrap" aria-label="Jump to a version"><p class="ver"><a href="#v211">2.11</a><a href="#v210">2.10</a><a href="#v209">2.09</a><a href="#v208">2.08</a><a href="#v207">2.07</a><a href="#v206">2.06</a><a href="#v205">2.05</a><a href="#v204">2.04</a><a href="#v203">2.03</a><a href="#v202">2.02</a><a href="#v201">2.01</a><a href="#v20">2.0</a><a href="#v19">1.9</a><a href="#v18">1.8</a><a href="#v17">1.7</a><a href="#v16">1.6</a><a href="#v15">1.5</a><a href="#v14">1.4</a><a href="#v13">1.3</a><a href="#v12">1.2</a></p></nav>
+
+<section id="v211">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 January 2027</span>
+      <h2>2.11</h2>
+      <p class="lede">If your Mac had a Cloudflare configuration file of your own, a share could publish the site in that file instead of the one you chose, and a share that had ended while the Mac slept still looked open. Both are fixed. Adminer now lets you log in with an empty password and takes SQL files of up to 2 GB. Update if you share sites.</p>
+    </div>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>With a Cloudflare configuration of your own, a share could publish a different site.</b> If you had a <code>~/.cloudflared/config.yml</code> file written for a tunnel of your own, the shared address could show the site in that file, or only an error page, instead of the site you chose. Sharing a port could do the same. BRAMPP's shares no longer read that file. The file and your own tunnels stay as they are.</li>
+      <li><b>A share that had ended while the Mac slept still looked open.</b> When the Mac sleeps for long or the network is down, Cloudflare removes the address of the share. BRAMPP did not notice: the share looked open for hours although the address no longer worked. The share now closes and you get a notification; share the site again to get a new address. After an interruption of a few minutes the address stays the same.</li>
+      <li><b>Adminer refused an account without a password.</b> The login shown on the Database tab (root, empty password) therefore did not work. You can now log in with an empty password to MySQL/MariaDB and PostgreSQL on this Mac. The empty password works only at <code>localhost/adminer</code>, so that another web page open in your browser cannot get into the database.</li>
+      <li><b>Adminer could not import SQL files larger than about 1 GB.</b> It now takes files of up to 2 GB. While importing it uses memory of about twice the file size, and it gets slow with files made of very many small statements. For very large files phpMyAdmin is faster and needs little memory.</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b>On its first start 2.11 updates the settings of Adminer.</b> The file <code>brampp.ini</code> in the <code>conf.d</code> folder of PHP 8.5 is rewritten with the new limit, and PHP 8.5 reloads once. If Adminer is installed, one small file is added to its folder: <code>adminer-plugins/brampp.php</code>. It is what allows the empty password. The files of your sites are not touched.</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v210">
   <div class="wrap">

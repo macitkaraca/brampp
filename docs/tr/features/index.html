@@ -25,7 +25,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP özellikleri: Mac'te Apache, PHP, veritabanı, HTTPS","description":"BRAMPP'in tüm özellikleri: sürüm ve portlarıyla Homebrew servisleri, HTTPS'li yerel alan adları, her siteye ayrı PHP, veritabanları, paylaşım ve MCP.","inLanguage":"tr","datePublished":"2026-08-08","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/features/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP özellikleri: Mac'te Apache, PHP, veritabanı, HTTPS","description":"BRAMPP'in tüm özellikleri: sürüm ve portlarıyla Homebrew servisleri, HTTPS'li yerel alan adları, her siteye ayrı PHP, veritabanları, paylaşım ve MCP.","inLanguage":"tr","datePublished":"2026-08-08","dateModified":"2027-01-01","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/features/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"Özellikler","item":"https://macitkaraca.github.io/brampp/tr/features/"}]}</script>
 <style>
 :root{
@@ -313,7 +313,7 @@ html{scroll-behavior:auto}
   <span class="eyebrow">Özellikler</span>
   <h1>BRAMPP Mac'inizde neleri yönetir</h1>
   <p class="lede">BRAMPP; Apache, Nginx, PHP (8.2-8.6), MariaDB, PostgreSQL ve Redis'i Homebrew üzerinden kuran, başlatan ve güncelleyen ücretsiz bir Mac uygulamasıdır. HTTPS'li yerel alan adları oluşturur, her siteye kendi PHP sürümünü verir, Node.js, Python ve ASP.NET Core uygulamalarını çalıştırır, veritabanlarını yedekler ve sitenizi geçici bir Cloudflare adresiyle paylaşır.</p>
-  <p class="meta"><time datetime="2026-12-31">Son güncelleme: 31 Aralık 2026</time></p>
+  <p class="meta"><time datetime="2027-01-01">Son güncelleme: 1 Ocak 2027</time></p>
 </div>
 
 <nav class="wrap" aria-label="Bu sayfada"><p class="ver"><a href="#services">Servisler</a><a href="#domains">Alan adları</a><a href="#https">HTTPS</a><a href="#databases">Veritabanları</a><a href="#sharing">Paylaşım</a><a href="#whats-new">2.10 ile gelenler</a><a href="#tooling">Öbür araçlar</a></p></nav>
@@ -397,7 +397,7 @@ html{scroll-behavior:auto}
       <li><b>Oluşturma ve silme.</b> MariaDB ve PostgreSQL veritabanlarını Veritabanı sekmesinden oluşturur ve silersiniz.</li>
       <li><b><code>.sql</code> yedeği alma.</b> BRAMPP <code>mysqldump</code> ve <code>pg_dump</code> kullanır. MariaDB yedeğinde saklı yordamlar ve tetikleyiciler de bulunur. Yedek yarıda kalırsa eksik dosya silinir.</li>
       <li><b><code>.sql</code> dosyasından geri yükleme.</b> Veritabanı yoksa BRAMPP onu oluşturur.</li>
-      <li><b>phpMyAdmin ve Adminer</b> uygulamadan kurulur. phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar SQL dosyası alır; bir saate kadar süren içe aktarma yarıda kesilmez. <code>php.ini</code> dosyanız aynı kalır. İkisi de yalnızca bu Mac'in tarayıcısında açılır, bir site paylaşılırken bile.</li>
+      <li><b>phpMyAdmin ve Adminer</b> uygulamadan kurulur. 2 GB'a kadar SQL dosyası alırlar; bir saate kadar süren içe aktarma yarıda kesilmez. <code>php.ini</code> dosyanız aynı kalır. İkisi de yalnızca bu Mac'in tarayıcısında açılır, bir site paylaşılırken bile.</li>
       <li><b>Ayar değiştirme.</b> MariaDB, PostgreSQL ve Redis ayarlarını uygulamadan değiştirirsiniz. MariaDB'nin değerleri ayrı bir dosyaya yazılır, <code>my.cnf</code> dosyanız aynı kalır. BRAMPP, <code>postgresql.conf</code> ve <code>redis.conf</code> dosyalarını değiştirmeden önce kopyalarını alır.</li>
       <li><b>Redis'in canlı değerleri:</b> çalışma süresi, bağlı istemciler, bellek, komut sayısı, isabet oranı ve her veritabanındaki anahtar sayısı.</li>
     </ul>
@@ -418,7 +418,7 @@ html{scroll-behavior:auto}
       <li><b>Port paylaşma.</b> BRAMPP'te alan adı olmayan bir geliştirme sunucusu için Alan Adları sekmesinde <b>Port paylaş</b>'a basıp portunu yazın, örneğin 5173. Portta süre sınırı vardır, parola yoktur. MariaDB, PostgreSQL, Redis, Memcached ve MongoDB'nin varsayılan portları reddedilir.</li>
       <li><b>Açmadan önce denetim.</b> Site devre dışıysa ya da web sunucusu veya uygulaması çalışmıyorsa BRAMPP onu paylaşmaz.</li>
     </ul>
-    <p class="para">BRAMPP'ten çıkınca bütün paylaşımlar kapanır, BRAMPP çökse bile. Sonraki paylaşım yeni bir adres alır. Cloudflare bu tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez.</p>
+    <p class="para">BRAMPP'ten çıkınca bütün paylaşımlar kapanır, BRAMPP çökse bile. Mac uzun süre uyursa ya da ağ kesilirse Cloudflare adresi siler; BRAMPP o paylaşımı kapatır ve bildirim gönderir. Sonraki paylaşım yeni bir adres alır. Cloudflare bu tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez.</p>
   </div>
 </section>
 
@@ -433,7 +433,7 @@ html{scroll-behavior:auto}
       <li>Ayarında hata olan Apache ya da Nginx yeniden başlatılmaz, siteleriniz açık kalır.</li>
       <li>Bir servis başlatılamaz, durdurulamaz ya da yeniden başlatılamazsa nedeni pencerede yazar.</li>
       <li>PHP 8.6, öbür sürümlerin yanında kullanılabilir.</li>
-      <li>phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar SQL dosyası alır.</li>
+      <li>phpMyAdmin 2 GB'a kadar SQL dosyası alır; 2.11'den beri Adminer de alır.</li>
       <li><code>localhost</code>, phpMyAdmin ve Adminer PHP 8.5 ile çalışır.</li>
     </ul>
     <p class="para">Bu sürümde ve öncekilerde değişenlerin tamamı <a href="../../tr/changelog/#v210">değişiklik günlüğündedir</a>.</p>

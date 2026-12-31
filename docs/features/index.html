@@ -25,7 +25,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BRAMPP: three rack units switched on, a local site running over HTTPS">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP features: Apache, PHP, databases, HTTPS on a Mac","description":"Everything BRAMPP does: Homebrew services with versions and ports, local HTTPS domains, a PHP version per site, databases, sharing and an MCP server.","inLanguage":"en","datePublished":"2026-08-08","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/features/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP features: Apache, PHP, databases, HTTPS on a Mac","description":"Everything BRAMPP does: Homebrew services with versions and ports, local HTTPS domains, a PHP version per site, databases, sharing and an MCP server.","inLanguage":"en","datePublished":"2026-08-08","dateModified":"2027-01-01","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/features/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://macitkaraca.github.io/brampp/features/"}]}</script>
 <style>
 :root{
@@ -313,7 +313,7 @@ html{scroll-behavior:auto}
   <span class="eyebrow">Features</span>
   <h1>What BRAMPP manages on your Mac</h1>
   <p class="lede">BRAMPP is a free Mac app that installs, starts and upgrades Apache, Nginx, PHP 8.2 to 8.6, MariaDB, PostgreSQL and Redis through Homebrew. It creates local domains with trusted HTTPS, gives each site its own PHP version, runs Node.js, Python and ASP.NET Core apps, backs up databases, and shares a site through a temporary Cloudflare address.</p>
-  <p class="meta"><time datetime="2026-12-31">Last updated: 31 December 2026</time></p>
+  <p class="meta"><time datetime="2027-01-01">Last updated: 1 January 2027</time></p>
 </div>
 
 <nav class="wrap" aria-label="On this page"><p class="ver"><a href="#services">Services</a><a href="#domains">Domains</a><a href="#https">HTTPS</a><a href="#databases">Databases</a><a href="#sharing">Sharing</a><a href="#whats-new">New in 2.10</a><a href="#tooling">More tools</a></p></nav>
@@ -397,7 +397,7 @@ html{scroll-behavior:auto}
       <li><b>Create and delete</b> MariaDB and PostgreSQL databases on the Database tab.</li>
       <li><b>Back up a database as a <code>.sql</code> file.</b> BRAMPP uses <code>mysqldump</code> and <code>pg_dump</code>. MariaDB backups include stored routines and triggers. If a backup fails, the incomplete file is deleted.</li>
       <li><b>Restore a <code>.sql</code> file.</b> If the database does not exist, BRAMPP creates it.</li>
-      <li><b>phpMyAdmin and Adminer</b> are installed from the app. phpMyAdmin accepts SQL files of up to 2 GB and Adminer up to 1 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared.</li>
+      <li><b>phpMyAdmin and Adminer</b> are installed from the app. They accept SQL files of up to 2 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared.</li>
       <li><b>Change settings</b> of MariaDB, PostgreSQL and Redis in the app. MariaDB's values go into a file of their own, so your <code>my.cnf</code> stays as it is. BRAMPP saves a copy of <code>postgresql.conf</code> and <code>redis.conf</code> before it changes them.</li>
       <li><b>Redis with live figures:</b> uptime, connected clients, memory, commands, hit rate and the number of keys in each database.</li>
     </ul>
@@ -418,7 +418,7 @@ html{scroll-behavior:auto}
       <li><b>Share a port.</b> For a development server that has no domain in BRAMPP, press <b>Share a port</b> on the Domains tab and enter its port, for example 5173. A port can have a time limit, but no password. The default ports of MariaDB, PostgreSQL, Redis, Memcached and MongoDB are refused.</li>
       <li><b>Checks before the start.</b> BRAMPP does not share a site that is disabled or whose web server or app is not running.</li>
     </ul>
-    <p class="para">All shares close when BRAMPP quits, even if it crashes. The next share gets a new address. Cloudflare offers these tunnels for testing and development and does not guarantee uptime.</p>
+    <p class="para">All shares close when BRAMPP quits, even if it crashes. If the Mac sleeps for long or the network is down, Cloudflare removes the address; BRAMPP closes that share and sends a notification. The next share gets a new address. Cloudflare offers these tunnels for testing and development and does not guarantee uptime.</p>
   </div>
 </section>
 
@@ -433,7 +433,7 @@ html{scroll-behavior:auto}
       <li>Apache or Nginx is not restarted if its configuration contains a mistake, so your sites stay up.</li>
       <li>A window gives the reason when a service does not start, stop or restart.</li>
       <li>PHP 8.6 is available beside the other versions.</li>
-      <li>phpMyAdmin accepts SQL files of up to 2 GB, Adminer up to 1 GB.</li>
+      <li>phpMyAdmin accepts SQL files of up to 2 GB; since 2.11 Adminer does too.</li>
       <li><code>localhost</code>, phpMyAdmin and Adminer run on PHP 8.5.</li>
     </ul>
     <p class="para">The <a href="../changelog/#v210">changelog</a> lists everything that changed in this and in earlier releases.</p>

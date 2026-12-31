@@ -26,7 +26,7 @@ BRAMPP, Mac'te web geliştirenler için ücretsiz ve açık kaynak bir uygulamad
 - **Servisler.** Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL ve Redis'i pencereden ya da menü çubuğundan başlatır, durdurur, yeniden başlatırsınız. Yeni sürüm çıktığında önce hangi paketlerin değişeceğini görür, sonra güncellersiniz.
 - **HTTPS'li yerel alan adları.** `projem.test` yazarsınız; BRAMPP sanal sunucuyu, `/etc/hosts` satırlarını ve site klasörünü hazırlar, Mac'inizin güvendiği sertifikayı oluşturur (mkcert).
 - **Her siteye ayrı PHP sürümü.** PHP 8.2, 8.3, 8.4, 8.5 ve 8.6 yan yana çalışır. Yükleme boyutu, bellek ve çalışma süresi siteye özel ayarlanır.
-- **Veritabanları.** MariaDB ve PostgreSQL veritabanı oluşturur, yedekler, geri yüklersiniz. phpMyAdmin ve Adminer uygulamadan kurulur; phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar SQL dosyası alır.
+- **Veritabanları.** MariaDB ve PostgreSQL veritabanı oluşturur, yedekler, geri yüklersiniz. phpMyAdmin ve Adminer uygulamadan kurulur; ikisi de 2 GB'a kadar SQL dosyası alır.
 - **Node.js, Python ve ASP.NET Core.** BRAMPP uygulamayı Apache ya da Nginx'in arkasında çalıştırır, çökerse yeniden başlatır, ihtiyaç duyduğu servisleri önce açar.
 - **Paylaşım.** BRAMPP, Cloudflare tüneli üzerinden geçici bir internet adresi açar ve karekodunu gösterir; isterseniz kullanıcı adı, parola ve süre sınırı koyarsınız. Cloudflare hesabı gerekmez.
 - **Yeniden başlatmadan önce denetim.** Apache ya da Nginx'in ayarında hata varsa çalışan sunucuya dokunulmaz; BRAMPP hatanın dosyasını ve satırını söyler.

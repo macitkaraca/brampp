@@ -5,6 +5,29 @@
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
+<section id="v211">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 January 2027</span>
+      <h2>2.11</h2>
+      <p class="lede">If your Mac had a Cloudflare configuration file of your own, a share could publish the site in that file instead of the one you chose, and a share that had ended while the Mac slept still looked open. Both are fixed. Adminer now lets you log in with an empty password and takes SQL files of up to 2 GB. Update if you share sites.</p>
+    </div>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>With a Cloudflare configuration of your own, a share could publish a different site.</b> If you had a <code>~/.cloudflared/config.yml</code> file written for a tunnel of your own, the shared address could show the site in that file, or only an error page, instead of the site you chose. Sharing a port could do the same. BRAMPP's shares no longer read that file. The file and your own tunnels stay as they are.</li>
+      <li><b>A share that had ended while the Mac slept still looked open.</b> When the Mac sleeps for long or the network is down, Cloudflare removes the address of the share. BRAMPP did not notice: the share looked open for hours although the address no longer worked. The share now closes and you get a notification; share the site again to get a new address. After an interruption of a few minutes the address stays the same.</li>
+      <li><b>Adminer refused an account without a password.</b> The login shown on the Database tab (root, empty password) therefore did not work. You can now log in with an empty password to MySQL/MariaDB and PostgreSQL on this Mac. The empty password works only at <code>localhost/adminer</code>, so that another web page open in your browser cannot get into the database.</li>
+      <li><b>Adminer could not import SQL files larger than about 1 GB.</b> It now takes files of up to 2 GB. While importing it uses memory of about twice the file size, and it gets slow with files made of very many small statements. For very large files phpMyAdmin is faster and needs little memory.</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b>On its first start 2.11 updates the settings of Adminer.</b> The file <code>brampp.ini</code> in the <code>conf.d</code> folder of PHP 8.5 is rewritten with the new limit, and PHP 8.5 reloads once. If Adminer is installed, one small file is added to its folder: <code>adminer-plugins/brampp.php</code>. It is what allows the empty password. The files of your sites are not touched.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v210">
   <div class="wrap">
     <div class="shead">
