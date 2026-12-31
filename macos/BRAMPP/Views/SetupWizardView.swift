@@ -453,11 +453,11 @@ struct SetupWizardView: View {
                 action: apacheCheckItems.allSatisfy(\.isComplete) ? nil : { configureApacheEnvironment() }
             ),
             SetupCheckGroup(
-                id: "php83",
-                title: loc.t("wiz.g.php"),
+                id: "php",
+                title: phpText("wiz.g.php"),
                 subtitle: loc.t("wiz.g.php.sub"),
-                items: php83CheckItems,
-                action: php83CheckItems.allSatisfy(\.isComplete) ? nil : { configurePHP83Environment() }
+                items: phpCheckItems,
+                action: phpCheckItems.allSatisfy(\.isComplete) ? nil : { configurePHPEnvironment() }
             ),
             SetupCheckGroup(
                 id: "mkcert",
@@ -557,11 +557,11 @@ struct SetupWizardView: View {
         ]
     }
 
-    private var php83CheckItems: [SetupCheckItem] {
+    private var phpCheckItems: [SetupCheckItem] {
         [
-            SetupCheckItem(id: "php83-www-conf", title: loc.t("wiz.i.php83-www-conf"), detail: php83FpmConfigPath, isComplete: FileManager.default.fileExists(atPath: php83FpmConfigPath)),
-            SetupCheckItem(id: "php83-listen-9083", title: loc.t("wiz.i.php83-listen"), detail: "listen = 127.0.0.1:9083", isComplete: checkPHP83ListenPort()),
-            SetupCheckItem(id: "php83-user", title: loc.t("wiz.i.php83-user"), detail: "user / group / listen.owner / listen.group", isComplete: checkPHP83UserSettings())
+            SetupCheckItem(id: "php-www-conf", title: phpText("wiz.i.php-www-conf"), detail: phpFpmConfigPath, isComplete: FileManager.default.fileExists(atPath: phpFpmConfigPath)),
+            SetupCheckItem(id: "php-listen", title: String(format: loc.t("wiz.i.php-listen"), php.port), detail: "listen = 127.0.0.1:\(php.port)", isComplete: checkPHPListenPort()),
+            SetupCheckItem(id: "php-user", title: loc.t("wiz.i.php-user"), detail: "user / group / listen.owner / listen.group", isComplete: checkPHPUserSettings())
         ]
     }
     
@@ -572,7 +572,7 @@ struct SetupWizardView: View {
                 id: "localhost-main-mapping",
                 title: loc.t("wiz.i.localhost-main"),
                 detail: "DocumentRoot + <Directory> + DirectoryIndex + <FilesMatch> → \(PathConfig.localhostDir)",
-                isComplete: checkHttpdDocumentRootLocalhost() && checkHttpdDirectoryLocalhost() && checkHttpdDirectoryIndexLocalhost() && checkHttpdPHP83HandlerLocalhost()
+                isComplete: checkHttpdDocumentRootLocalhost() && checkHttpdDirectoryLocalhost() && checkHttpdDirectoryIndexLocalhost() && checkHttpdPHPHandlerLocalhost()
             ),
             SetupCheckItem(id: "localhost-ssl", title: loc.t("wiz.i.localhost-ssl"), detail: "cert.pem + key.pem", isComplete: checkLocalhostCertificateGenerated()),
             SetupCheckItem(id: "localhost-https", title: loc.t("wiz.i.localhost-https"), detail: PathConfig.httpdSSLConf, isComplete: checkHttpdIncludesSSLConf() && checkHttpdSSLContainsLocalhost())
@@ -712,9 +712,12 @@ struct SetupWizardView: View {
                                          : "❌ 'test' veritabanı silinemedi: \(SQLGate.mysqlError(r.error))")
     }
 
-    private var php83FpmConfigPath: String {
-        PathConfig.phpFpmConf(version: "8.3")
-    }
+    /// Sihirbazın kurduğu ve denetlediği PHP
+    private let php = PHPVersion.standard
+
+    private func phpText(_ key: String) -> String { String(format: loc.t(key), php.displayName) }
+
+    private var phpFpmConfigPath: String { PathConfig.phpFpmConf(version: php.rawValue) }
 
     // MARK: - Nginx Check Items
 
@@ -906,16 +909,10 @@ struct SetupWizardView: View {
         }
     }
 
-    /// localhost için kullanılacak PHP-FPM portu — TEK KAYNAK.
-    /// Kontrol ile yazıcılar aynı değeri kullanmalı: aksi halde kullanıcı varsayılan PHP
-    /// sürümünü değiştirdiğinde yazıcı 9081 yazar, kontrol 9083 arar ve "localhost Kurulumu"
-    /// adımı asla tamamlanmış görünmez → sihirbaz "Devam"da kilitlenir.
-    private var localhostFcgiPort: Int { AppSettings.load().defaultPHPVersion.port }
-
-    private func checkHttpdPHP83HandlerLocalhost() -> Bool {
+    private func checkHttpdPHPHandlerLocalhost() -> Bool {
         guard let content = try? String(contentsOfFile: PathConfig.httpdConf, encoding: .utf8) else { return false }
         return content.contains("<FilesMatch \\.php$>")
-            && content.contains("SetHandler \"proxy:fcgi://127.0.0.1:\(localhostFcgiPort)\"")
+            && content.contains("SetHandler \"proxy:fcgi://127.0.0.1:\(php.port)\"")
     }
 
     /// localhost SSL çifti hazır mı? Tek kaynak: `NginxConfigManager.localhostSSLReady`
@@ -929,17 +926,17 @@ struct SetupWizardView: View {
         FileManager.default.fileExists(atPath: "\(PathConfig.localhostDir)/index.php")
     }
 
-    private func checkPHP83ListenPort() -> Bool {
-        guard let content = try? String(contentsOfFile: php83FpmConfigPath, encoding: .utf8) else { return false }
+    private func checkPHPListenPort() -> Bool {
+        guard let content = try? String(contentsOfFile: phpFpmConfigPath, encoding: .utf8) else { return false }
         let lines = content.components(separatedBy: .newlines)
         return lines.contains { line in
             let trimmed = line.trimmingCharacters(in: .whitespaces)
-            return !trimmed.hasPrefix(";") && trimmed == "listen = 127.0.0.1:9083"
+            return !trimmed.hasPrefix(";") && trimmed == "listen = 127.0.0.1:\(php.port)"
         }
     }
     
-    private func checkPHP83UserSettings() -> Bool {
-        guard let content = try? String(contentsOfFile: php83FpmConfigPath, encoding: .utf8) else { return false }
+    private func checkPHPUserSettings() -> Bool {
+        guard let content = try? String(contentsOfFile: phpFpmConfigPath, encoding: .utf8) else { return false }
         let lines = content.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }
         
         let hasUser = lines.contains(where: { !$0.hasPrefix(";") && $0.hasPrefix("user =") })
@@ -1337,11 +1334,11 @@ struct SetupWizardView: View {
                 isRequired: false
             ),
             SetupStatus(
-                id: "php83",
-                name: "PHP 8.3",
+                id: "php",
+                name: php.displayName,
                 description: loc.t("wiz.defaultPHP"),
-                checkCommand: "test -d \(Shell.brewPrefix)/opt/php@8.3 && echo 'ok' || echo 'fail'",
-                installCommand: "\(Shell.brewBin) install php@8.3",
+                checkCommand: "test -d \(Shell.brewPrefix)/opt/\(php.brewService) && echo 'ok' || echo 'fail'",
+                installCommand: "\(Shell.brewBin) install \(php.brewService)",
                 status: .checking,
                 isRequired: true
             ),
@@ -1810,7 +1807,7 @@ struct SetupWizardView: View {
         var didEmitPHPHandler = false
         var isInsideLocalhostDirectoryBlock = false
         var skippedExistingFilesMatchBlock = false
-        let fcgiPort = localhostFcgiPort
+        let fcgiPort = php.port
 
         for line in lines {
             let trimmed = line.trimmingCharacters(in: .whitespaces)
@@ -1989,21 +1986,21 @@ struct SetupWizardView: View {
         ]
     }
     
-    private func configurePHP83Environment() {
-        consoleOutput.append("▶️ PHP 8.3 yapılandırması hazırlanıyor...")
+    private func configurePHPEnvironment() {
+        consoleOutput.append("▶️ \(php.displayName) yapılandırması hazırlanıyor...")
         
-        guard FileManager.default.fileExists(atPath: php83FpmConfigPath) else {
-            consoleOutput.append("❌ PHP 8.3 www.conf bulunamadı: \(php83FpmConfigPath)")
+        guard FileManager.default.fileExists(atPath: phpFpmConfigPath) else {
+            consoleOutput.append("❌ \(php.displayName) www.conf bulunamadı: \(phpFpmConfigPath)")
             refreshConfigView()
             return
         }
         
-        if PHPFPMConfigManager.normalize(for: "8.3") {
-            consoleOutput.append("✅ PHP-FPM portu 9083 olarak ayarlandı")
-            consoleOutput.append("✅ PHP 8.3 kullanıcı ve erişim ayarları güncellendi")
+        if PHPFPMConfigManager.normalize(for: php.rawValue) {
+            consoleOutput.append("✅ PHP-FPM portu \(php.port) olarak ayarlandı")
+            consoleOutput.append("✅ \(php.displayName) kullanıcı ve erişim ayarları güncellendi")
             consoleOutput.append("ℹ️ Yapılandırma tamamlandı - durumu kontrol ediliyor...")
         } else {
-            consoleOutput.append("❌ PHP 8.3 yapılandırması yazılamadı")
+            consoleOutput.append("❌ \(php.displayName) yapılandırması yazılamadı")
         }
         
         // Biraz bekle ve view'ı yenile
@@ -2017,7 +2014,7 @@ struct SetupWizardView: View {
         // Apache include config'i her zaman güncellenebilir (bizim ürettiğimiz, kullanıcı düzenlemez).
         // config.inc.php ise kullanıcının düzenleyebileceği bir dosya — VARSA ÜZERİNE YAZMA
         // (aksi halde her "Yapılandır" tıklaması kullanıcı ayarlarını/blowfish_secret'ı siler).
-        let apacheConfig = VHostTemplates.phpmyadminConfig(phpPort: AppSettings.load().defaultPHPVersion.port)
+        let apacheConfig = VHostTemplates.phpmyadminConfig(phpPort: php.port)
 
         try? FileManager.default.createDirectory(atPath: PathConfig.httpdExtra, withIntermediateDirectories: true)
         try? FileManager.default.createDirectory(atPath: "\(PathConfig.brewBase)/etc", withIntermediateDirectories: true)
@@ -2042,8 +2039,8 @@ struct SetupWizardView: View {
             return
         }
 
-        if !php83CheckItems.allSatisfy(\.isComplete) {
-            consoleOutput.append("⚠️ Önce PHP 8.3 yapılandırmasını tamamlayın")
+        if !phpCheckItems.allSatisfy(\.isComplete) {
+            consoleOutput.append("⚠️ Önce \(php.displayName) yapılandırmasını tamamlayın")
             refreshConfigView()
             return
         }
@@ -2073,7 +2070,7 @@ struct SetupWizardView: View {
 
         let indexPath = "\(PathConfig.localhostDir)/index.php"
         if !FileManager.default.fileExists(atPath: indexPath) {
-            let sample = VHostTemplates.samplePHP(domain: "localhost", phpVersion: "8.3")
+            let sample = VHostTemplates.samplePHP(domain: "localhost", phpVersion: php.rawValue)
             try? sample.write(toFile: indexPath, atomically: true, encoding: .utf8)
             consoleOutput.append("✅ localhost index dosyası oluşturuldu")
         }
@@ -2136,7 +2133,7 @@ struct SetupWizardView: View {
             Protocols h2 http/1.1
 
             <FilesMatch \\.php$>
-                SetHandler "proxy:fcgi://127.0.0.1:\(localhostFcgiPort)"
+                SetHandler "proxy:fcgi://127.0.0.1:\(php.port)"
             </FilesMatch>
 
             <Directory "\(PathConfig.localhostDir)">

@@ -965,6 +965,16 @@ final class Shell {
         return await bashAsync("pgrep -x \(procName) > /dev/null 2>&1").isSuccess
     }
 
+    /// Web sunucusunun ana süreci ne zaman başladı? Alt süreçleri sonradan doğar: aynı adlıların en eskisi odur.
+    static func startDate(of server: String) async -> Date? {
+        let r = await runAsync("/usr/bin/pgrep", arguments: ["-o"] + (server == "nginx" ? ["-f", "^nginx: master process"] : ["-x", server]))
+        guard let pid = r.output.split(separator: "\n").first.flatMap({ pid_t($0) }) else { return nil }
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride, query = [CTL_KERN, KERN_PROC, KERN_PROC_PID, pid]
+        guard sysctl(&query, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let start = info.kp_proc.p_un.__p_starttime
+        return Date(timeIntervalSince1970: Double(start.tv_sec) + Double(start.tv_usec) / 1e6)
+    }
+
     // MARK: - Utility
 
 

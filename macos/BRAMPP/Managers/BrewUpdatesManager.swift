@@ -392,8 +392,8 @@ final class BrewUpdatesManager: BaseManager {
         guard let command = BrewUpdates.configurationCheck(serviceID: service.id, brewPrefix: Shell.brewPrefix) else { return nil }
         let r = await Shell.runAsync(command[0], arguments: Array(command.dropFirst()), timeout: 30)
         guard !r.isSuccess else { return nil }
-        let lines = r.error.components(separatedBy: "\n").filter { !$0.isEmpty }
-        return lines.first { $0.localizedCaseInsensitiveContains("error") } ?? lines.last ?? "\(r.exitCode)"
+        if r.isTimeout { return Localizer.shared.t("svc.configCheckTimeout") }
+        return Diagnostics.failureReason(in: r.error.isEmpty ? r.output : r.error) ?? "\(r.exitCode)"
     }
 }
 

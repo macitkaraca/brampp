@@ -26,6 +26,13 @@ struct FileHelper {
         fm.fileExists(atPath: path)
     }
     
+    /// Dosyanın en son yazıldığı ya da yerine konduğu an. Değişiklik tarihi yetmez: yedekten kopyalanan dosya eskisini korur.
+    static func changeDate(_ path: String) -> Date? {
+        var s = stat()
+        guard stat(path, &s) == 0 else { return nil }
+        return Date(timeIntervalSince1970: Double(s.st_ctimespec.tv_sec) + Double(s.st_ctimespec.tv_nsec) / 1e9)
+    }
+
     // MARK: - Create
     
     /// Dizin oluştur (intermediate dahil). Varsa hiçbir şey yapmaz.

@@ -22,6 +22,8 @@ struct ShareSheetView: View {
     @State private var user = Localizer.shared.t("share.user")
     /// `nil`: ad ve parola istenmez (varsayılan)
     @State private var password: String?
+    /// Son seçilen süre hatırlanır: her seferinde süresiz gelseydi, unutulacak paylaşıma süre koymak da unutulurdu.
+    @AppStorage("shareMinutes") private var minutes = 0
 
     private var tunnel: Tunnel? { tunnelManager.tunnel(for: domain.name) }
     private var isStarting: Bool { isWorking || tunnel?.state == .starting }
@@ -51,6 +53,7 @@ struct ShareSheetView: View {
         case .ownPassword(let all):  return loc.t(all ? "dom.share.blockOwnPassword" : "dom.share.blockExemptPassword")
         case .folderInUse(let n):    return String(format: loc.t("dom.share.blockFolder"), n)
         case .noAddress:             return loc.t("dom.share.blockAddress")
+        case .notLoaded(let n):      return String(format: loc.t("dom.share.blockNotLoaded"), n)
         }
     }
 
@@ -79,6 +82,7 @@ struct ShareSheetView: View {
         .frame(width: LiveShareView.sheetWidth)
         .interactiveDismissDisabled(isStarting)     // Esc ve ⌘. pencereyi kapatmasın, İptal'e gitsin: site arkada açılırdı
         .task { await recheck() }       // sayfa başına bir kez: onay ekranında dursaydı her dönüşte engelin nedenini silerdi
+        .closesWhenShareEnds(tunnel, dismiss)
     }
 
     // MARK: - Durumlar
@@ -91,7 +95,7 @@ struct ShareSheetView: View {
                         text: block.map(blockText) ?? loc.t(password == nil ? "dom.share.warn" : "dom.share.warnPassword"),
                         target: TunnelManager.displayOrigin(for: domain))
 
-            if block == nil || isLoginBlock { login }
+            if block == nil || isLoginBlock { options }
 
             Divider()
 
@@ -105,7 +109,7 @@ struct ShareSheetView: View {
                 Button(loc.t("dom.share.start")) {
                     Task {
                         isWorking = true
-                        let ok = await tunnelManager.start(domain: domain, user: user, password: password)
+                        let ok = await tunnelManager.start(domain: domain, user: user, password: password, minutes: minutes)
                         isWorking = false
                         // Başlatma yine de engellenirse (durum arada değişmiş olabilir)
                         // nedeni göster — sayfa sessizce kapanmasın.
@@ -121,7 +125,7 @@ struct ShareSheetView: View {
         }
     }
 
-    private var login: some View {
+    private var options: some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle(loc.t("dom.share.password"), isOn: Binding(
                 get: { password != nil }, set: { password = $0 ? ShareRule.randomPassword() : nil }))
@@ -134,6 +138,8 @@ struct ShareSheetView: View {
                     .font(.caption).foregroundColor(loginProblem == nil ? .secondary : .red)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Divider()
+            ShareLimitRow(minutes: $minutes)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(14)
@@ -199,6 +205,51 @@ struct ShareSheetView: View {
                 .disabled(isInstalling)
             }
         }
+    }
+}
+
+extension View {
+    /// Açık duran pencerede paylaşım biterse başlatma ekranı gelirdi: orada Return "Kapat" değil "Paylaşımı başlat"tır.
+    func closesWhenShareEnds(_ tunnel: Tunnel?, _ dismiss: DismissAction) -> some View {
+        onChange(of: tunnel?.publicURL) { old, new in if old != nil, new == nil { dismiss() } }
+    }
+}
+
+/// Paylaşım kendiliğinden ne zaman kapansın?
+struct ShareLimitRow: View {
+    @EnvironmentObject var loc: Localizer
+    @Binding var minutes: Int
+
+    var body: some View {
+        HStack {
+            Text(loc.t("dom.share.limit"))
+            Spacer()
+            Picker(loc.t("dom.share.limit"), selection: $minutes) {
+                ForEach(Tunnel.limits, id: \.self) { Text(loc.shareLimit($0)).tag($0) }
+            }
+            .labelsHidden().fixedSize()
+        }
+    }
+}
+
+extension Localizer {
+    /// "Süresiz", "4 saat"
+    func shareLimit(_ minutes: Int) -> String {
+        switch minutes {
+        case 0:  return t("dom.share.limitNone")
+        case 60: return t("dom.share.limitHour")
+        default: return String(format: t("dom.share.limitHours"), minutes / 60)
+        }
+    }
+
+    /// "bugün 15:41"
+    func dayAndTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: code)
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return formatter.string(from: date)
     }
 }
 
@@ -318,9 +369,28 @@ struct LiveShareView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            ending
             Divider()
             buttons
         }
+    }
+
+    /// Süre yayındayken de değişir: kapanıp yeniden açılan paylaşım yeni bir adres alır, gönderilen bağlantı ölürdü.
+    private var ending: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "timer").foregroundColor(.secondary).accessibilityHidden(true)
+            Text(tunnel.endsAt.map { String(format: loc.t("dom.share.endsAt"), loc.dayAndTime($0)) } ?? loc.t("dom.share.endsNever"))
+            Spacer()
+            Menu(loc.t("dom.share.change")) {
+                ForEach(Tunnel.limits, id: \.self) { minutes in
+                    Button(minutes == 0 ? loc.shareLimit(0) : String(format: loc.t("dom.share.endsIn"), loc.shareLimit(minutes))) {
+                        tunnelManager.limit(tunnel.domainName, minutes: minutes)
+                    }
+                }
+            }
+            .fixedSize()
+        }
+        .font(.callout)
     }
 
     private var address: some View {

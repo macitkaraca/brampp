@@ -219,7 +219,6 @@ final class BRAMPPTests: XCTestCase {
 
     func testAppSettings_Defaults() {
         let s = AppSettings()
-        XCTAssertEqual(s.defaultPHPVersion, .v83)
         XCTAssertFalse(s.autoStartServices)
         XCTAssertTrue(s.autoStartServiceIds.isEmpty)   // "son çalışanlar" yerine seçili liste (varsayılan boş)
         XCTAssertTrue(s.installPromptAutoConfirm)
@@ -230,7 +229,6 @@ final class BRAMPPTests: XCTestCase {
     func testAppSettings_BackwardCompat_EmptyJSON() throws {
         // Boş JSON → tüm alanlar varsayılana düşmeli (eski ayar dosyaları)
         let s = try JSONDecoder().decode(AppSettings.self, from: Data("{}".utf8))
-        XCTAssertEqual(s.defaultPHPVersion, .v83)
         XCTAssertEqual(s.autoRefreshInterval, 30)
         XCTAssertEqual(s.installPromptAutoConfirmSeconds, 10)
     }
@@ -242,10 +240,159 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(PHPVersion.v83.port, 9083)
         XCTAssertEqual(PHPVersion.v84.port, 9084)
         XCTAssertEqual(PHPVersion.v85.port, 9085)
+        XCTAssertEqual(PHPVersion.v86.port, 9086)
+        // Port tablosunda unutulan bir sürüm sessizce 8.3'ün portunu alırdı.
+        XCTAssertEqual(Set(PHPVersion.allCases.map(\.port)).count, PHPVersion.allCases.count)
     }
 
     func testPHPVersion_BrewService() {
         XCTAssertEqual(PHPVersion.v85.brewService, "php@8.5")
+        for v in PHPVersion.allCases {
+            XCTAssertEqual(Service.defaultServices.first { $0.id == v.brewService }?.port, v.port, "\(v) servis listesinde yok")
+        }
+    }
+
+    /// Varsayılan PHP tek yerde yazılır: sihirbaz, yeni site, veritabanı araçları ve sürümü yazmayan kayıt aynı sürümü kullanmalı.
+    /// Bir yer eskide kalsaydı site, kurulmamış bir PHP'nin portuna yönlenirdi.
+    func testDefaultPHP_IsOneConstantEverywhere() throws {
+        let v = PHPVersion.standard, site = Domain.php(name: "magaza.test"); var unnamed = site; unnamed.phpVersion = nil
+        XCTAssertEqual(v, .v85)
+        XCTAssertEqual(site.phpVersion, v)
+        XCTAssertEqual(PathConfig.Ports.phpPort(version: "9.9"), v.port)
+        for text in [VHostTemplates.generate(for: unnamed), VHostTemplates.phpmyadminConfig(), VHostTemplates.adminerApacheConfig()] { XCTAssertTrue(text.contains("127.0.0.1:\(v.port)"), String(text.prefix(80))) }
+        XCTAssertTrue(PHPVersion.preferred == v || !v.isInstalled)
+        let files = try appSourceFiles(), wizard = try XCTUnwrap(files.first { $0.path.hasSuffix("/SetupWizardView.swift") }?.text)
+        for old in ["8.3", "9083", "php83"] { XCTAssertFalse(wizard.contains(old), "sihirbazda sabit sürüm: \(old)") }
+        // Kurulu olmayan sürüm seçili gelmemeli.
+        XCTAssertTrue(PHPVersion.preferred.isInstalled || PHPVersion.allCases.allSatisfy { !$0.isInstalled })
+        for name in ["/DomainsTabView.swift", "/MCPServer.swift", "/PHPExtensionManager.swift"] { XCTAssertTrue(try XCTUnwrap(files.first { $0.path.hasSuffix(name) }?.text).contains(".preferred"), name) }
+    }
+
+    /// localhost'un dosyalarında PHP'nin PORTU yazılıdır. Yalnız o değişmeli: elle eklenmiş satır, başka bir sunucunun portu ve
+    /// yorumdaki örnek adres yerinde kalmalı.
+    func testLocalhostPHP_ChangesOnlyTheFPMPort() {
+        let apache = """
+        Listen 9083
+        <FilesMatch \\.php$>
+            SetHandler "proxy:fcgi://127.0.0.1:9083"
+        </FilesMatch>
+        ProxyPass /uygulama http://127.0.0.1:9083/
+        SetHandler "proxy:fcgi://127.0.0.1:19083"
+        SetHandler "proxy:unix:/opt/homebrew/var/run/x.sock|fcgi://localhost"
+        """
+        XCTAssertEqual(PHPFPMConfigManager.retarget(apache, to: 9085), apache.replacingOccurrences(of: "proxy:fcgi://127.0.0.1:9083", with: "proxy:fcgi://127.0.0.1:9085"))
+        let nginx = "listen 9083;\nfastcgi_pass   127.0.0.1:9083;\nfastcgi_pass 127.0.0.1:9081;\nfastcgi_pass 127.0.0.1:9000;"
+        XCTAssertEqual(PHPFPMConfigManager.retarget(nginx, to: 9085), "listen 9083;\nfastcgi_pass   127.0.0.1:9085;\nfastcgi_pass 127.0.0.1:9085;\nfastcgi_pass 127.0.0.1:9000;")
+        for text in [VHostTemplates.apacheLocalhostDefault(phpPort: 9083), VHostTemplates.phpmyadminConfig(phpPort: 9083), VHostTemplates.adminerApacheConfig(phpPort: 9083)] {
+            let new = PHPFPMConfigManager.retarget(text, to: 9085); XCTAssertTrue(new.contains("127.0.0.1:9085") && !new.contains("127.0.0.1:9083"))
+            XCTAssertEqual(PHPFPMConfigManager.retarget(new, to: 9085), new)
+        }
+    }
+
+    /// Ana dosyaya elle yazılmış site kendi PHP'sinde kalmalı: sormadan 8.5'e geçen eski bir uygulama bozulabilir.
+    func testLocalhostPHP_LeavesHandWrittenSitesAlone() {
+        func apache(_ port: Int) -> String { """
+        <FilesMatch \\.php$>
+            SetHandler "proxy:fcgi://127.0.0.1:\(port)"
+        </FilesMatch>
+        <VirtualHost *:80>
+            ServerName eski.test
+            SetHandler "proxy:fcgi://127.0.0.1:9083"
+        </VirtualHost>
+          <VirtualHost _default_:443>
+            ServerName www.example.com:443
+            SetHandler "proxy:fcgi://127.0.0.1:\(port)"
+          </VirtualHost>
+        <VirtualHost *:80>
+            ServerName localhost
+            SetHandler "proxy:fcgi://127.0.0.1:\(port)"
+        </VirtualHost>
+        SetHandler "proxy:fcgi://127.0.0.1:\(port)"
+        """ }
+        XCTAssertEqual(PHPFPMConfigManager.retarget(apache(9083), to: 9085), apache(9085))
+
+        let generated = NginxConfigManager.buildMainConfig(sslAvailable: true, adminerAvailable: true, httpPort: 8080, httpsPort: 8443)
+        let old = PHPFPMConfigManager.retarget(generated, to: 9083), own = """
+            server {
+                listen 8081;
+                server_name eski.test;
+                location ~ \\.php$ {
+                    fastcgi_pass   127.0.0.1:9083;
+                }
+            }
+
+        """
+        XCTAssertEqual(old.components(separatedBy: "127.0.0.1:9083;").count, 7, "http ve https: site, phpMyAdmin, Adminer")
+        func with(_ text: String) -> String { text.replacingOccurrences(of: "    # ─── Virtual Hosts", with: own + "    # ─── Virtual Hosts") }
+        let new = PHPFPMConfigManager.retarget(with(old), to: 9085)
+        XCTAssertEqual(new, with(PHPFPMConfigManager.retarget(old, to: 9085)))
+        XCTAssertEqual(new.components(separatedBy: "127.0.0.1:9083;").count, 2)
+        // tek satıra yazılmış bloklar
+        let lines = "http {\nserver { server_name eski.test; location / { fastcgi_pass 127.0.0.1:9083; } }\n  server { listen 80; server_name localhost; location / { fastcgi_pass 127.0.0.1:9083; } }\n}\n"
+        XCTAssertEqual(PHPFPMConfigManager.retarget(lines, to: 9085), "http {\nserver { server_name eski.test; location / { fastcgi_pass 127.0.0.1:9083; } }\n  server { listen 80; server_name localhost; location / { fastcgi_pass 127.0.0.1:9085; } }\n}\n")
+    }
+
+    /// Sunucu açılırken bütün dosyaları okur; açılış anı bilinmezse yüklü site paylaşılamaz sayılırdı. Alt süreçler sonradan
+    /// doğduğu için aynı adlıların en eskisi sayılır (`cfprefsd` her Mac'te birden çok kez çalışır).
+    func testServerStart_IsTheStartOfItsOldestProcess() async throws {
+        let r = await Shell.bashAsync("LC_ALL=C ps -axo lstart=,comm= | grep '/cfprefsd$' | sed 's| */usr.*||'")
+        let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "EEE MMM d HH:mm:ss yyyy"
+        let starts = r.output.split(separator: "\n").compactMap { format.date(from: $0.split(separator: " ").joined(separator: " ")) }
+        XCTAssertGreaterThan(starts.count, 1, r.output)
+        let start = await Shell.startDate(of: "cfprefsd"), none = await Shell.startDate(of: "bramppyok")
+        XCTAssertEqual(try XCTUnwrap(start).timeIntervalSince1970, try XCTUnwrap(starts.min()).timeIntervalSince1970, accuracy: 1.5)
+        XCTAssertNil(none)
+    }
+
+    /// phpMyAdmin ve Adminer'in sınırları yalnız kendi klasörlerinde geçer: bölümün dışına yazılan satır bütün siteleri değiştirirdi.
+    func testDatabaseTools_AcceptLargeFilesWithoutChangingSites() throws {
+        let sections = PHPSitePools.toolLimits.components(separatedBy: "\n[PATH="), folders = [PathConfig.phpmyadminDir, PathConfig.adminerDir]
+        XCTAssertFalse(sections[0].contains("="), "bölümden önce ayar olmamalı")
+        XCTAssertEqual(sections.dropFirst().map { String($0.prefix { $0 != "]" }) }, folders)
+        for section in sections.dropFirst() {
+            func bytes(_ name: String) throws -> Int { try XCTUnwrap(PHPExtensionManager.iniValue(name, in: section).flatMap(Domain.bytes)) }
+            XCTAssertGreaterThan(try bytes("post_max_size"), try bytes("upload_max_filesize"), "form alanları da sayılır")
+            XCTAssertEqual(PHPExtensionManager.iniValue("max_execution_time", in: section), "3600")
+        }
+
+        let config = NginxConfigManager.buildMainConfig(sslAvailable: true, adminerAvailable: true)
+        XCTAssertEqual(config.components(separatedBy: "client_max_body_size 0;").count, 2)
+        XCTAssertEqual(NginxConfigManager.allowingUploads(config), config)
+        let old = "worker_processes 1;\n\nhttp {\n    include mime.types;\n    # elle\n}\n", new = NginxConfigManager.allowingUploads(old)
+        XCTAssertTrue(new.contains("    fastcgi_read_timeout 3600s;\n\n    include mime.types;\n    # elle\n}"), new)
+        for own in ["client_max_body_size 64m;", "fastcgi_read_timeout 90s;"] {     // aynı satır iki kez yazılırsa Nginx açılmaz
+            let kept = old.replacingOccurrences(of: "# elle", with: own); XCTAssertEqual(NginxConfigManager.allowingUploads(kept), kept)
+        }
+    }
+
+    /// `php@8.6`, `php` formülünün takma adıdır: ayarı kendi klasöründe durur, kaldırılırken `php` paketi kaldırılır.
+    func testPHP86_IsAnAliasOfPhp() throws {
+        XCTAssertEqual(PHPFPMConfigManager.listenPort(in: PHPFPMConfigManager.normalized("[www]\nlisten = 127.0.0.1:9000\n", version: "8.6")), 9086)
+        let script = ServiceManager.uninstallScript(serviceID: "php@8.6", serviceName: "PHP 8.6", brewName: "php", brewPrefix: "/brewtest", port: 9086)
+        XCTAssertTrue(script.contains("brew uninstall --force php") && !script.contains("--force php@"), "kurulu paketin adı verilmeli")
+        XCTAssertFalse(script.contains("/brewtest/etc/php/8.5"))
+        let php86 = try XCTUnwrap(Service.defaultServices.first { $0.id == "php@8.6" })
+        XCTAssertEqual(BrewUpdates.replacement(by: [.init(name: "php", current: "8.6.1", latest: "8.7.0")], services: [php86],
+                                               kegs: ["php@8.6": .init(formula: "php", version: "8.6.1")]),
+                       .replaces(service: "PHP 8.6", package: "php", version: "8.7.0", command: "brew services stop php && brew install php@8.6"))
+    }
+
+    /// Homebrew'un kurmadığı sürüm önerilmez. Kaldırılmış tek bir ad bütün yanıtı düşürür, adı hatadan okunur.
+    func testBrewAvailability_ReadsDisabledAndMissingFormulae() {
+        let json = #"{"formulae":[{"name":"php@8.1","aliases":[],"disabled":true},{"name":"php","aliases":["php@8.6"],"disabled":false},{"name":"eski","aliases":["eski@1"],"disabled":true}],"casks":[]}"#
+        XCTAssertEqual(BrewUpdates.parseDisabled(json), ["php@8.1", "eski", "eski@1"])
+        XCTAssertEqual(BrewUpdates.parseDisabled(#"{"formulae":[]}"#), [])
+        for broken in ["", "Error: x", "{"] { XCTAssertNil(BrewUpdates.parseDisabled(broken)) }
+        XCTAssertEqual(BrewUpdates.missingFormula(#"Error: No available formula with the name "node@18". Did you mean node, node@24 or node@22?"#), "node@18")
+        XCTAssertNil(BrewUpdates.missingFormula("Error: Permission denied"))
+    }
+
+    /// Xdebug yeni PHP'ye geç gelir; pecl bunu standart çıktıya yazar.
+    func testPeclReason_NamesTheUnsupportedPHP() {
+        let r = Shell.Result(output: "pecl/xdebug requires PHP (version >= 8.0.0, version <= 8.5.99), installed version is 8.6.1\nNo valid packages found\ninstall failed", error: "", exitCode: 1)
+        XCTAssertTrue(PHPExtensionManager.peclReason(r).contains("version <= 8.5.99"))
+        XCTAssertEqual(PHPExtensionManager.peclReason(.init(output: "a\n\n", error: "derlenemedi", exitCode: 1)), "derlenemedi")
+        XCTAssertEqual(PHPExtensionManager.peclReason(.init(output: "", error: "", exitCode: 7)), "7")
     }
 
     func testWebServer_RecommendedByPlatform() {
@@ -576,7 +723,7 @@ final class BRAMPPTests: XCTestCase {
     func testPHPPool_ExistsOnlyForSitesWithTheirOwnSettings() throws {
         let plain = Domain.php(name: "magaza.test")
         XCTAssertNil(PHPSitePools.config(for: plain))
-        XCTAssertTrue(VHostTemplates.generate(for: plain).contains("proxy:fcgi://127.0.0.1:9083"))
+        XCTAssertTrue(VHostTemplates.generate(for: plain).contains("proxy:fcgi://127.0.0.1:\(PHPVersion.standard.port)"))
 
         let own = customised(plain), pool = try XCTUnwrap(PHPSitePools.config(for: own))
         for line in ["php_admin_value[upload_max_filesize] = 67108864", "php_value[memory_limit] = 314572800",
@@ -725,11 +872,12 @@ final class BRAMPPTests: XCTestCase {
     func testMCPStartShare_NeverIgnoresALogin() {
         let bad: [[String: Any]] = [["username": "ayse"], ["username": "a:b", "password": "gizli-88"], ["password": "abc"],
                                     ["port": 5173, "username": "ayse"], ["port": 5173, "password": "gizli-88"],
-                                    ["name": "magaza.test", "pass": "gizli-88"], ["name": "magaza.test", "Password": "gizli-88"]]
-        for a in bad { XCTAssertNotNil(MCPServer.shareLoginMistake(a), "\(a)") }
+                                    ["name": "magaza.test", "pass": "gizli-88"], ["name": "magaza.test", "Password": "gizli-88"],
+                                    ["name": "magaza.test", "minutes": 0], ["port": 5173, "minutes": 1441], ["name": "magaza.test", "minute": 60]]
+        for a in bad { XCTAssertNotNil(MCPServer.shareMistake(a), "\(a)") }
         let good: [[String: Any]] = [["name": "magaza.test"], ["port": 5173], ["name": "magaza.test", "password": "gizli-88"],
-                                     ["name": "magaza.test", "username": "ayse", "password": "gizli-88"]]
-        for a in good { XCTAssertNil(MCPServer.shareLoginMistake(a), "\(a)") }
+                                     ["name": "magaza.test", "username": "ayse", "password": "gizli-88"], ["port": 5173, "minutes": 60]]
+        for a in good { XCTAssertNil(MCPServer.shareMistake(a), "\(a)") }
     }
 
     // MARK: - MCP: site ayarları
@@ -880,12 +1028,12 @@ final class BRAMPPTests: XCTestCase {
     ///
     /// `L10n.logText` anahtarı bulamazsa anahtarın KENDİSİNİ döndürür; Debug'da bu göze
     /// çarpmaz çünkü konsola bakan biri olmayabilir, Release'de ise kullanıcı
-    /// "log.svc.apachePortsRolledBack" satırını görür. Bu üçü tam olarak öyleydi:
+    /// "log.svc.portsRolledBack" satırını görür. Bu üçü tam olarak öyleydi:
     /// çağrılıyorlardı, hiçbir katalogda yoktular.
     func testLogCatalog_ServiceKeysReferencedByServiceManagerExist() {
         let keys = ["log.svc.quitStoppingDomains",
                     "log.svc.apacheVhostPortsUpdated",
-                    "log.svc.apachePortsRolledBack"]
+                    "log.svc.portsRolledBack"]
         for key in keys {
             guard let entry = L10n.logEntry(for: key) else {
                 XCTFail("\(key) hiçbir log katalogunda yok — Release'de ham anahtar yazılır")
@@ -896,7 +1044,7 @@ final class BRAMPPTests: XCTestCase {
             }
             // Anahtarın katalogda bulunması yetmez: çözüm gerçekten METİN döndürmeli.
             // (Release'de eksik anahtar `key`in kendisi, Debug'da `⟨key⟩` olarak döner.)
-            let rendered = L10n.renderLog(key: key, args: ["3"])
+            let rendered = L10n.renderLog(key: key, args: ["3", "4"])
             XCTAssertNotEqual(rendered, key)
             XCTAssertNotEqual(rendered, "⟨\(key)⟩")
         }
@@ -1274,6 +1422,96 @@ final class BRAMPPTests: XCTestCase {
     func testShareBlock_RefusesASiteWhoseVHostFileIsGone() async {
         let block = await TunnelManager.shareBlockReason(for: .php(name: "vhostu-yok.test"))
         XCTAssertEqual(block, .domainDisabled)
+    }
+
+    /// HTTPS açılınca kayıt hemen değişir, dosya sertifika üretilene kadar eskidir: 443'te varsayılan site yanıt verir.
+    func testShareBlock_NeedsTheVHostToServeTheTunnelsPort() {
+        for server in WebServer.allCases {
+            for var site in [Domain.php(name: "magaza.test", ssl: false, webServer: server), .staticSite(name: "magaza.test", ssl: false, webServer: server),
+                             .nodejs(name: "magaza.test", port: 3001, ssl: false, webServer: server)] {
+                let old = VHostTemplates.generate(for: site)
+                XCTAssertTrue(TunnelManager.servesOrigin(old, site), "\(server) \(site.platform)")
+                site.sslEnabled = true
+                XCTAssertFalse(TunnelManager.servesOrigin(old, site), "\(server) \(site.platform)")
+                XCTAssertTrue(TunnelManager.servesOrigin(VHostTemplates.generate(for: site), site), "\(server) \(site.platform)")
+            }
+        }
+    }
+
+    /// Süresi dolan paylaşım kapanır; süre değiştirilir ya da kaldırılırsa eski bekleyiş yeni süreye dokunmaz.
+    func testShareLimit_ClosesOnlyWhenItsOwnTimeIsUp() async throws {
+        let manager = TunnelManager(consoleStore: ConsoleStore())
+        manager.minute = 0.1
+        func share(_ name: String) -> Tunnel { makeTunnel(name, pid: nil, state: .active, startedAt: Date(), url: "https://x.trycloudflare.com") }
+        let names = ["biten", "uzatilan", "suresiz", "kaldirilan", "acilan"].map { "\($0).invalid" }
+        manager.setTunnelsForTesting(Dictionary(uniqueKeysWithValues: names.map { ($0, share($0)) }))
+        manager.limit(names[0], minutes: 1)
+        manager.limit(names[1], minutes: 1); manager.limit(names[1], minutes: 1000)
+        manager.limit(names[3], minutes: 1); manager.limit(names[3], minutes: 0)
+        manager.limit(names[4], minutes: 1)
+        var reopened = manager.tunnels; reopened[names[4]] = share(names[4]); manager.setTunnelsForTesting(reopened)      // durdurulup yeniden açıldı
+        for _ in 0..<50 where manager.tunnels[names[0]] != nil { try await Task.sleep(for: .milliseconds(50)) }
+        XCTAssertEqual(Set(manager.tunnels.keys), Set(names.dropFirst()))
+        XCTAssertNotNil(manager.tunnels[names[1]]?.endsAt); XCTAssertNil(manager.tunnels[names[3]]?.endsAt)
+        // Adresi henüz gelmemiş paylaşımın süresi başlamaz.
+        manager.setTunnelsForTesting(["a.invalid": makeTunnel("a.invalid", pid: nil, state: .starting, startedAt: Date())])
+        manager.limit("a.invalid", minutes: 1); XCTAssertNil(manager.tunnels["a.invalid"]?.endsAt)
+    }
+
+    /// Bekçi yaşarken kendiliğinden kapanan tünel ölü görünmeli: bekçinin alt süreci olsaydı toplanmaz, paylaşım açık sanılırdı.
+    /// Kaydı bırakılan tünel de yaşamamalı: listede görünmeyen, internete açık bir adres kalırdı.
+    func testShareGuard_ReportsADeadTunnelAndLeavesNoneBehind() async throws {
+        func spawn() async throws -> Int { let pid = await TunnelManager.spawn("/bin/sleep 20", key: "baska.invalid"); return try XCTUnwrap(pid) }
+        func isGone(_ pid: Int) async throws -> Bool {
+            for _ in 0..<60 where NativeProcessManager.isAlive(pid) { try await Task.sleep(for: .milliseconds(50)) }
+            return !NativeProcessManager.isAlive(pid)
+        }
+        let died = try await spawn()
+        XCTAssertTrue(TunnelManager.isOwned(died) && NativeProcessManager.isAlive(died))
+        kill(pid_t(died), SIGKILL)
+        let isReaped = try await isGone(died); XCTAssertTrue(isReaped)
+        TunnelManager.forgetOwned(died)
+
+        let forgotten = try await spawn()
+        XCTAssertTrue(NativeProcessManager.isAlive(forgotten))
+        TunnelManager.forgetOwned(forgotten)
+        let isClosed = try await isGone(forgotten); XCTAssertTrue(isClosed)
+    }
+
+    /// Sunucuda çalışan site, dosyası elle düzenlendi diye paylaşılamaz sayılmamalı; yorumdaki satır da HTTPS sayılmamalı.
+    func testShareBlock_ReadsHandEditedHTTPSFiles() {
+        let apache = Domain.php(name: "magaza.test", ssl: true, webServer: .apache), nginx = Domain.php(name: "magaza.test", ssl: true, webServer: .nginx)
+        for line in ["SSLEngine On", "    SSLEngine   on", "\tsslengine \"on\""] { XCTAssertTrue(TunnelManager.servesOrigin("<VirtualHost *:443>\n\(line)\n", apache), line) }
+        for line in ["# SSLEngine on", "SSLEngine off", "SSLEngine optional"] { XCTAssertFalse(TunnelManager.servesOrigin("<VirtualHost *:443>\n\(line)\n", apache), line) }
+        for line in ["ssl_certificate\t/a.pem;", "  listen 8443 ssl;", "listen [::]:8443 default_server ssl;"] { XCTAssertTrue(TunnelManager.servesOrigin("server {\n\(line)\n}", nginx), line) }
+        for line in ["# ssl_certificate /a.pem;", "listen 8080;  # ssl", "ssl_certificate_key /a.pem;"] { XCTAssertFalse(TunnelManager.servesOrigin("server {\n\(line)\n}", nginx), line) }
+    }
+
+    /// Yedekten kopyalanan dosya eski değişiklik tarihini korur; o tarihe bakılsaydı sunucunun hiç görmediği site yüklenmiş sanılırdı.
+    func testChangeDate_SeesACopiedOldFile() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("brampp-tarih-\(UUID().uuidString)").path
+        XCTAssertTrue(FileHelper.createDirectory(dir)); defer { FileHelper.remove(dir) }
+        let old = dir + "/eski.conf", copy = dir + "/kopya.conf"
+        XCTAssertTrue(FileHelper.write("x", to: old))
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000_000)], ofItemAtPath: old)
+        let before = Date(); XCTAssertTrue(FileHelper.copy(from: old, to: copy))
+        XCTAssertGreaterThan(try XCTUnwrap(FileHelper.changeDate(copy)), before.addingTimeInterval(-0.01))
+        XCTAssertNil(FileHelper.changeDate(dir + "/yok.conf"))
+    }
+
+    /// `php@8.6` kurulurken `php` paketindeki 8.5 yükseltilip ortadan kalkardı. Kendi paketi olan sürüm kaybolmaz.
+    func testBrewInstall_NeverReplacesAnotherVersion() throws {
+        let services = Service.defaultServices
+        func obstacle(_ id: String, _ kegs: [String: PathConfig.Keg]) throws -> BrewUpdates.Obstacle? {
+            BrewUpdates.replacement(byInstalling: try XCTUnwrap(services.first { $0.id == id }), services: services, kegs: kegs)
+        }
+        let alias = ["php@8.5": PathConfig.Keg(formula: "php", version: "8.5.9_1")]
+        XCTAssertEqual(try obstacle("php@8.6", alias), .replaces(service: "PHP 8.5", package: "php", version: "8.6.0", command: "brew services stop php && brew install php@8.5"))
+        XCTAssertNil(try obstacle("php@8.4", alias), "eski sürüm kendi paketidir")
+        XCTAssertNil(try obstacle("php@8.5", ["php@8.4": .init(formula: "php", version: "8.4.12")]), "8.5 artık kendi paketi, 8.4'e dokunmaz")
+        XCTAssertNil(try obstacle("php@8.5", ["php@8.6": .init(formula: "php", version: "8.6.1")]))
+        XCTAssertNil(try obstacle("php@8.6", ["php@8.5": .init(formula: "php@8.5", version: "8.5.9")]))
+        XCTAssertNil(try obstacle("nginx", alias))
     }
 
     /// Her şey yerindeyse engel YOK — PHP/statik alan adları uygulama süreci istemez.
@@ -2753,7 +2991,6 @@ final class BRAMPPTests: XCTestCase {
         {"defaultPHPVersion":"8.4","autoStartServices":true,"mcpServerPort":9000}
         """
         let s = try JSONDecoder().decode(AppSettings.self, from: Data(legacy.utf8))
-        XCTAssertEqual(s.defaultPHPVersion, .v84)
         XCTAssertTrue(s.autoStartServices)
         XCTAssertEqual(s.mcpServerPort, 9000)
         // Yeni alanlar varsayılana düşer, throw YOK
@@ -3543,6 +3780,48 @@ final class BRAMPPTests: XCTestCase {
     /// Çıktısız bir başarısızlık da başarısızlıktır; nil dönmek "geçerli" demek olurdu.
     func testConfigTest_EmptyOutputFailureIsStillAFailure() {
         XCTAssertNotNil(Diagnostics.configTestFailure(output: "", exitOK: false))
+    }
+
+    /// Yeniden başlatılmayan sunucunun nedeni tek satırda okunmalı: Apache onu ikinci satıra, Nginx `[emerg]` satırına,
+    /// kitaplığı eksik program dyld satırına yazar.
+    func testFailureReason_PicksTheLineThatExplains() {
+        let cases = [
+            ("AH00526: Syntax error on line 3 of /x/magaza.test.conf:\nInvalid command 'Foo', perhaps misspelled",
+             "AH00526: Syntax error on line 3 of /x/magaza.test.conf: Invalid command 'Foo', perhaps misspelled"),
+            (#"nginx: [warn] could not open error_log\nnginx: [emerg] unknown directive "servr" in /x.conf:3\nnginx: configuration file /x/nginx.conf test failed"#.replacingOccurrences(of: "\\n", with: "\n"),
+             #"nginx: [emerg] unknown directive "servr" in /x.conf:3"#),
+            ("dyld[1]: Library not loaded: /opt/pcre2/lib/libpcre2-8.0.dylib\n  Referenced from: <X> /opt/httpd\n  Reason: tried: error", "dyld[1]: Library not loaded: /opt/pcre2/lib/libpcre2-8.0.dylib"),
+            ("AH00558: uyarı\nAH00543: httpd: bad user name yok", "AH00543: httpd: bad user name yok"),
+            ("AH02297: Cannot access directory '/x/yok/' for log file '/x/yok/a.log' defined at /x.conf:13\nAH00014: Configuration check failed",
+             "AH02297: Cannot access directory '/x/yok/' for log file '/x/yok/a.log' defined at /x.conf:13"),
+            ("[php:crit] Apache is running a threaded MPM, but your PHP Module is not compiled to be threadsafe.\nAH00013: Pre-configuration failed",
+             "[php:crit] Apache is running a threaded MPM, but your PHP Module is not compiled to be threadsafe."),
+            ("dyld[1]: Symbol not found: _b\n  Referenced from: <X> /opt/httpd\n  Expected in: <Y> /opt/libz.dylib", "dyld[1]: Symbol not found: _b"),
+            ("AH00014: Configuration check failed", "AH00014: Configuration check failed"),
+        ]
+        for (output, reason) in cases { XCTAssertEqual(Diagnostics.failureReason(in: output), reason) }
+        XCTAssertNil(Diagnostics.failureReason(in: " \n"))
+        // Nginx "syntax is ok" yazdıktan sonra da düşebilir.
+        XCTAssertEqual(Diagnostics.configVerdict(server: "Nginx", output: "the configuration file /x syntax is ok\n[emerg] open() failed\nconfiguration file /x test failed", exitOK: false).level, .fail)
+    }
+
+    /// Yeniden başlatma sunucuyu önce durdurur: ayar bozukken brew'a hiç gidilmemeli. Kilit yinelenemez, bu yüzden
+    /// yalnızca `controlService` alır; HTTP/2 geçişi `restartAndWait`i kilidin içinden çağırır.
+    func testRestart_ChecksTheConfigurationFirst() throws {
+        let source = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/ServiceManager.swift") }?.text)
+        func body(_ start: String) throws -> String {
+            let rest = source[try XCTUnwrap(source.range(of: start)).upperBound...]
+            return String(rest[..<(try XCTUnwrap(rest.range(of: "\n    }\n")).lowerBound)])
+        }
+        let control = try body("private func controlService(")
+        XCTAssertLessThan(try XCTUnwrap(control.range(of: "refusal(of: service)")).lowerBound, try XCTUnwrap(control.range(of: "performControl(")).lowerBound)
+        XCTAssertTrue(try body("func ensureWebServerRunning(").contains("if await refusal(of: svc) != nil { return false }"))
+        for name in ["func restartAndWait(", "private func performControl(", "func ensureWebServerRunning("] { XCTAssertFalse(try body(name).contains("withConfigWriteLock"), name) }
+        for name in ["func updateApachePorts(", "func updateNginxPorts("] {
+            let ports = try body(name)
+            XCTAssertLessThan(try XCTUnwrap(ports.range(of: "portsNotChanged")).lowerBound, try XCTUnwrap(ports.range(of: "edit.patch(")).lowerBound, name)
+            XCTAssertLessThan(try XCTUnwrap(ports.range(of: "edit.undo()")).lowerBound, try XCTUnwrap(ports.range(of: name.contains("Apache") ? "restartApache()" : "restartNginx()")).lowerBound, name)
+        }
     }
 
     // MARK: - 1.7 düzeltmeleri
@@ -4865,6 +5144,41 @@ final class BRAMPPTests: XCTestCase {
     ///
     /// Sıra bilerek `addDomain`in TERSİ ve test bunu da sabitler: kayıt yıkımdan SONRA
     /// yazılır. Ters çevirmek "kayıt kapalı ama site yayında" durumunu üretirdi.
+    /// Yönetici parolası dakikalarca beklenebilir. O süre boyunca açılan site yüklenmemiş, kapatılan site yayında kalmasın.
+    func testSetDomainEnabled_AsksForThePasswordLast() throws {
+        let text = try XCTUnwrap(appSourceFiles().first { $0.path.hasSuffix("/DomainManager.swift") }?.text)
+        let rest = text[try XCTUnwrap(text.range(of: "func setDomainEnabled")).upperBound...]
+        let parts = String(rest[..<(try XCTUnwrap(rest.range(of: "\n    }\n")).lowerBound)]).components(separatedBy: "log.dom.disabling")
+        for (branch, hosts) in [(parts[0], "addToHosts("), (parts[1], "removeFromHosts(")] {
+            let order = try ["saveDomains()", "reloadWebServer(for:", hosts].map { try XCTUnwrap(branch.range(of: $0), $0).lowerBound }
+            XCTAssertEqual(order, order.sorted(), hosts)
+        }
+    }
+
+    /// İptal edilen bir oturum kapatmadan sonra Dock'taki "Kapat" yine yalnızca gizlemeli.
+    func testPowerOff_AnnouncementExpires() {
+        let t = Date()
+        XCTAssertFalse(BRAMPPAppDelegate.isPoweringOff(since: nil, now: t))
+        XCTAssertTrue(BRAMPPAppDelegate.isPoweringOff(since: t, now: t.addingTimeInterval(119)))
+        for late in [120.0, -5] { XCTAssertFalse(BRAMPPAppDelegate.isPoweringOff(since: t, now: t.addingTimeInterval(late))) }
+    }
+
+    /// Menü çubuğu etikette tek görsel çizer: raf, servis sayısı ve yayın dalgaları aynı şablonda, bu sırayla durmalı.
+    func testMenuBarIcon_ShowsEveryPart() throws {
+        for running in [0, 4, 12] {
+            let icon = MenuBarIcon.sharing(running: running), w = Int(icon.size.width)
+            XCTAssertTrue(icon.isTemplate); XCTAssertEqual(icon.size.height, 18)
+            let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: 18, bitsPerSample: 8, samplesPerPixel: 4,
+                                                     hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            icon.draw(in: NSRect(x: 0, y: 0, width: w, height: 18)); NSGraphicsContext.restoreGraphicsState()
+            func ink(_ columns: Range<Int>) -> Int { columns.reduce(0) { n, x in n + (0..<18).filter { (rep.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.3 }.count } }
+            XCTAssertGreaterThan(ink(0..<18), 20, "raf"); XCTAssertGreaterThan(ink((w - 14)..<w), 20, "dalgalar")
+            if running > 0 { XCTAssertGreaterThan(ink(21..<28), 5, "sayı") }
+        }
+        XCTAssertGreaterThan(MenuBarIcon.sharing(running: 12).size.width, MenuBarIcon.sharing(running: 4).size.width)
+    }
+
     func testDisableDomain_DoesNotClaimOffUntilTheVHostIsGone() throws {
         let files = try appSourceFiles()
         guard let (_, text) = files.first(where: { $0.path.hasSuffix("DomainManager.swift") }) else {

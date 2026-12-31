@@ -119,7 +119,7 @@ enum MCPToolsSkill {
     | Argument | Type | Description |
     | --- | --- | --- |
     | `name` | string | **Required.** Domain name |
-    | `php_version` | string | PHP domains, e.g. `8.3` |
+    | `php_version` | string | PHP domains, e.g. `8.5` |
     | `port` | integer | Backend port (nodejs/python/dotnet) |
     | `ssl` | boolean | Turning it off also turns off the HTTPS redirect |
     | `redirect_to_https` | boolean | Send HTTP requests to HTTPS |
@@ -174,7 +174,7 @@ enum MCPToolsSkill {
 
     | Argument | Type | Description |
     | --- | --- | --- |
-    | `id` | string | **Required.** e.g. `httpd`, `nginx`, `mariadb`, `php@8.3`, `redis` |
+    | `id` | string | **Required.** e.g. `httpd`, `nginx`, `mariadb`, `php@8.5`, `redis` |
 
     > Example: `{"id": "mariadb"}`
 
@@ -186,7 +186,8 @@ enum MCPToolsSkill {
     | `name` | string | **Required.** Service id from `service_status` |
 
     Only services in BRAMPP's own catalogue can be installed — an arbitrary formula name is
-    refused, so this is not a way to run `brew install` on anything. The call returns as soon
+    refused, so this is not a way to run `brew install` on anything. So is a version Homebrew no
+    longer installs, such as `php@8.1`; pick a newer one. The call returns as soon
     as the install starts; it can take minutes, progress shows in the BRAMPP window, and
     `service_status` tells you when it is done.
 
@@ -199,7 +200,9 @@ enum MCPToolsSkill {
     > Example: `{"id": "nginx"}`
 
     Note: start/stop are asynchronous — call `service_status` a few seconds later to confirm
-    the result.
+    the result. Starting or restarting Apache or Nginx is the exception: the reply waits for the
+    server. Its configuration is checked first; if it is broken the call fails with the file, the
+    line and the reason, and a running server is left alone. Fix that line, then try again.
 
     ### `read_log`
     Returns the most recent lines from the BRAMPP console (for debugging). — *Logs: read*
@@ -244,6 +247,7 @@ enum MCPToolsSkill {
     | `port` | integer | Share a plain local HTTP port instead of a domain, e.g. `5173` for a `npm run dev` server that has no BRAMPP domain |
     | `password` | string | Optional. Visitors must enter it together with the user name. 4–64 ASCII characters, no spaces. Not available with `port` |
     | `username` | string | Optional, only with `password`. The user name visitors must enter; without it BRAMPP picks one (`misafir`, or `guest` when BRAMPP is in English) and the reply names it. 1–64 ASCII characters, no spaces, `:` or `#` |
+    | `minutes` | integer | Optional, 1–1440. The share closes by itself after this many minutes; without it the share stays open until it is stopped. On a share that is already open it restarts the time from now |
 
     **The address does not open at once.** Cloudflare still has to publish it in DNS: usually
     seconds, at busy hours minutes. `list_shares` shows when that has happened. Do not request
@@ -269,13 +273,16 @@ enum MCPToolsSkill {
 
     Before calling it, say plainly what will become public and get a yes. Afterwards, give the
     user the address and remind them it stays open until `stop_share`, or until BRAMPP quits.
+    Pass `minutes` when they say how long they need it, and tell them when it will close: a share
+    opened again gets a new address, so the link they sent stops working for good.
     If you set a password, give the user name with it: the browser asks for both.
 
     A site that is not currently serving cannot be shared, and the call is refused rather than
     handing back an address that returns nothing. The same applies to `port`: nothing listening
     on it means no tunnel. The refusal names the cause: the domain is
-    disabled, its web server is stopped, or — for a Node.js/Python/.NET domain — the app behind
-    the reverse proxy is not running. Fix that first (`start_service`, `start_app`, or
+    disabled, its web server is stopped or has not loaded the site's latest settings (wait a few
+    seconds; `read_log` says why if it stays), or — for a Node.js/Python/.NET domain — the app
+    behind the reverse proxy is not running. Fix that first (`start_service`, `start_app`, or
     `set_domain_enabled`), then call `start_share` again.
 
     ### `stop_share`

@@ -73,6 +73,17 @@ enum ClaudeIntegration {
         return servers?[serverKey] != nil
     }
 
+    /// Kayıtlı köprü açılabiliyor mu? Köprü bir Node.js programıdır; Homebrew'da bir kütüphane yükselince Node.js açılamaz
+    /// hâle gelebilir. Claude o zaman bağlanamaz ve nedenini söylemez.
+    static func bridgeRuns() async -> Bool {
+        let servers = readDesktopConfig()?["mcpServers"] as? [String: Any]
+        let entry = servers?[serverKey] as? [String: Any]
+        if let command = entry?["command"] as? String, command.hasPrefix("/"), !FileManager.default.isExecutableFile(atPath: command) { return false }
+        let path = (entry?["env"] as? [String: String])?["PATH"].map { ["PATH=\($0)"] } ?? []
+        // Köprünün ilk satırı `#!/usr/bin/env node`: Node.js'i o da kayıttaki PATH'te arar.
+        return await Shell.runAsync("/usr/bin/env", arguments: path + ["node", "--version"], timeout: 15).isSuccess
+    }
+
     /// Beceri dosyası kurulu mu?
     static func isSkillInstalled() -> Bool {
         FileHelper.exists(skillPath)

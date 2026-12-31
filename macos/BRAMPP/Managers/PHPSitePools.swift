@@ -8,7 +8,7 @@ enum PHPSitePools {
 
     /// Kimliğe bağlıdır: yeniden adlandırma havuzu etkilemez, soket yolu da 103 karakter sınırını aşmaz.
     private static func stem(_ d: Domain) -> String { "brampp-\(d.id.uuidString.prefix(8).lowercased())" }
-    private static func version(_ d: Domain) -> PHPVersion { d.phpVersion ?? .v83 }
+    private static func version(_ d: Domain) -> PHPVersion { d.phpVersion ?? .standard }
 
     /// Sitenin havuzunun soketi — özel ayarı yoksa `nil`. Sürüm adda durur: iki PHP aynı soketi açamaz.
     static func socket(for d: Domain) -> String? {
@@ -84,22 +84,71 @@ enum PHPSitePools {
             changed.allSatisfy { path in files[path].map { FileHelper.write($0, to: path) } ?? FileHelper.remove(path) }
         }
         FileHelper.createDirectory("\(PathConfig.brewBase)/var/run")
-        var isReloaded = false, problem = ""
-        // Bozuk tek bir havuz, o PHP sürümündeki BÜTÜN siteleri düşürür: önce denetlenir.
-        let test = apply(wanted) ? await Shell.runAsync("\(PathConfig.phpOpt)/php@\(version.rawValue)/sbin/php-fpm", arguments: ["-t"]) : nil
-        if let test, !test.isSuccess { problem = test.error.isEmpty ? test.output : test.error }
-        if test?.isSuccess == true {
-            guard let master else { return nil }        // kapalı: açılışta okur
-            isReloaded = kill(master, SIGUSR2) == 0     // root olarak çalışan PHP'ye sinyal gönderilemez
-            for _ in 0..<6 where isReloaded {
-                try? await Task.sleep(for: .milliseconds(500))
-                if await masterPID(version) != nil, sockets.allSatisfy(FileHelper.exists) { return nil }
+        var isSignalled = false, problem = ""
+        if apply(wanted) {
+            // Bozuk tek bir havuz, o PHP sürümündeki BÜTÜN siteleri düşürür: önce denetlenir.
+            if let refusal = await refusal(version) { problem = refusal } else {
+                guard let master else { return nil }        // kapalı: açılışta okur
+                isSignalled = true
+                if await reload(master, version, opening: sockets) { return nil }
             }
         }
         _ = apply(old)
         guard master != nil else { return problem }
-        if let running = await masterPID(version) { if isReloaded { kill(running, SIGUSR2) } } else { await restart() }
+        if let running = await masterPID(version) { if isSignalled { kill(running, SIGUSR2) } } else { await restart() }
         return problem
+    }
+
+    /// PHP-FPM diskteki ayarı neden kabul etmiyor? Ediyorsa `nil`.
+    private static func refusal(_ version: PHPVersion) async -> String? {
+        let test = await Shell.runAsync("\(PathConfig.phpOpt)/php@\(version.rawValue)/sbin/php-fpm", arguments: ["-t"])
+        return test.isSuccess ? nil : test.error.isEmpty ? test.output : test.error
+    }
+
+    /// Süren PHP istekleri kesilir. Root olarak çalışan PHP'ye sinyal gönderilemez (`false`).
+    private static func reload(_ master: pid_t, _ version: PHPVersion, opening sockets: [String] = []) async -> Bool {
+        guard kill(master, SIGUSR2) == 0 else { return false }
+        for _ in 0..<6 {
+            try? await Task.sleep(for: .milliseconds(500))
+            if await masterPID(version) != nil, sockets.allSatisfy(FileHelper.exists) { return true }
+        }
+        return false
+    }
+
+    // MARK: - phpMyAdmin ve Adminer
+
+    static let toolLimitsFile = "brampp.ini"
+
+    /// Büyük bir SQL dosyası yüklenebilsin, içe aktarma yarıda kesilmesin. `[PATH=…]` yalnız o klasördeki sayfalara geçer ve
+    /// istek bitince geri alınır: php.ini ve siteler aynı kalır. Sayfa bu değerleri değiştiremez; phpMyAdmin'in kendi
+    /// 5 dakikalık sınırı da bu yüzden işlemez.
+    static let toolLimits = "; phpMyAdmin ve Adminer'in sınırları. BRAMPP bu dosyayı kendisi yazar, elle eklenen satır kalmaz.\n"
+        + [PathConfig.phpmyadminDir, PathConfig.adminerDir].map {
+            """
+
+            [PATH=\($0)]
+            upload_max_filesize = 2048M
+            post_max_size = 2064M
+            memory_limit = 2048M
+            max_execution_time = 3600
+            max_input_time = 3600
+
+            """
+        }.joined()
+
+    enum ToolLimits { case unchanged, applied, refused(String) }
+
+    /// Kapalı PHP dosyayı açılışta okur. Çalışan PHP başka bir hata yüzünden yükleyemiyorsa dosya geri alınır: kalsaydı "zaten
+    /// yerinde" sanılır, hata düzelince de denenmezdi.
+    static func applyToolLimits(_ version: PHPVersion) async -> ToolLimits {
+        let folder = PathConfig.phpConfD(version: version.rawValue), path = "\(folder)/\(toolLimitsFile)", old = FileHelper.readString(path)
+        guard old != toolLimits, FileHelper.createDirectory(folder), FileHelper.write(toolLimits, to: path) else { return .unchanged }
+        guard let master = await masterPID(version) else { return .applied }
+        if let problem = await refusal(version) {
+            _ = old.map { FileHelper.write($0, to: path) } ?? FileHelper.remove(path)
+            return .refused(Diagnostics.failureReason(in: problem) ?? problem)
+        }
+        return await reload(master, version) ? .applied : .unchanged
     }
 
     private static func masterPID(_ version: PHPVersion) async -> pid_t? {

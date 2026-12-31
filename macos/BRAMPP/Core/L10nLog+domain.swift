@@ -24,6 +24,17 @@ extension L10n {
         "log.dom.vhostWriteAborted":
             ["tr": "'%@' vhost yazımı iptal edildi — doğrulama sürerken alan adı silinmiş. Silinen bir alan adının vhost'unu geri yazmak, olmayan bir sertifikayı gösteren öksüz bir dosya bırakır ve web sunucusu hiç başlamaz.",
              "en": "The vhost write for '%@' was abandoned — the domain was deleted while validation ran. Rewriting it would leave an orphan pointing at a certificate that no longer exists, and the web server would not start at all."],
+        // %@1 = web sunucusu, %@2 = "PHP 8.5"
+        "log.dom.localhostPHP":
+            ["tr": "%@: localhost, phpMyAdmin ve Adminer artık %@ ile çalışıyor",
+             "en": "%@: localhost, phpMyAdmin and Adminer now run on %@"],
+        "log.dom.toolLimits":
+            ["tr": "phpMyAdmin ve Adminer artık 2 GB'a kadar dosya yükleyebiliyor",
+             "en": "phpMyAdmin and Adminer can now upload files of up to 2 GB"],
+        // %@1 = "PHP 8.5", %@2 = neden
+        "log.dom.toolLimitsRefused":
+            ["tr": "phpMyAdmin ve Adminer'in yükleme sınırı büyütülemedi, %@ ayarında hata var: %@",
+             "en": "The upload limit of phpMyAdmin and Adminer was not raised, the configuration of %@ has an error: %@"],
         "log.dom.shareStopFailedDisable":
             ["tr": "❌ '%@' devre dışı bırakılmadı: açık paylaşım kapatılamadı. Vhost silinseydi herkese açık adres varsayılan siteyi yayınlamaya başlardı.",
              "en": "❌ '%@' was not disabled: its open share could not be closed. Removing the vhost would leave the public address serving the default site."],
@@ -96,6 +107,10 @@ extension L10n {
         "log.tunnel.blockFolder":
             ["tr": "❌ %@ paylaşılmadı — %@ aynı klasörü kullanıyor ve başka bir ad ya da parolayla paylaşılıyor",
              "en": "❌ %@ was not shared — %@ uses the same folder and is shared with a different login"],
+        // %@1 = alan adı, %@2 = web sunucusu
+        "log.tunnel.blockNotLoaded":
+            ["tr": "❌ %@ paylaşılmadı — %@ sitenin son ayarını yüklemedi, adres başka bir sayfayı gösterirdi",
+             "en": "❌ %@ was not shared — %@ has not loaded the site's latest settings, the address would have shown a different page"],
         "log.tunnel.blockPassword":
             ["tr": "❌ %@ paylaşılmadı — parola koruması devreye giremedi",
              "en": "❌ %@ was not shared — the password could not be put in place"],
@@ -120,6 +135,15 @@ extension L10n {
         "log.tunnel.published":
             ["tr": "✅ %@ paylaşımının adresi yayımlandı: %@",
              "en": "✅ the shared address of %@ is published: %@"],
+        "log.tunnel.limit":
+            ["tr": "⏱️ %@ paylaşımı %@ dakika sonra kendiliğinden kapanacak",
+             "en": "⏱️ The share of %@ closes by itself in %@ minutes"],
+        "log.tunnel.limitOff":
+            ["tr": "⏱️ %@ paylaşımının süre sınırı kaldırıldı",
+             "en": "⏱️ The share of %@ no longer has a time limit"],
+        "log.tunnel.ended":
+            ["tr": "⏱️ %@ paylaşımının süresi doldu, adres artık açılmıyor",
+             "en": "⏱️ The share of %@ has run out of time; the address no longer opens"],
         "log.tunnel.stopped":
             ["tr": "%@ paylaşımı durduruldu",
              "en": "sharing stopped for %@"],

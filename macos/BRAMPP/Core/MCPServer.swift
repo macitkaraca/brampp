@@ -609,7 +609,8 @@ final class MCPServer: ObservableObject {
             "username": property("string", "İsteğe bağlı: parolayla birlikte istenecek kullanıcı adı (1–64 ASCII karakter; boşluk, ':' ve '#' olmaz). Verilmezse '\(Localizer.shared.t("share.user"))'. Yalnızca 'password' ile birlikte verilir."),
             "password": property("string", "İsteğe bağlı: ziyaretçiden istenecek parola (4–64 ASCII karakter, boşluksuz). Verilmezse adresi bilen herkes girer. Port paylaşımında kullanılamaz. API'si kendi Authorization başlığını kullanan uygulamalar parolayla çalışmaz."),
             "port": property("integer", "Alan adı yerine YEREL BİR HTTP PORTU paylaş "
-                             + "(ör. 5173 — npm run dev). Veritabanı/önbellek portları reddedilir.")
+                             + "(ör. 5173 — npm run dev). Veritabanı/önbellek portları reddedilir."),
+            "minutes": property("integer", "İsteğe bağlı: paylaşım bu kadar dakika sonra kendiliğinden kapanır (1–1440). Verilmezse durdurulana kadar açık kalır. Açık bir paylaşımda süreyi şu andan yeniden başlatır.")
         ]
         let dbListProperties: [String: Any] = [
             "engine": property("string", "Varsayılan: mysql", allowed: dbEngines)
@@ -700,12 +701,12 @@ final class MCPServer: ObservableObject {
                      schema: schema(), scope: .services, needsWrite: false),
             ToolSpec("start_service",
                      title: "Servisi Başlat",
-                     description: "Bir brew servisini başlatır (ör. httpd, nginx, mariadb, php@8.3, redis).",
+                     description: "Bir brew servisini başlatır (ör. httpd, nginx, mariadb, php@8.5, redis). Apache ve Nginx'in ayarı önce denetlenir; bozuksa neden döner.",
                      schema: schema(serviceProperties, required: ["id"]),
                      scope: .services, needsWrite: true),
             ToolSpec("stop_service",
                      title: "Servisi Durdur",
-                     description: "Bir brew servisini durdurur (ör. httpd, nginx, mariadb, php@8.3, redis).",
+                     description: "Bir brew servisini durdurur (ör. httpd, nginx, mariadb, php@8.5, redis).",
                      schema: schema(serviceProperties, required: ["id"]),
                      scope: .services, needsWrite: true, destructive: true),
             ToolSpec("install_service",
@@ -717,7 +718,7 @@ final class MCPServer: ObservableObject {
                      scope: .services, needsWrite: true, readOnly: false, destructive: false),
             ToolSpec("restart_service",
                      title: "Servisi Yeniden Başlat",
-                     description: "Bir brew servisini yeniden başlatır — yapılandırma değişikliğini uygulamak için (kısa bir kesinti oluşur).",
+                     description: "Bir brew servisini yeniden başlatır — yapılandırma değişikliğini uygulamak için (kısa bir kesinti oluşur). Apache ve Nginx'in ayarı önce denetlenir; bozuksa çalışan sunucuya dokunulmaz ve neden döner.",
                      schema: schema(serviceProperties, required: ["id"]),
                      scope: .services, needsWrite: true, destructive: true),
 
@@ -935,9 +936,9 @@ final class MCPServer: ObservableObject {
         case "stop_app":           return await toolControlApp(arguments, start: false)
         case "app_status":         return await toolAppStatus(arguments)
         case "service_status":     return toolServiceStatus()
-        case "start_service":      return toolControlService(arguments, action: .start)
-        case "stop_service":       return toolControlService(arguments, action: .stop)
-        case "restart_service":    return toolControlService(arguments, action: .restart)
+        case "start_service":      return await toolControlService(arguments, action: .start)
+        case "stop_service":       return await toolControlService(arguments, action: .stop)
+        case "restart_service":    return await toolControlService(arguments, action: .restart)
         case "install_service":    return await toolInstallService(arguments)
         case "read_log":           return toolReadLog(arguments)
         case "read_domain_log":    return await toolReadDomainLog(arguments)
@@ -1099,22 +1100,22 @@ final class MCPServer: ObservableObject {
             }
         }
 
-        // Sürüm varsayılanları — PHP'de kullanıcının Ayarlar'daki tercihi geçerlidir
+        // Kurulu olmayan bir sürümle site hiç açılmazdı
         var domain: Domain
         switch platform {
         case .php:
-            domain = .php(name: name, version: AppSettings.load().defaultPHPVersion,
+            domain = .php(name: name, version: .preferred,
                           ssl: ssl, webServer: webServer)
         case .nodejs:
-            domain = .nodejs(name: name, version: .v20,
+            domain = .nodejs(name: name, version: NodeVersion.v22.orInstalled,
                              port: resolvedPort ?? PathConfig.Ports.nodeRange.lowerBound,
                              ssl: ssl, webServer: webServer)
         case .python:
-            domain = .python(name: name, version: .v312, framework: .fastapi,
+            domain = .python(name: name, version: PythonVersion.v312.orInstalled, framework: .fastapi,
                              port: resolvedPort ?? PathConfig.Ports.pythonRange.lowerBound,
                              ssl: ssl, webServer: webServer)
         case .dotnet:
-            domain = .dotnet(name: name, version: .v8,
+            domain = .dotnet(name: name, version: DotNetVersion.v8.orInstalled,
                              port: resolvedPort ?? PathConfig.Ports.dotnetRange.lowerBound,
                              ssl: ssl, webServer: webServer)
         case .static_:
@@ -1236,6 +1237,9 @@ final class MCPServer: ObservableObject {
             guard let version = PHPVersion(rawValue: raw) else {
                 return .invalidParams("'php_version' geçersiz: \(raw) — "
                                       + PHPVersion.allCases.map(\.rawValue).joined(separator: "|"))
+            }
+            guard version.isInstalled || serviceManager?.unavailable.contains(version.brewPackage) != true else {
+                return .failure("PHP \(raw) kurulu değil ve kurulamaz: Homebrew bu paketi artık kurmuyor. Daha yeni bir sürüm seçin.")
             }
             domain.phpVersion = version
             changes.append("PHP \(version.rawValue)")
@@ -1552,7 +1556,7 @@ final class MCPServer: ObservableObject {
         }
     }
 
-    private func toolControlService(_ arguments: [String: Any], action: ServiceAction) -> ToolOutcome {
+    private func toolControlService(_ arguments: [String: Any], action: ServiceAction) async -> ToolOutcome {
         guard let manager = serviceManager else { return .failure("ServiceManager hazır değil") }
         guard let id = arguments["id"] as? String, !id.isEmpty else {
             return .invalidParams("'id' argümanı zorunludur")
@@ -1562,6 +1566,17 @@ final class MCPServer: ObservableObject {
         }
         guard service.canToggle else {
             return .failure("'\(service.name)' başlatılıp durdurulamaz — yalnızca kurulu bir runtime")
+        }
+
+        // Web sunucusunun sonucu beklenir: ayarı bozuksa dokunulmamıştır ve nedeni söylenmelidir.
+        if action != .stop, service.category == .webServer {
+            // Süren durdurma beklenir: portu hâlâ açık görünür, başlatma "port kullanımda" diye geri dönerdi.
+            for _ in 0..<300 where manager.services.first(where: { $0.id == id })?.isStopping == true { try? await Task.sleep(for: .milliseconds(100)) }
+            if action == .start, await Shell.isProcessAlive(id) { return .text("'\(service.name)' zaten çalışıyor.") }
+            if let refused = await manager.controlAndWait(service, action: action.rawValue) { return .failure(refused) }
+            return manager.services.first { $0.id == id }?.status == .running
+                ? .text("'\(service.name)' çalışıyor ve yanıt veriyor.")
+                : .failure("'\(service.name)' yanıt vermiyor — ayrıntı için read_log.")
         }
 
         switch action {
@@ -1674,12 +1689,17 @@ final class MCPServer: ObservableObject {
         // Yalnızca KATALOGDAKİ servisler: rastgele formül adı kabul etmek, ajanın
         // makineye istediği paketi kurabilmesi demek olurdu.
         guard let svc = manager.services.first(where: { $0.id == name }) else {
-            let ids = manager.services.map(\.id).sorted().joined(separator: ", ")
+            let ids = manager.services.map(\.id).filter { !manager.unavailable.contains($0) }.sorted().joined(separator: ", ")
             return .invalidParams("'\(name)' katalogda yok. Kurulabilir servisler: \(ids)")
         }
         guard svc.status == .notInstalled else {
             return .text("'\(svc.name)' zaten kurulu.")
         }
+        guard !manager.unavailable.contains(svc.id) else {
+            return .failure("'\(svc.name)' kurulamaz: Homebrew bu paketi artık kurmuyor. Daha yeni bir sürüm seçin.")
+        }
+        guard !manager.isInstalling else { return .failure("'\(svc.name)' kurulmadı: başka bir işlem sürüyor (\(manager.installationTitle)).") }
+        if let problem = manager.installObstacle(svc) { return .failure(problem) }
         manager.installService(svc)
         return .text("'\(svc.name)' kurulumu başlatıldı — brew install \(svc.brewName ?? svc.id).\n\n"
                      + "Dakikalar sürebilir ve ilerleme BRAMPP penceresinde görünür. "
@@ -1702,7 +1722,8 @@ final class MCPServer: ObservableObject {
         return .text(live.map { t in
             let url = t.publicURL ?? "(adres bekleniyor)"
             let status = t.publicURL == nil ? "" : t.isPublished ? "  yayında" : "  DNS'e yazılması bekleniyor, henüz açılmaz"
-            return "\(t.domainName) → \(url)\(status)  [yerel: \(t.origin)]"
+            let end = t.endsAt.map { "  kendiliğinden kapanacak: \(Localizer.shared.dayAndTime($0))" } ?? ""
+            return "\(t.domainName) → \(url)\(status)\(end)  [yerel: \(t.origin)]"
         }.joined(separator: "\n"))
     }
 
@@ -1710,13 +1731,14 @@ final class MCPServer: ObservableObject {
         + "dakikalar sürer. Durumu list_shares gösterir; yayımlanmadan adrese istek atmayın ve paylaşımı yeniden "
         + "başlatmayın, bekleme uzar.\n\n"
 
-    /// `start_share`in ad ve parola yanlışları. Yok sayılsalardı ("pass" gibi yanlış yazılmış bir ad da) site, isteyen
-    /// parolalı sanırken herkese açılırdı.
-    static func shareLoginMistake(_ arguments: [String: Any]) -> String? {
-        let known = ["name", "port", "username", "password"]
+    /// `start_share`in argüman yanlışları. Yok sayılsalardı ("pass" gibi yanlış yazılmış bir ad da) site, isteyen
+    /// parolalı ya da süreli sanırken herkese açılırdı.
+    static func shareMistake(_ arguments: [String: Any]) -> String? {
+        let known = ["name", "port", "username", "password", "minutes"]
         if let unknown = arguments.keys.sorted().first(where: { !known.contains($0) }) {
             return "Bilinmeyen argüman: '\(unknown)'. Kabul edilenler: \(known.joined(separator: ", "))"
         }
+        if let minutes = arguments["minutes"] as? Int, !(1...1440).contains(minutes) { return "'minutes' 1–1440 arasında olmalı" }
         let user = arguments["username"] as? String, password = arguments["password"] as? String
         if arguments["port"] != nil {
             return user == nil && password == nil ? nil : "Port paylaşımında parola istenemez: önünde parolayı soracak bir web sunucusu yok. Alan adını paylaşın."
@@ -1730,12 +1752,16 @@ final class MCPServer: ObservableObject {
 
     private func toolStartShare(_ arguments: [String: Any]) async -> ToolOutcome {
         guard let manager = tunnelManager else { return .failure("TunnelManager hazır değil") }
-        if let mistake = Self.shareLoginMistake(arguments) { return .invalidParams(mistake) }
+        if let mistake = Self.shareMistake(arguments) { return .invalidParams(mistake) }
+        let minutes = arguments["minutes"] as? Int ?? 0
+        func closing(_ key: String) -> String {
+            manager.tunnel(for: key)?.endsAt.map { "Paylaşım kendiliğinden kapanacak: \(Localizer.shared.dayAndTime($0)). " } ?? ""
+        }
 
         // Alan adı yerine düz bir yerel port paylaşımı — BRAMPP'ta kayıtlı olmayan
         // bir geliştirme sunucusu (npm run dev gibi) için.
         if let port = arguments["port"] as? Int {
-            guard await manager.startPort(port) else {
+            guard await manager.startPort(port, minutes: minutes) else {
                 switch manager.lastPortRefusal {
                 case .outOfRange:
                     return .invalidParams("'\(port)' geçerli bir port değil (1–65535).")
@@ -1757,7 +1783,7 @@ final class MCPServer: ObservableObject {
                 return .failure("Tünel açıldı ama adres alınamadı.")
             }
             return .text("127.0.0.1:\(port) ARTIK HERKESE AÇIK: \(url)\n\n" + Self.dnsNote
-                         + "Bu adresi bilen herkes erişebilir. Kapatmak için: "
+                         + "Bu adresi bilen herkes erişebilir. \(closing(key))Kapatmak için: "
                          + "stop_share name=\"\(key)\"")
         }
 
@@ -1778,7 +1804,7 @@ final class MCPServer: ObservableObject {
            open.rule?.password != password || user != nil && open.rule?.user != user {
             return .failure("'\(domain.name)' zaten paylaşılıyor. Kullanıcı adını ya da parolayı eklemek veya değiştirmek için önce stop_share ile kapatın.")
         }
-        guard await manager.start(domain: domain, user: user, password: password) else {
+        guard await manager.start(domain: domain, user: user, password: password, minutes: minutes) else {
             switch manager.lastBlock {
             case .domainDisabled:
                 return .failure("'\(domain.name)' devre dışı — vhost'u yok, paylaşılamaz. "
@@ -1797,6 +1823,8 @@ final class MCPServer: ObservableObject {
                 return .failure("'\(domain.name)' paylaşılmadı: sitenin kendi parola ayarı (çoğunlukla .htaccess'te) paylaşım parolasıyla çakışıyor; bu Mac'i muaf tutuyor ya da parola dosyası bu Mac'te yok. password vermeden PAYLAŞMAYIN: site herkese açık olabilir. Önce o ayarın kaldırılması gerekir.")
             case .folderInUse(let other):
                 return .failure("'\(domain.name)' paylaşılmadı: '\(other)' aynı klasörü kullanıyor ve başka bir kullanıcı adı ya da parolayla paylaşılıyor. Aynı username ve password ile paylaşın ya da önce '\(other)' paylaşımını stop_share ile kapatın.")
+            case .notLoaded(let name):
+                return .failure("'\(domain.name)' paylaşılmadı: \(name) sitenin son ayarını yüklemedi, adres başka bir sayfayı gösterirdi. Birkaç saniye sonra yeniden deneyin; sürerse nedeni read_log'da.")
             case .noAddress:
                 return .failure("'\(domain.name)' paylaşılmadı: Cloudflare adres vermedi. Art arda çok paylaşım açıldıysa birkaç dakika bekleyip yeniden deneyin.")
             case nil:
@@ -1808,9 +1836,9 @@ final class MCPServer: ObservableObject {
         }
         let rule = manager.tunnel(for: domain.name)?.rule
         return .text("'\(domain.name)' ARTIK HERKESE AÇIK: \(url)\n\n" + Self.dnsNote
-                     + (rule.map { "Ziyaretçi kullanıcı adı '\($0.user)' ve paylaşım açılırken belirlenen parolayla girer. İşiniz bitince " }
-                        ?? "Bu adresi bilen herkes siteye erişebilir. İşiniz bitince ")
-                     + "stop_share ile kapatın; uygulama kapanırken de otomatik kapanır.")
+                     + (rule.map { "Ziyaretçi kullanıcı adı '\($0.user)' ve paylaşım açılırken belirlenen parolayla girer. " }
+                        ?? "Bu adresi bilen herkes siteye erişebilir. ") + closing(domain.name)
+                     + "İşiniz bitince stop_share ile kapatın; uygulama kapanırken de otomatik kapanır.")
     }
 
     private func toolStopShare(_ arguments: [String: Any]) async -> ToolOutcome {

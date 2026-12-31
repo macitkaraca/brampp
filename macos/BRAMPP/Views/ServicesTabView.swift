@@ -29,9 +29,9 @@ struct ServicesTabView: View {
     /// Kurulu olmayan servisleri de göster (varsayılan: gizli — liste sade kalsın)
     @State private var showInstallable: Bool = false
 
-    /// Gösterilecek servisler: showInstallable kapalıyken notInstalled olanlar gizlenir.
+    /// Gösterilecek servisler: showInstallable kapalıyken notInstalled olanlar gizlenir, Homebrew'un kurmadıkları hep.
     private func visible(_ list: [Service]) -> [Service] {
-        showInstallable ? list : list.filter { $0.status != .notInstalled }
+        list.filter { $0.status != .notInstalled || showInstallable && !serviceManager.unavailable.contains($0.id) }
     }
 
     var body: some View {

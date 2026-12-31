@@ -36,13 +36,17 @@ class BaseManager: ObservableObject {
         consoleStore.log(key: key, args: args, type: type)
     }
 
-    /// macOS bildirimi. BRAMPP öndeyken macOS bunu göstermez; o sırada ekran zaten söyler.
-    func notify(title: String, body: String) {
+    static let alwaysShown = "always"
+
+    /// macOS bildirimi. BRAMPP öndeyken gösterilmez; o sırada ekran zaten söyler.
+    /// - Parameter always: ekranda karşılığı yok, BRAMPP öndeyken de gösterilir (`BRAMPPAppDelegate`).
+    func notify(title: String, body: String, always: Bool = false) {
         guard ProcessRole.mayMutateSharedEnvironment, AppSettings.load().notificationsEnabled else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body  = body
         content.sound = .default
+        if always { content.categoryIdentifier = Self.alwaysShown }
         UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
     }

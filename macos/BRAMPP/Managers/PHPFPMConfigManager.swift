@@ -51,10 +51,66 @@ enum ConfigFileEditor {
     }
 }
 
+/// Birlikte değişen ayar dosyaları: sunucu yeni hâli kabul etmezse hepsi eski hâline döner.
+final class ConfigEdit {
+    private var originals: [String: (text: String, encoding: String.Encoding)] = [:]
+
+    /// Kodlama ve okunamayan dosya kuralı `ConfigFileEditor.patch` ile aynıdır.
+    func patch(_ path: String, _ transform: (String) -> String) -> ConfigFileEditor.Result {
+        switch FileHelper.readStringDetailed(path) {
+        case .missing:    return .missing
+        case .unreadable: return .unreadable
+        case .ok(let text, let encoding):
+            let updated = transform(text)
+            guard updated != text else { return .written }
+            originals[path] = (text, encoding)
+            return FileHelper.write(updated, to: path, encoding: encoding) ? .written : .writeFailed
+        }
+    }
+
+    func changed(_ path: String) -> Bool { originals[path] != nil }
+
+    func undo() {
+        for (path, original) in originals { FileHelper.write(original.text, to: path, encoding: original.encoding) }
+    }
+}
+
 enum PHPFPMConfigManager {
     static func phpVersion(from serviceID: String) -> String? {
         guard serviceID.hasPrefix("php@") else { return nil }
         return serviceID.replacingOccurrences(of: "php@", with: "")
+    }
+
+    /// Ayardaki PHP-FPM portunu yalnız BRAMPP'ın yazdığı yerlerde değiştirir: localhost'un blokları ve bir siteye bağlı olmayan
+    /// işleyiciler. Ana dosyaya elle yazılmış başka bir site kendi PHP'sinde kalır.
+    static func retarget(_ config: String, to port: Int) -> String {
+        let ports = PHPVersion.allCases.map { "\($0.port)" }.joined(separator: "|")
+        func replaced(_ text: Substring) -> String {
+            text.replacingOccurrences(of: #"(?<=(?:fcgi://|fastcgi_pass\s{1,20})127\.0\.0\.1:)(?:\#(ports))\b"#, with: "\(port)", options: .regularExpression)
+        }
+        let localhost = #"(?im)(?:^|[{;])\s*(?:ServerName\s+"?localhost\b|server_name\s+localhost\s*;|<VirtualHost\s+_default_)"#
+        var result = "", rest = config.startIndex
+        while let block = siteBlock(in: config, from: rest) {
+            result += replaced(config[rest..<block.lowerBound])
+            result += config[block].range(of: localhost, options: .regularExpression) == nil ? String(config[block]) : replaced(config[block])
+            rest = block.upperBound
+        }
+        return result + replaced(config[rest...])
+    }
+
+    /// Bir sonraki sitenin bloğu: Apache'de `<VirtualHost>`, Nginx'te iç içe konumlarıyla `server { … }`.
+    private static func siteBlock(in config: String, from start: String.Index) -> Range<String.Index>? {
+        guard let opening = config.range(of: #"(?im)^[ \t]*(?:<VirtualHost\b|server\s*\{)"#, options: .regularExpression, range: start..<config.endIndex) else { return nil }
+        guard config[opening].hasSuffix("{") else {
+            let closing = config.range(of: "</VirtualHost>", options: .caseInsensitive, range: opening.upperBound..<config.endIndex)
+            return opening.lowerBound..<(closing?.upperBound ?? config.endIndex)
+        }
+        var depth = 1, end = opening.upperBound
+        while depth > 0, end < config.endIndex {
+            if config[end] == "{" { depth += 1 } else if config[end] == "}" { depth -= 1 }
+            end = config.index(after: end)
+        }
+        return opening.lowerBound..<end
     }
 
     @discardableResult

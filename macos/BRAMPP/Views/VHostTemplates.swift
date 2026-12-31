@@ -199,7 +199,7 @@ struct VHostTemplates {
     // MARK: - Apache: PHP VHost
 
     private static func apachePHP(domain: Domain) -> String {
-        let port     = domain.phpVersion?.port ?? 9083
+        let port     = (domain.phpVersion ?? .standard).port
         let handler  = PHPSitePools.socket(for: domain).map { "proxy:unix:\($0)|fcgi://localhost" } ?? "proxy:fcgi://127.0.0.1:\(port)"
         let options  = apacheOptions(domain)
         let certPath = sslCertPath(for: domain.name)
@@ -280,7 +280,7 @@ struct VHostTemplates {
         return """
         # ═══════════════════════════════════════════════════════════════════
         # Domain: \(domain.name)
-        # Platform: PHP \(domain.phpVersion?.rawValue ?? "8.3") · Apache
+        # Platform: PHP \((domain.phpVersion ?? .standard).rawValue) · Apache
         # SSL: \(domain.sslEnabled ? "Açık" : "Kapalı")
         # Created: \(dateString())
         # ═══════════════════════════════════════════════════════════════════
@@ -496,7 +496,7 @@ struct VHostTemplates {
     // MARK: - Nginx: PHP Server Block
 
     private static func nginxPHP(domain: Domain) -> String {
-        let phpPort  = domain.phpVersion?.port ?? 9083
+        let phpPort  = (domain.phpVersion ?? .standard).port
         let backend  = PHPSitePools.socket(for: domain).map { "unix:\($0)" } ?? "127.0.0.1:\(phpPort)"
         // Nginx'in görünmeyen 1 MB sınırı ve 60 saniyesi yerine PHP'nin kendi ayarları geçerli olsun
         let options  = nginxHidden + """
@@ -585,7 +585,7 @@ struct VHostTemplates {
         return """
         # ═══════════════════════════════════════════════════════════════════
         # Domain: \(domain.name)
-        # Platform: PHP \(domain.phpVersion?.rawValue ?? "8.3") · Nginx
+        # Platform: PHP \((domain.phpVersion ?? .standard).rawValue) · Nginx
         # SSL: \(domain.sslEnabled ? "Açık" : "Kapalı")
         # Created: \(dateString())
         # ═══════════════════════════════════════════════════════════════════
@@ -923,7 +923,7 @@ struct VHostTemplates {
     /// Adminer Apache yapılandırması (extra/adminer.conf).
     /// phpMyAdmin ile aynı desen: Alias + Directory + PHP-FPM handler.
     /// Tek dosya (index.php) hem MySQL/MariaDB hem PostgreSQL'i yönetir.
-    static func adminerApacheConfig(phpPort: Int = 9083) -> String {
+    static func adminerApacheConfig(phpPort: Int = PHPVersion.standard.port) -> String {
         """
         # ═══════════════════════════════════════════════════════════════════
         # Adminer — tek dosyalı web veritabanı yöneticisi
@@ -952,7 +952,7 @@ struct VHostTemplates {
         """
     }
 
-    static func phpmyadminConfig(phpPort: Int = 9083) -> String {
+    static func phpmyadminConfig(phpPort: Int = PHPVersion.standard.port) -> String {
         """
         # ═══════════════════════════════════════════════════════════════════
         # phpMyAdmin Global Alias

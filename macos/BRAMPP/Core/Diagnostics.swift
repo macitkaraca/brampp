@@ -72,7 +72,8 @@ enum Diagnostics {
     /// stderr'e döker; çıkış kodu tek başına güvenilir değil.
     static func configVerdict(server: String, output: String, exitOK: Bool) -> Finding {
         let low = output.lowercased()
-        let ok = exitOK || low.contains("syntax ok") || low.contains("syntax is ok")
+        // Nginx önce "syntax is ok" yazıp sonra pid ya da log dosyasını açamadığı için düşebilir.
+        let ok = exitOK || !low.contains("test failed") && (low.contains("syntax ok") || low.contains("syntax is ok"))
         let id = "config-\(server.lowercased())"
         if ok {
             // Apache uyarıyı MODÜL ETİKETİYLE yazar — `[alias:warn]`, `[core:warn]` —
@@ -106,13 +107,21 @@ enum Diagnostics {
         guard configVerdict(server: "Apache", output: output, exitOK: exitOK).level == .fail else {
             return nil
         }
-        let lines = output.components(separatedBy: .newlines)
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
         // Çıktısı olmayan bir başarısızlık da başarısızlıktır — nil dönmek "geçerli" demek olurdu.
-        guard !lines.isEmpty else { return "apachectl configtest başarısız (çıktı yok)" }
-        let start = lines.firstIndex { $0.lowercased().contains("error") } ?? 0
-        return lines[start..<min(start + 2, lines.count)].joined(separator: " ")
+        return failureReason(in: output) ?? "apachectl configtest başarısız (çıktı yok)"
+    }
+
+    /// Hata çıktısındaki NEDEN. Apache nedeni ikinci satıra yazar (ilki ":" ile biter), Nginx `[emerg]` satırına, kitaplığı
+    /// eksik program dyld satırına. En belirgin işaret önce aranır: "error" bir dosya adında da geçer. İşaret yoksa son satır
+    /// alınır, ama yalnızca "denetim başarısız" diyen kapanış satırı değil: neden onun üstündedir.
+    static func failureReason(in output: String) -> String? {
+        let lines = output.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !lines.isEmpty else { return nil }
+        func isClosing(_ line: String) -> Bool { ["configuration check failed", "configuration failed", "test failed"].contains { line.lowercased().hasSuffix($0) } }
+        let start = ["library not loaded", "symbol not found", "[emerg]", "error"].lazy
+            .compactMap { mark in lines.firstIndex { $0.lowercased().contains(mark) } }.first
+            ?? lines.lastIndex { !isClosing($0) } ?? lines.count - 1
+        return lines[start...].prefix(lines[start].hasSuffix(":") ? 2 : 1).joined(separator: " ")
     }
 
     /// Çıktıdaki ilk eşleşen satır — kullanıcıya tüm dökümü değil, ilgili satırı göster.

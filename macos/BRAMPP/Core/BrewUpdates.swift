@@ -45,6 +45,23 @@ enum BrewUpdates {
         }
     }
 
+    /// `brew info --json=v2`: Homebrew'un artık kurmadığı (`disabled`) formüller, takma adlarıyla. Okunamıyorsa `nil`.
+    static func parseDisabled(_ json: String) -> Set<String>? {
+        struct Answer: Decodable {
+            struct Formula: Decodable { let name: String; let aliases: [String]; let disabled: Bool }
+            let formulae: [Formula]
+        }
+        guard let answer = try? JSONDecoder().decode(Answer.self, from: Data(json.utf8)) else { return nil }
+        return Set(answer.formulae.filter(\.disabled).flatMap { [$0.name] + $0.aliases })
+    }
+
+    /// `Error: No available formula with the name "node@18". Did you mean…` → `node@18`
+    static func missingFormula(_ error: String) -> String? {
+        guard let start = error.range(of: "No available formula with the name \""),
+              let end = error[start.upperBound...].firstIndex(of: "\"") else { return nil }
+        return String(error[start.upperBound..<end])
+    }
+
     struct Preview: Equatable {
         /// Değişecek HER paket: istenenler, bağımlılıkları ve onlara bağımlı olanlar.
         var packages: [Package] = []
@@ -159,6 +176,14 @@ enum BrewUpdates {
             return .replaces(service: service.name, package: keg.formula, version: p.latest, command: command)
         }
         return nil
+    }
+
+    /// Bu kurulumla sürüm çizgisini kaybedecek hizmet, engel olarak. Listedeki en yeni PHP, `php` paketinin takma adıdır:
+    /// önceki sürüm o paketten kuruluysa brew yenisini yanına kurmaz, onu yükseltip ortadan kaldırır.
+    static func replacement(byInstalling service: Service, services: [Service], kegs: [String: Keg]) -> Obstacle? {
+        guard service.category == .php, service.id == services.last(where: { $0.category == .php })?.id,
+              let keg = kegs.values.first(where: { $0.formula == "php" }) else { return nil }
+        return replacement(by: [Package(name: "php", current: keg.version, latest: "\(service.id.dropFirst("php@".count)).0")], services: services, kegs: kegs)
     }
 
     /// `mariadb-upgrade` gerekiyor mu? Sunucu tablolarını kendisi uyarlamaz; gereken an, ilk iki

@@ -190,9 +190,10 @@ extension Service {
         Service(id: "php@8.2", name: "PHP 8.2", category: .php, type: .brewService, port: 9082),
         Service(id: "php@8.3", name: "PHP 8.3", category: .php, type: .brewService, port: 9083),
         Service(id: "php@8.4", name: "PHP 8.4", category: .php, type: .brewService, port: 9084),
-        // php@8.5 şu an brew'da "php" formülünün alias'ı — brew install/services alias'ı çözer,
-        // launchd etiketi "homebrew.mxcl.php" olur (refreshStatus port fallback ile yakalar)
         Service(id: "php@8.5", name: "PHP 8.5", category: .php, type: .brewService, port: 9085),
+        // En yeni PHP, `php` formülünün takma adıdır: gerçek adı `Shell.formula` bulur. launchd etiketi de `php` ile
+        // biter, durumunu refreshStatus porttan okur.
+        Service(id: "php@8.6", name: "PHP 8.6", category: .php, type: .brewService, port: 9086),
 
         // Node.js
         Service(id: "node@18", name: "Node.js 18", category: .nodejs, type: .runtime, brewName: "node@18"),

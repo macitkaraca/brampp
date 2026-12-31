@@ -163,6 +163,8 @@ struct PathConfig {
     static func shareRules(_ server: WebServer) -> String {
         "\(server == .apache ? vhostsDir : nginxSitesAvailableDir)/000-brampp-share.conf"
     }
+    /// Web sunucusunun son yüklemesinin anı (`DomainManager.loadSite`)
+    static func loadMark(_ server: WebServer) -> String { "\(appSupport)/\(server.rawValue).loaded" }
     static let httpdExtra: String        = Brew.httpdExtra(brewBase)
     static let httpdSSLConf: String      = Brew.httpdSSLConf(brewBase)
     static let phpmyadminConf: String    = Brew.phpmyadminConf(brewBase)
@@ -262,7 +264,7 @@ struct PathConfig {
 
     // MARK: - Portlar
     struct Ports {
-        static let php81 = 9081, php82 = 9082, php83 = 9083, php84 = 9084, php85 = 9085
+        static let php81 = 9081, php82 = 9082, php83 = 9083, php84 = 9084, php85 = 9085, php86 = 9086
         static let nodeRange: ClosedRange<Int>   = 3001...3099
         static let pythonRange: ClosedRange<Int> = 8001...8099
         static let dotnetRange: ClosedRange<Int> = 5001...5099
@@ -273,8 +275,8 @@ struct PathConfig {
             switch version {
             case "8.1": return php81; case "8.2": return php82
             case "8.3": return php83; case "8.4": return php84
-            case "8.5": return php85
-            default: return php83
+            case "8.5": return php85; case "8.6": return php86
+            default: return PHPVersion.standard.port
             }
         }
     }

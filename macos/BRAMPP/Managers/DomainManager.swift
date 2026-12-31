@@ -885,9 +885,10 @@ class DomainManager: BaseManager {
             }
             domains[idx] = updated
             saveDomains()
-            hostsOK = await addToHosts(updated.name)
             await ensureDependencies(for: updated)
             await reloadWebServer(for: updated, autoStart: true)
+            // EN SONDA: yönetici parolası dakikalarca beklenebilir, site o süre yüklenmemiş kalmasın.
+            hostsOK = await addToHosts(updated.name)
             log(key: "log.dom.enabled", args: [domain.name], type: .success)
             if !hostsOK {
                 activeAlert = AppAlert(title: Localizer.shared.t("dom.hostsFailed.title"),
@@ -922,12 +923,7 @@ class DomainManager: BaseManager {
                 return hostsOK
             }
 
-            // hosts girişi AYRI ele alınır: kalması siteyi yayında bırakmaz, yalnızca ad
-            // 127.0.0.1'e çözülmeye devam eder. Bu yüzden devre dışı bırakmayı ENGELLEMEZ
-            // ama sessiz de geçilmez — kayıt silindikten sonra o satırı kimse aramaz.
-            hostsOK = await removeFromHosts(domain.name)
-
-            // KAYIT EN SONDA — `addDomain`in TERSİ, ve bilerek.
+            // KAYIT DOSYALARDAN SONRA — `addDomain`in TERSİ, ve bilerek.
             //
             // Oradaki tehlike "dosyaları olan ama kaydı olmayan alan adı"ydı. Burada yönler
             // asimetrik: kayıt "etkin" derken vhost yoksa kullanıcı açık sanır ve site 404
@@ -940,11 +936,15 @@ class DomainManager: BaseManager {
             }
             domains[idx] = updated
             saveDomains()
+            // Kaldırılan vhost için web sunucusunu yenile (durmuş sunucuyu ayağa kaldırma)
+            await reloadWebServer(for: domain)
+            // hosts girişi EN SONDA ve AYRI ele alınır: yönetici parolası beklenirken site yayında kalmasın.
+            // Satırın kalması devre dışı bırakmayı ENGELLEMEZ, yalnızca ad 127.0.0.1'e çözülmeye
+            // devam eder; ama sessiz de geçilmez — kayıt silindikten sonra o satırı kimse aramaz.
+            hostsOK = await removeFromHosts(domain.name)
             if !hostsOK {
                 log(key: "log.dom.disabledHostsLeft", args: [domain.name], type: .warning)
             }
-            // Kaldırılan vhost için web sunucusunu yenile (durmuş sunucuyu ayağa kaldırma)
-            await reloadWebServer(for: domain)
             log(key: "log.dom.disabled", args: [domain.name], type: .success)
         }
         refreshStatus()
@@ -1167,7 +1167,7 @@ class DomainManager: BaseManager {
         do {
             switch domain.platform {
             case .php:
-                try VHostTemplates.samplePHP(domain: domain.name, phpVersion: domain.phpVersion?.rawValue ?? "8.3")
+                try VHostTemplates.samplePHP(domain: domain.name, phpVersion: (domain.phpVersion ?? .standard).rawValue)
                     .write(toFile: "\(domain.sitePath)/index.php", atomically: true, encoding: .utf8)
             case .nodejs:
                 try VHostTemplates.sampleNodeJS(domain: domain.name, port: domain.port ?? 3001)
@@ -1270,8 +1270,7 @@ class DomainManager: BaseManager {
         guard force || !FileHelper.exists(path) else { return }
 
         FileHelper.createDirectory(PathConfig.vhostsDir)
-        let phpPort = AppSettings.load().defaultPHPVersion.port
-        if FileHelper.write(VHostTemplates.apacheLocalhostDefault(phpPort: phpPort), to: path) {
+        if FileHelper.write(VHostTemplates.apacheLocalhostDefault(phpPort: PHPVersion.preferred.port), to: path) {
             log(key: "log.dom.defaultVhostCreated", args: [path], type: .info)
             Task { await reloadApache() }
         } else {
@@ -1295,7 +1294,7 @@ class DomainManager: BaseManager {
             // Çalışan kapı korunur: varsayılan PHP kurulu olmayabilir.
             func port(in config: String) -> Int {
                 config.range(of: #"(?<=fcgi://127\.0\.0\.1:)\d+"#, options: .regularExpression).flatMap { Int(config[$0]) }
-                    ?? AppSettings.load().defaultPHPVersion.port
+                    ?? PHPVersion.preferred.port
             }
             let isWritten = await withConfigWriteLock {
                 // Elle eklenmiş satırlar kopyada kalır; httpd.conf iki dosyayı ADIYLA yükler, kopyayı okumaz.
@@ -1314,6 +1313,44 @@ class DomainManager: BaseManager {
             let isWritten = await webServerConfigValid(.nginx)
                 && NginxConfigManager.rewriteMainConfig(sslAvailable: NginxConfigManager.localhostSSLReady)
             report("Nginx", await isWritten ? reloadNginx() : false)
+        }
+    }
+
+    /// localhost, phpMyAdmin ve Adminer'i `PHPVersion.preferred`e bağlar. Dosyalarda PHP'nin adı değil PORTU yazılıdır: o sürüm
+    /// kurulunca, kaldırılınca ya da BRAMPP'ın PHP'si değişince eskide kalırlar. Elle eklenen satırlar ve siteler durur.
+    func syncLocalhostPHP() async {
+        let php = PHPVersion.preferred
+        guard Shell.isBrewInstalled, php.isInstalled else { return }
+        switch await withConfigWriteLock({ await PHPSitePools.applyToolLimits(php) }) {
+        case .applied:             log(key: "log.dom.toolLimits", type: .success)
+        case .refused(let reason): log(key: "log.dom.toolLimitsRefused", args: [php.displayName, reason], type: .warning)
+        case .unchanged:           break
+        }
+        for server in WebServer.allCases {
+            let paths: [String]
+            switch server {
+            case .apache: paths = [PathConfig.httpdConf, PathConfig.httpdSSLConf, PathConfig.apacheDefaultVHost, PathConfig.phpmyadminConf, PathConfig.adminerConf]
+            case .nginx:  paths = PathConfig.isNginxInstalled && NginxConfigManager.isMainConfigRewritten ? [PathConfig.nginxConf] : []
+            }
+            func updated(_ config: String) -> String {
+                let config = PHPFPMConfigManager.retarget(config, to: php.port)
+                return server == .nginx ? NginxConfigManager.allowingUploads(config) : config
+            }
+            guard paths.contains(where: { FileHelper.readString($0).map { updated($0) != $0 } ?? false }) else { continue }
+            let isServing = await Shell.isProcessAlive(server == .apache ? "httpd" : "nginx")
+            // PHP önce: açılamıyorsa dosyalar çalışan eskisini göstermeyi sürdürsün, yoksa localhost 503 verirdi.
+            if isServing, await ensureServiceRunning?(php.brewService) != true { continue }
+            let isWritten = await withConfigWriteLock {
+                guard await webServerConfigValid(server, reports: true) else { return false }
+                let edit = ConfigEdit()
+                for path in paths { _ = edit.patch(path, updated) }
+                if await webServerConfigValid(server) { return true }
+                edit.undo()
+                return false
+            }
+            guard isWritten else { continue }
+            if isServing, await !load(server) { continue }
+            log(key: "log.dom.localhostPHP", args: [server.displayName, php.displayName], type: .success)
         }
     }
 
@@ -1345,10 +1382,32 @@ class DomainManager: BaseManager {
             let text = current.isEmpty ? nil : VHostTemplates.shareRules(server, current)
             guard text != old else { return true }
             guard await webServerConfigValid(server, reports: true) else { return false }
-            if put(text), await webServerConfigValid(server, reports: true), await server == .apache ? reloadApache() : reloadNginx() { return true }
+            if put(text), await webServerConfigValid(server, reports: true), await load(server) { return true }
             _ = put(old)        // dosya hep yürürlükteki kural olsun: yoksa sonraki çağrı "zaten yerinde" sanır
             return false
         }
+    }
+
+    /// Paylaşılacak sitenin diskteki hâli sunucuya yüklenmemişse yükletir: sunucunun bilmediği sitenin adresi varsayılan
+    /// siteyi yayınlar. Yüklenmişse dokunmaz, başka bir sitenin dosyası bozukken de paylaşılabilsin.
+    /// - Returns: `false`: yüklenemedi, paylaşım açılmamalı.
+    func loadSite(_ domain: Domain) async -> Bool {
+        await withConfigWriteLock {
+            // Sunucu açılırken de yeniden yüklenirken de bütün dosyaları okur.
+            let loads = [await Shell.startDate(of: domain.webServer == .apache ? "httpd" : "nginx"), lastLoad(domain.webServer)].compactMap { $0 }
+            if let changed = FileHelper.changeDate(domain.vhostConfigPath), loads.contains(where: { changed < $0 }) { return true }
+            return await load(domain.webServer)
+        }
+    }
+
+    /// Son başarılı sıcak yüklemenin BAŞLADIĞI an: sunucu, ondan önce yazılmış her dosyayı okumuştur. Diskte durur, çünkü
+    /// BRAMPP kapanıp açılırken sunucu çalışmayı sürdürür.
+    private func lastLoad(_ server: WebServer) -> Date? {
+        FileHelper.readString(PathConfig.loadMark(server)).flatMap(Double.init).map { Date(timeIntervalSince1970: $0) }
+    }
+
+    private func markLoad(_ server: WebServer, _ start: Date) {
+        FileHelper.write("\(start.timeIntervalSince1970)", to: PathConfig.loadMark(server))
     }
 
     /// HTTP/2 isteyen Apache sitesi için Apache'yi hazırlar. Olmuyorsa site HTTP/1.1'de kalır (`false`).
@@ -1370,21 +1429,34 @@ class DomainManager: BaseManager {
             guard await webServerConfigValid(.apache, reports: true),
                   FileHelper.write(old, to: PathConfig.httpdConf + ".brampp.bak", encoding: encoding) else { return false }
             // Süren bir `graceful` yeni kipi görüp Apache'yi öldürür, sonra "kapandı" sanıp ikinci kez başlatırdı.
-            apacheRestarts += 1
-            defer { apacheRestarts -= 1 }
-            while apacheReloads > 0 { try? await Task.sleep(for: .milliseconds(50)) }
-            var isRestarted = false
-            if FileHelper.write(ApacheConf.enablingHTTP2(old), to: PathConfig.httpdConf, encoding: encoding),
-               await webServerConfigValid(.apache, reports: true) {     // mod_php bu kipte çalışmaz, burada yakalanır
-                guard await Shell.isProcessAlive("httpd") else { return true }
-                log(key: "log.dom.http2Restarting", type: .command)
-                isRestarted = true
-                if await restartApacheFully() { return true }
+            return await withoutReloads {
+                var isRestarted = false
+                if FileHelper.write(ApacheConf.enablingHTTP2(old), to: PathConfig.httpdConf, encoding: encoding),
+                   await webServerConfigValid(.apache, reports: true) {     // mod_php bu kipte çalışmaz, burada yakalanır
+                    guard await Shell.isProcessAlive("httpd") else { return true }
+                    log(key: "log.dom.http2Restarting", type: .command)
+                    isRestarted = true
+                    if await restartApacheFully() { return true }
+                }
+                FileHelper.write(old, to: PathConfig.httpdConf, encoding: encoding)
+                if isRestarted { _ = await restartApacheFully() }
+                return false
             }
-            FileHelper.write(old, to: PathConfig.httpdConf, encoding: encoding)
-            if isRestarted { _ = await restartApacheFully() }
-            return false
         }
+    }
+
+    /// Kullanıcının istediği yeniden başlatma. Yarım bir site dosyasıyla sunucu geri gelemezdi; o sırada süren bir `graceful`
+    /// ise durdurulan Apache'yi brew'un dışında açardı.
+    func whileRestarting(_ restart: () async -> Void) async {
+        await withConfigWriteLock { await withoutReloads(restart) }
+    }
+
+    /// Süren Apache yüklemesinin bitmesini bekler, yenilerini iş bitene kadar bekletir.
+    private func withoutReloads<T>(_ work: () async -> T) async -> T {
+        apacheRestarts += 1
+        defer { apacheRestarts -= 1 }
+        while apacheReloads > 0 { try? await Task.sleep(for: .milliseconds(50)) }
+        return await work()
     }
 
     /// Sunucuların son yüklemede okuduğu havuz soketleri. Kayıt yoksa o sunucu bu oturumda henüz yüklenmedi: neye
@@ -1474,7 +1546,8 @@ class DomainManager: BaseManager {
         return await restartApache?() ?? false
     }
 
-    private func withConfigWriteLock<T>(_ body: () async -> T) async -> T {
+    /// YİNELENEMEZ: kilidi tutan iş içinden yeniden istenirse sonsuza kadar bekler.
+    func withConfigWriteLock<T>(_ body: () async -> T) async -> T {
         while configWriteInProgress {
             try? await Task.sleep(nanoseconds: 50_000_000)   // 50ms — nadir yol
         }
@@ -1681,7 +1754,7 @@ class DomainManager: BaseManager {
             isValid = r.isSuccess || r.output.contains("Syntax OK")
         case .nginx:
             r = await Shell.bashAsync("\(Shell.brewPrefix)/bin/nginx -t 2>&1")
-            isValid = r.isSuccess || r.output.lowercased().contains("syntax is ok")
+            isValid = r.isSuccess       // "syntax is ok" yetmez: sonra pid ya da log dosyasını açamayıp düşebilir
         }
         if reports, !isValid { log("↳ \(ws.displayName): \(r.output)", type: .error) }
         return isValid
@@ -1738,12 +1811,14 @@ class DomainManager: BaseManager {
         return await task.value
     }
 
+    private func load(_ server: WebServer) async -> Bool { await server == .apache ? reloadApache() : reloadNginx() }
+
     private func loadApacheConfig() async -> Bool {
         let apachectl = "\(Shell.brewPrefix)/bin/apachectl"
         while apacheRestarts > 0 { try? await Task.sleep(for: .milliseconds(50)) }
         apacheReloads += 1
         defer { apacheReloads -= 1 }
-        let sockets = PHPSitePools.sockets(in: PathConfig.vhostsDir)
+        let start = Date(), sockets = PHPSitePools.sockets(in: PathConfig.vhostsDir)
         guard await Shell.isProcessAlive("httpd") else {
             loadedSockets[.apache] = nil
             log(key: "log.dom.apacheNotRunning", type: .info)
@@ -1766,6 +1841,7 @@ class DomainManager: BaseManager {
         }
         if r.isSuccess {
             loadedSockets[.apache] = sockets
+            markLoad(.apache, start)
             log(key: "log.dom.apacheReloaded", type: .success)
         } else {
             log(key: "log.dom.apacheReloadFailed", args: [r.output], type: .error)
@@ -1776,21 +1852,36 @@ class DomainManager: BaseManager {
     @discardableResult
     private func reloadNginx() async -> Bool {
         let nginx = "\(Shell.brewPrefix)/bin/nginx"
-        let sockets = PHPSitePools.sockets(in: PathConfig.nginxSitesAvailableDir)
+        let start = Date(), sockets = PHPSitePools.sockets(in: PathConfig.nginxSitesAvailableDir)
         guard await Shell.isProcessAlive("nginx") else {
             loadedSockets[.nginx] = nil
             log(key: "log.dom.nginxNotRunning", type: .info)
             return true
         }
         log(key: "log.dom.nginxReloading", type: .command)
-        let r = await Shell.bashAsync("\(nginx) -s reload 2>&1")
-        if r.isSuccess {
+        // `-s reload` yalnız sinyal gönderir: ana süreç ayarı açamayıp eskisiyle sürse de komut 0 döner. `-t` bunların çoğunu görür,
+        // başka programın tuttuğu portu görmez. Kesin kanıt: ana süreç kabul ettiği her ayar için yeni işçi süreçleri başlatır.
+        let workers = await nginxWorkers(), test = await Shell.bashAsync("\(nginx) -t 2>&1")
+        let r = test.isSuccess ? await Shell.bashAsync("\(nginx) -s reload 2>&1") : test
+        var isLoaded = false
+        for _ in 0..<30 where r.isSuccess && !isLoaded {
+            try? await Task.sleep(for: .milliseconds(100))
+            isLoaded = await !nginxWorkers().isSubset(of: workers)
+        }
+        if isLoaded {
             loadedSockets[.nginx] = sockets
+            markLoad(.nginx, start)
             log(key: "log.dom.nginxReloaded", type: .success)
         } else {
-            log(key: "log.dom.nginxReloadFailed", args: [r.output], type: .error)
+            let errors = Shell.quote("\(PathConfig.nginxLogs)/error.log")
+            let reason = r.isSuccess ? await Shell.bashAsync("tail -n 30 \(errors) | grep '\\[emerg\\]' | grep -v 'still could not' | tail -n 1").output : r.output
+            log(key: "log.dom.nginxReloadFailed", args: [reason], type: .error)
         }
-        return r.isSuccess
+        return isLoaded
+    }
+
+    private func nginxWorkers() async -> Set<String> {
+        Set(await Shell.runAsync("/usr/bin/pgrep", arguments: ["-f", "nginx: worker process"]).output.split(separator: "\n").map(String.init))
     }
 
     // MARK: - Hosts File

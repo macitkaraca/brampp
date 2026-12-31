@@ -61,14 +61,32 @@ enum Platform: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+/// Homebrew paketiyle gelen çalışma zamanı sürümü
+protocol RuntimeVersion: CaseIterable, Equatable {
+    var brewPackage: String { get }
+    var isInstalled: Bool { get }
+}
+
+extension RuntimeVersion {
+    /// Kendisi; kurulu değilse kurulu olanların en yenisi. Hiçbiri kurulu değilse yine kendisi.
+    var orInstalled: Self { isInstalled ? self : Self.allCases.reversed().first { $0.isInstalled } ?? self }
+}
+
 // MARK: - PHP Versions
 
-enum PHPVersion: String, Codable, CaseIterable, Identifiable {
+enum PHPVersion: String, Codable, CaseIterable, Identifiable, RuntimeVersion {
     case v81 = "8.1"
     case v82 = "8.2"
     case v83 = "8.3"
     case v84 = "8.4"
     case v85 = "8.5"
+    case v86 = "8.6"
+
+    /// BRAMPP'ın kendi PHP'si: localhost, phpMyAdmin ve Adminer bununla çalışır, sihirbaz bunu kurar, yeni sitede bu seçili
+    /// gelir. En yenisi değil: eklentiler (Xdebug) yeni bir PHP'yi aylar sonra destekler.
+    static let standard = PHPVersion.v85
+
+    static var preferred: PHPVersion { standard.orInstalled }
 
     var id: String { rawValue }
 
@@ -78,12 +96,14 @@ enum PHPVersion: String, Codable, CaseIterable, Identifiable {
 
     var brewService: String { "php@\(rawValue)" }
 
+    var brewPackage: String { brewService }
+
     var isInstalled: Bool { PathConfig.isPHPInstalled(version: rawValue) }
 }
 
 // MARK: - Node Versions
 
-enum NodeVersion: String, Codable, CaseIterable, Identifiable {
+enum NodeVersion: String, Codable, CaseIterable, Identifiable, RuntimeVersion {
     case v18 = "18"
     case v20 = "20"
     case v22 = "22"
@@ -102,7 +122,7 @@ enum NodeVersion: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - Python Versions
 
-enum PythonVersion: String, Codable, CaseIterable, Identifiable {
+enum PythonVersion: String, Codable, CaseIterable, Identifiable, RuntimeVersion {
     case v310 = "3.10"
     case v311 = "3.11"
     case v312 = "3.12"
@@ -169,7 +189,7 @@ enum PythonFramework: String, Codable, CaseIterable, Identifiable {
 
 // MARK: - .NET Versions
 
-enum DotNetVersion: String, Codable, CaseIterable, Identifiable {
+enum DotNetVersion: String, Codable, CaseIterable, Identifiable, RuntimeVersion {
     case v7  = "7.0"
     case v8  = "8.0"
     case v9  = "9.0"
@@ -181,6 +201,8 @@ enum DotNetVersion: String, Codable, CaseIterable, Identifiable {
 
     /// Major sürüm numarası — brew paketi adına karşılık gelir (ör. "8" → dotnet@8)
     var majorVersion: String { rawValue.components(separatedBy: ".").first ?? rawValue }
+
+    var brewPackage: String { "dotnet@\(majorVersion)" }
 
     /// Sürüme özgü dotnet binary yolu
     var versionedBin: String { PathConfig.dotnetBin(majorVersion: majorVersion) }

@@ -9,7 +9,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
 
     // Genel
-    @AppStorage("defaultPHPVersion")    private var defaultPHPVersion: String = "8.3"
     @AppStorage("autoStartServices")    private var autoStartServices: Bool   = false
     @State private var autoStartServiceIds: Set<String> = Set(AppSettings.load().autoStartServiceIds)
     @AppStorage("autoStopOnQuit")       private var autoStopOnQuit: Bool      = true
@@ -46,6 +45,8 @@ struct SettingsView: View {
     // Claude entegrasyonu — dosya sistemi durumu (.onAppear ve her işlemden sonra tazelenir)
     @State private var desktopConfigPresent = false
     @State private var desktopConfigured    = false
+    /// Kayıt var ama köprüyü çalıştıran Node.js açılmıyor
+    @State private var isBridgeBroken       = false
     @State private var codexConfigPresent   = false
     @State private var codexConfigured      = false
     @State private var skillInstalled       = false
@@ -124,27 +125,6 @@ struct SettingsView: View {
 
     private var genelTab: some View {
         Form {
-            // PHP
-            Section {
-                Picker(loc.t("set.php.default"), selection: $defaultPHPVersion) {
-                    ForEach(PHPVersion.allCases) { v in
-                        Text(v.displayName).tag(v.rawValue)
-                    }
-                }
-                .pickerStyle(.menu)
-                .onChange(of: defaultPHPVersion) { _, v in
-                    var s = AppSettings.load()
-                    s.defaultPHPVersion = PHPVersion(rawValue: v) ?? .v83
-                    s.save()
-                    // PHP-FPM portunu gömen tüm web-sunucu config'lerini (localhost,
-                    // phpMyAdmin, Adminer, nginx) yeni portla yenile — aksi halde bu araçlar
-                    // eski FPM portunda kalıp 502/503 verir veya eski sürümde çalışır.
-                    appState.serviceManager.applyDefaultPHPVersionChange(domainManager: appState.domainManager)
-                }
-            } header: {
-                Label(loc.t("set.php.header"), systemImage: "server.rack")
-            }
-
             // Otomatik Yenileme
             Section {
                 HStack(spacing: 8) {
@@ -247,7 +227,7 @@ struct SettingsView: View {
                 configRow(label: "Nginx sites", path: PathConfig.nginxSitesAvailableDir, isDir: true)
                 configRow(label: loc.t("set.pathApacheConf"), path: PathConfig.httpdConf, isDir: false)
                 configRow(label: "Apache VirtualHosts", path: PathConfig.vhostsDir, isDir: true)
-                configRow(label: String(format: loc.t("set.pathPhpIni"), defaultPHPVersion), path: PathConfig.phpIni(version: defaultPHPVersion), isDir: false)
+                configRow(label: String(format: loc.t("set.pathPhpIni"), PHPVersion.preferred.rawValue), path: PathConfig.phpIni(version: PHPVersion.preferred.rawValue), isDir: false)
                 configRow(label: loc.t("set.pathHosts"), path: "/etc/hosts", isDir: false)
                 configRow(label: loc.t("set.pathAppSupport"), path: PathConfig.appSupport, isDir: true)
             } header: {
@@ -541,10 +521,11 @@ struct SettingsView: View {
                 claudeRow(
                     title: loc.t("set.mcp.desktopTitle"),
                     isOn: desktopConfigured,
-                    isMismatched: desktopPortMismatch,
+                    isMismatched: desktopPortMismatch || isBridgeBroken,
                     status: desktopConfigPresent
                         ? (desktopConfigured
-                            ? (desktopPortMismatch ? portMismatchText(desktopWrittenPort) : loc.t("set.mcp.desktopOn"))
+                            ? (isBridgeBroken ? loc.t("set.mcp.bridgeBroken")
+                                : desktopPortMismatch ? portMismatchText(desktopWrittenPort) : loc.t("set.mcp.desktopOn"))
                             : loc.t("set.mcp.desktopOff"))
                         : loc.t("set.mcp.desktopMissing"),
                     buttonLabel: desktopConfigured ? loc.t("set.mcp.desktopRemove") : loc.t("set.mcp.desktopAdd"),
@@ -857,6 +838,7 @@ struct SettingsView: View {
         skillInstalled       = ClaudeIntegration.isSkillInstalled()
         desktopWrittenPort   = desktopConfigured ? writtenDesktopPort() : nil
         codexWrittenPort     = codexConfigured   ? writtenCodexPort()   : nil
+        Task { isBridgeBroken = desktopConfigured ? await !ClaudeIntegration.bridgeRuns() : false }
     }
 
     // MARK: - Port eşitleme

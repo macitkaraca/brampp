@@ -759,7 +759,7 @@ struct EditDomainSheet: View {
     init(domain: Domain) {
         self.domain = domain
         _editedDomain              = State(initialValue: domain)
-        _selectedPHPVersion        = State(initialValue: domain.phpVersion       ?? .v83)
+        _selectedPHPVersion        = State(initialValue: domain.phpVersion       ?? .standard)
         _selectedPythonVersion     = State(initialValue: domain.pythonVersion    ?? .v312)
         _selectedPythonFramework   = State(initialValue: domain.pythonFramework  ?? .fastapi)
         _selectedNodeVersion       = State(initialValue: domain.nodeVersion      ?? .v22)
@@ -849,7 +849,7 @@ struct EditDomainSheet: View {
                     Section("PHP") {
                         // Kurulu sürümler ✓ ile işaretlenir (Python seçicisiyle simetrik)
                         Picker(loc.t("dom.php.version"), selection: $selectedPHPVersion) {
-                            ForEach(PHPVersion.allCases) { v in
+                            ForEach(serviceManager.selectable(selectedPHPVersion)) { v in
                                 HStack {
                                     Text(v.displayName)
                                     if v.isInstalled {
@@ -1008,7 +1008,7 @@ struct EditDomainSheet: View {
                     if editedDomain.platform == .nodejs {
                         Section(loc.t("dom.node.settings")) {
                             Picker("Node.js Versiyonu", selection: $selectedNodeVersion) {
-                                ForEach(NodeVersion.allCases) { v in
+                                ForEach(serviceManager.selectable(selectedNodeVersion)) { v in
                                     HStack {
                                         Text(v.displayName)
                                         if v.isInstalled {
@@ -1028,7 +1028,7 @@ struct EditDomainSheet: View {
                     if editedDomain.platform == .dotnet {
                         Section(".NET") {
                             Picker(".NET Versiyonu", selection: $selectedDotnetVersion) {
-                                ForEach(DotNetVersion.allCases) { v in
+                                ForEach(serviceManager.selectable(selectedDotnetVersion)) { v in
                                     HStack {
                                         Text(v.displayName)
                                         if v.isInstalled {
@@ -1048,7 +1048,7 @@ struct EditDomainSheet: View {
                         Section(loc.t("dom.python.settings")) {
                             // Versiyon seçici
                             Picker("Python Versiyonu", selection: $selectedPythonVersion) {
-                                ForEach(PythonVersion.allCases) { v in
+                                ForEach(serviceManager.selectable(selectedPythonVersion)) { v in
                                     HStack {
                                         Text(v.displayName)
                                         if v.isInstalled {
@@ -1283,7 +1283,7 @@ struct EditDomainSheet: View {
     private var changesPHPSettings: Bool {
         editedDomain.platform == .php && (value(maxBodySizeText) != domain.maxBodySize || value(phpMemoryText) != domain.phpMemoryLimit
             || value(phpTimeText).flatMap(Int.init) != domain.phpMaxTime || editedDomain.phpShowErrors != domain.phpShowErrors
-            || (domain.hasPHPSettings && selectedPHPVersion != (domain.phpVersion ?? .v83)))
+            || (domain.hasPHPSettings && selectedPHPVersion != (domain.phpVersion ?? .standard)))
     }
 
     /// Kural Apache'de ortak dosyadadır (yazılamamış olabilir), Nginx'te sitenin kendi dosyasında.
@@ -1324,7 +1324,7 @@ struct EditDomainSheet: View {
     }
 
     private var hasChanges: Bool {
-        (editedDomain.platform == .php    && selectedPHPVersion    != (domain.phpVersion    ?? .v83))
+        (editedDomain.platform == .php    && selectedPHPVersion    != (domain.phpVersion    ?? .standard))
         || (editedDomain.platform == .python && selectedPythonVersion != (domain.pythonVersion  ?? .v312))
         || (editedDomain.platform == .python && selectedPythonFramework != (domain.pythonFramework ?? .fastapi))
         || (editedDomain.platform == .nodejs && selectedNodeVersion   != (domain.nodeVersion   ?? .v22))
@@ -1675,8 +1675,8 @@ struct AddDomainSheet: View {
     @State private var domainName:               String = ""
     @State private var selectedPlatform:         Platform = .php
     @State private var selectedWebServer:        WebServer = .apache
-    @State private var selectedPHPVersion:       PHPVersion = .v83
-    @State private var selectedNodeVersion:      NodeVersion = .v20
+    @State private var selectedPHPVersion:       PHPVersion = .standard
+    @State private var selectedNodeVersion:      NodeVersion = .v22
     @State private var selectedPythonVersion:    PythonVersion = .v312
     @State private var selectedPythonFramework:  PythonFramework = .fastapi
     @State private var selectedDotNetVersion:    DotNetVersion = .v8
@@ -2006,7 +2006,8 @@ struct AddDomainSheet: View {
             customPort   = ""
             appCommand   = ""
             buildCommand = ""
-            // Açılışta kurulu bir sürüm seçili olsun
+            // Açılışta kurulu bir sürüm seçili olsun; PHP'de Ayarlar'daki varsayılan
+            selectedPHPVersion = .preferred
             defaultToInstalledVersions()
         }
         .onChange(of: sslEnabled) { _, on in redirectHTTPToHTTPS = on }
@@ -2045,22 +2046,22 @@ struct AddDomainSheet: View {
         switch selectedPlatform {
         case .php:
             Picker(loc.t("dom.php.version"), selection: $selectedPHPVersion) {
-                ForEach(PHPVersion.allCases) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
+                ForEach(serviceManager.selectable(selectedPHPVersion)) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
             }
         case .nodejs:
             Picker("Node.js Versiyonu", selection: $selectedNodeVersion) {
-                ForEach(NodeVersion.allCases) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
+                ForEach(serviceManager.selectable(selectedNodeVersion)) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
             }
         case .python:
             Picker("Python Versiyonu", selection: $selectedPythonVersion) {
-                ForEach(PythonVersion.allCases) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
+                ForEach(serviceManager.selectable(selectedPythonVersion)) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
             }
             Picker("Framework", selection: $selectedPythonFramework) {
                 ForEach(PythonFramework.allCases) { f in Text(f.displayName).tag(f) }
             }
         case .dotnet:
             Picker(".NET Versiyonu", selection: $selectedDotNetVersion) {
-                ForEach(DotNetVersion.allCases) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
+                ForEach(serviceManager.selectable(selectedDotNetVersion)) { v in Text(versionLabel(v.displayName, installed: v.isInstalled)).tag(v) }
             }
         case .static_:
             Text(loc.t("dom.staticNoVer")).foregroundColor(.secondary)
@@ -2070,20 +2071,11 @@ struct AddDomainSheet: View {
     /// Seçili sürüm kurulu değilse, kurulu bir sürüme (en yüksek) varsayılan olarak geçer.
     private func defaultToInstalledVersions() {
         switch selectedPlatform {
-        case .php:
-            if !selectedPHPVersion.isInstalled,
-               let v = PHPVersion.allCases.last(where: { $0.isInstalled }) { selectedPHPVersion = v }
-        case .nodejs:
-            if !selectedNodeVersion.isInstalled,
-               let v = NodeVersion.allCases.last(where: { $0.isInstalled }) { selectedNodeVersion = v }
-        case .python:
-            if !selectedPythonVersion.isInstalled,
-               let v = PythonVersion.allCases.last(where: { $0.isInstalled }) { selectedPythonVersion = v }
-        case .dotnet:
-            if !selectedDotNetVersion.isInstalled,
-               let v = DotNetVersion.allCases.last(where: { $0.isInstalled }) { selectedDotNetVersion = v }
-        case .static_:
-            break
+        case .php:     selectedPHPVersion = selectedPHPVersion.orInstalled
+        case .nodejs:  selectedNodeVersion = selectedNodeVersion.orInstalled
+        case .python:  selectedPythonVersion = selectedPythonVersion.orInstalled
+        case .dotnet:  selectedDotNetVersion = selectedDotNetVersion.orInstalled
+        case .static_: break
         }
     }
 
@@ -2230,7 +2222,7 @@ struct AddDomainSheet: View {
         let bodyTrimmed = maxBodySizeText.trimmingCharacters(in: .whitespaces)
         domain.maxBodySize = bodyTrimmed.isEmpty ? nil : bodyTrimmed
         Task {
-            let ok = await domainManager.addDomain(domain, onHostsFailure: { askSkipHosts(domain.name) })
+            let ok = await domainManager.addDomain(domain, onHostsFailure: { await askSkipHosts(domain.name) })
             isCreating = false
             if ok { dismiss() }
         }
@@ -2241,7 +2233,7 @@ struct AddDomainSheet: View {
     ///
     /// Varsayılan (Return) "İptal et": hosts girişi olmayan alan adı tarayıcıda açılmaz,
     /// yani aceleyle basılan tuş eksik bir site üretmemeli.
-    private func askSkipHosts(_ name: String) -> Bool {
+    private func askSkipHosts(_ name: String) async -> Bool {
         // Parola penceresi başka bir süreçte (SecurityAgent); kapandığında odak BRAMPP'a
         // dönmeyebilir ve soru arkada kalırdı.
         NSApp.activate(ignoringOtherApps: true)
@@ -2251,7 +2243,10 @@ struct AddDomainSheet: View {
         alert.informativeText = String(format: loc.t("dom.hostsFailed.msg"), name)
         alert.addButton(withTitle: loc.t("dom.hostsFailed.cancel"))
         alert.addButton(withTitle: loc.t("dom.hostsFailed.skip"))
-        return alert.runModal() == .alertSecondButtonReturn
+        // Doğrudan açılsaydı ana kuyruk yanıta kadar dururdu: o sırada süresi dolan paylaşım internette açık kalırdı.
+        return await withCheckedContinuation { answer in
+            RunLoop.main.perform { MainActor.assumeIsolated { answer.resume(returning: alert.runModal() == .alertSecondButtonReturn) } }
+        }
     }
 
     // MARK: - Proxy Settings Section

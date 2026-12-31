@@ -12,6 +12,7 @@ struct SharePortSheetView: View {
     @State private var portText = ""
     @State private var isWorking = false
     @State private var refusal: TunnelManager.PortRefusal?
+    @AppStorage("shareMinutes") private var minutes = 0         // `ShareSheetView` ile ortak
 
     private var port: Int? { Int(portText.trimmingCharacters(in: .whitespaces)) }
     private var tunnel: Tunnel? {
@@ -41,6 +42,7 @@ struct SharePortSheetView: View {
         .padding(24)
         .frame(width: LiveShareView.sheetWidth)
         .interactiveDismissDisabled(isWorking)
+        .closesWhenShareEnds(tunnel, dismiss)
     }
 
     private var form: some View {
@@ -57,6 +59,8 @@ struct SharePortSheetView: View {
                         .disabled(isWorking)
                         .onChange(of: portText) { refusal = nil }
                 }
+                Divider()
+                ShareLimitRow(minutes: $minutes).disabled(isWorking)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(14)
@@ -79,7 +83,7 @@ struct SharePortSheetView: View {
                     Task {
                         isWorking = true
                         refusal = nil
-                        let ok = await tunnelManager.startPort(p)
+                        let ok = await tunnelManager.startPort(p, minutes: minutes)
                         isWorking = false
                         if !ok { refusal = tunnelManager.lastPortRefusal }
                     }

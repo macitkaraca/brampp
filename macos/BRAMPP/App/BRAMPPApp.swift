@@ -2,6 +2,7 @@ import SwiftUI
 import Combine
 import AppKit
 import Foundation
+import UserNotifications
 
 @main
 struct BRAMPPApp: App {
@@ -161,7 +162,7 @@ struct BRAMPPApp: App {
                 .environmentObject(appState.tunnelManager)
                 .environmentObject(localizer)
         } label: {
-            MenuBarLabelView(appState: appState)
+            MenuBarLabelView(appState: appState, tunnelManager: appState.tunnelManager)
         }
         // .window stili: SwiftUI HStack/VStack vs. doğru çalışır.
         // .menu (varsayılan) stili native menu item olarak render eder → HStack bozulur.
@@ -317,17 +318,14 @@ class AppState: ObservableObject {
                         self.domainManager.refreshStatus()
                     }
 
-                case .phpInstalled:
-                    Task { await self.domainManager.prunePHPPools() }
+                case .phpChanged:
+                    Task { await self.domainManager.prunePHPPools(); await self.domainManager.syncLocalhostPHP() }
 
                 case .webServerStarted:
-                    // Web sunucusu başladı — domainlerin kullandığı PHP-FPM'leri başlat (ayara bağlı)
-                    let settings = AppSettings.load()
-                    guard settings.startPHPOnWebServerStart else { return }
-                    var versions = Set(self.domainManager.domains.compactMap { d -> PHPVersion? in
-                        d.platform == .php ? (d.phpVersion ?? settings.defaultPHPVersion) : nil
-                    })
-                    if versions.isEmpty { versions = [settings.defaultPHPVersion] }
+                    // Web sunucusu başladı — domainlerin ve localhost'un kullandığı PHP-FPM'leri başlat (ayara bağlı)
+                    guard AppSettings.load().startPHPOnWebServerStart else { return }
+                    var versions = Set(self.domainManager.domains.compactMap { $0.platform == .php ? $0.phpVersion ?? .standard : nil })
+                    versions.insert(.preferred)
                     for v in versions {
                         if let svc = self.serviceManager.services.first(where: { $0.id == "php@\(v.rawValue)" }),
                            svc.status == .stopped, !svc.isBusy {
@@ -509,6 +507,8 @@ class AppState: ObservableObject {
             consoleStore.log(key: "log.app.brewMissing", type: .error)
             return
         }
+        // Ayarlar sıfırlanıp sihirbaz yeniden bitirildi: açılış adımları koşmuştu, PHP ise az önce kurulmuş olabilir.
+        if didBootstrap, ProcessRole.mayMutateSharedEnvironment { Task { await domainManager.syncLocalhostPHP() } }
         bootstrapManagers()
     }
 
@@ -552,8 +552,8 @@ class AppState: ObservableObject {
         if mayMutate {
             UpdateInstaller.pruneOldStaging(keeping: [])
         }
-        // Önceki oturumdan ARTAKALMIŞ tünel süreci varsa öldür: uygulama çökerse
-        // cloudflared yaşamaya devam eder ve site açık kalırdı. Sahipsiz olanları
+        // Önceki oturumdan ARTAKALMIŞ tünel süreci varsa öldür: çökmede tüneli bekçisi
+        // kapatır, bekçi de öldürüldüyse site açık kalmış olabilir. Sahipsiz olanları
         // toplar; bu sürecin ya da aynı dizini paylaşan canlı bir başka kopyanın
         // tünellerine dokunmaz (bkz. TunnelManager.reapOrphansAtLaunch).
         //
@@ -573,6 +573,7 @@ class AppState: ObservableObject {
             Task {
                 await domainManager.restrictDatabaseTools()
                 await domainManager.ensureApacheRules()
+                await domainManager.syncLocalhostPHP()
                 await domainManager.prunePHPPools()
                 _ = await reaping?.value        // artakalan tünel ölmeden parolası kalkmasın
                 await tunnelManager.clearShareRules()
@@ -606,6 +607,11 @@ class AppState: ObservableObject {
         tunnelManager.applyShareRules = { [weak domainManager] server, rules in
             guard mayMutate || ProcessRole.mayMutateSharedEnvironment else { return rules().isEmpty }
             return await domainManager?.applyShareRules(server, rules) ?? false
+        }
+        tunnelManager.loadSite = { [weak domainManager] in await domainManager?.loadSite($0) ?? false }
+        serviceManager.whileRestarting = { [weak domainManager] work in
+            guard let domainManager else { return await work() }
+            await domainManager.whileRestarting(work)
         }
         phpExtensionManager.onIniChange = { [weak domainManager] in await domainManager?.prunePHPPools() }
         domainManager.restartApache = { [weak serviceManager] in
@@ -666,6 +672,28 @@ extension Notification.Name {
 
 // MARK: - MenuBarLabelView
 
+/// Paylaşım açıkken menü çubuğunda duran simge: BRAMPP'ın rafı, çalışan servis sayısı ve yayın dalgaları. TEK görseldir,
+/// çünkü menü çubuğu etiketteki ikinci görseli çizmez; sayı ayrı yazılsaydı dalgaların yanında "4 paylaşım" diye okunurdu.
+/// Şablon kalır: rengini açık, koyu ya da renkli çubuğa göre sistem verir.
+enum MenuBarIcon {
+    static func sharing(running: Int) -> NSImage {
+        let rack = NSImage(named: "MenuBarIcon") ?? NSImage()
+        let waves = NSImage(systemSymbolName: "antenna.radiowaves.left.and.right", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 11, weight: .bold)) ?? NSImage()
+        let count = NSAttributedString(string: running > 0 ? "\(running)" : "",
+                                       attributes: [.font: NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)])
+        let start = running > 0 ? 25 + ceil(count.size().width) : 21
+        let image = NSImage(size: NSSize(width: start + ceil(waves.size.width), height: 18), flipped: false) { _ in
+            rack.draw(in: NSRect(x: 0, y: 0, width: 18, height: 18))
+            count.draw(at: NSPoint(x: 21, y: (18 - count.size().height) / 2))
+            waves.draw(in: NSRect(x: start, y: (18 - waves.size.height) / 2, width: waves.size.width, height: waves.size.height))
+            return true
+        }
+        image.isTemplate = true
+        return image
+    }
+}
+
 /// Menü çubuğu ikonu. Ayrı bir View tipi olmasının İKİ nedeni var:
 ///   1. `App` bir View değildir — `@Environment(\.openWindow)` yalnızca View içinde okunur.
 ///   2. Bu etiket uygulama AÇILIŞINDA render edilir; popover'ın açılmasını beklemez.
@@ -677,11 +705,19 @@ extension Notification.Name {
 /// eylemini `presentMainWindow(createIfMissing:)`'e doğrudan geçirir.
 struct MenuBarLabelView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var tunnelManager: TunnelManager
+    @ObservedObject private var loc = Localizer.shared
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         HStack(spacing: 3) {
-            if appState.isSetupCompleted && Shell.isBrewInstalled {
+            let isSharing = tunnelManager.stoppableCount > 0
+            // Unutulan paylaşım, pencere ve menü açılmadan da görülsün.
+            if isSharing {
+                Image(nsImage: MenuBarIcon.sharing(running: appState.runningServiceCount))
+                    .renderingMode(.template)
+                    .accessibilityLabel(String(format: loc.t("menu.sharing"), tunnelManager.stoppableCount))
+            } else if appState.isSetupCompleted && Shell.isBrewInstalled {
                 // Uygulama logosu (rack) — şablon olarak, menü çubuğu rengine uyar
                 Image("MenuBarIcon")
                     .renderingMode(.template)
@@ -691,7 +727,7 @@ struct MenuBarLabelView: View {
                     .imageScale(.medium)
             }
 
-            if appState.isSetupCompleted && appState.runningServiceCount > 0 {
+            if !isSharing, appState.isSetupCompleted && appState.runningServiceCount > 0 {
                 Text("\(appState.runningServiceCount)")
                     .font(.system(size: 11, weight: .semibold))
                     .monospacedDigit()
@@ -765,7 +801,7 @@ struct WindowHideInterceptor: NSViewRepresentable {
 
 // MARK: - AppDelegate
 
-class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
+class BRAMPPAppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     /// Menü bar gibi adaptör dışı bağlamlardan erişim için paylaşılan referans.
     /// `NSApp.delegate as? BRAMPPAppDelegate` ÇALIŞMAZ — SwiftUI adaptörü kendi
     /// iç delegate'ini atar; cast sessizce nil döner ve Çıkış butonu işlevsiz kalır.
@@ -836,16 +872,27 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
     /// Dil değişimini dinleyen abonelik(ler) — menü çubuğunu canlı yeniden çevirmek için.
     private var menuCancellables = Set<AnyCancellable>()
 
-    /// Sistem kapanışı (Oturumu Kapat / Yeniden Başlat / Bilgisayarı Kapat) sürüyor mu?
+    /// Sistem kapanışı (Oturumu Kapat / Yeniden Başlat / Bilgisayarı Kapat) en son ne zaman duyuruldu?
     /// applicationShouldTerminate bu durumda çıkışı ASLA iptal etmemeli.
-    private var systemIsPoweringOff = false
+    private var powerOffAt: Date?
+
+    /// Duyuru iki dakika geçerlidir. Başka bir uygulama oturum kapatmayı iptal ederse BRAMPP yaşamaya devam eder;
+    /// kalıcı bir bayrak yüzünden Dock'taki "Kapat" artık gizlemez, sormadan çıkardı.
+    static func isPoweringOff(since: Date?, now: Date) -> Bool {
+        since.map { (0..<120).contains(now.timeIntervalSince($0)) } ?? false
+    }
 
     override init() {
         super.init()
         BRAMPPAppDelegate.shared = self
     }
 
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        notification.request.content.categoryIdentifier == BaseManager.alwaysShown ? [.banner, .sound] : []
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        UNUserNotificationCenter.current().delegate = self
         NSApp.setActivationPolicy(.regular)
         // SwiftUI menüleri gecikmeli oluşturur — kısa gecikme + yeniden deneme ile mevcut dile çevir.
         applyMenuLanguage(code: Localizer.shared.code)
@@ -876,12 +923,21 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
 
         // Sistem kapanışı başladığında işaretle — applicationShouldTerminate çıkışı
         // iptal etmemeli (aksi halde oturum kapatma/yeniden başlatma bloklanır).
+        // `.receive(on:)` YOK: çıkış isteği hemen ardından gelir ve açık bir uyarı ana kuyruğu bekletebilir.
         NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.willPowerOffNotification)
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.systemIsPoweringOff = true }
+            .sink { [weak self] _ in
+                self?.powerOffAt = Date()
+                // Kurulum ya da yükseltme penceresi açıkken eskisi gibi beklenir: yarıda kesilen MariaDB yükseltmesi veriyi bozabilir.
+                if self?.appStateRef?.serviceManager.isInstalling != true { self?.allowTerminationOverModals() }
+            }
             .store(in: &menuCancellables)
 
+    }
+
+    /// Açık bir pencere sayfası ya da uyarı, çıkış isteğini `applicationShouldTerminate`e hiç sormadan geri çevirtir.
+    private func allowTerminationOverModals() {
+        NSApp.windows.forEach { $0.preventsApplicationTerminationWhenModal = false }
     }
 
 
@@ -972,7 +1028,7 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
         // Açık bir pencere sayfası (kurulum ilerlemesi) `terminate`i SESSİZCE yutar: servisler durur,
         // uygulama açık kalırdı. Kararı `applicationShouldTerminate` versin.
         func terminate() {
-            NSApp.windows.forEach { $0.preventsApplicationTerminationWhenModal = false }
+            allowTerminationOverModals()
             NSApp.terminate(nil)
         }
         guard stopServices else {
@@ -1033,7 +1089,8 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
         guard let ev = NSAppleEventManager.shared().currentAppleEvent,
               ev.eventClass == AEEventClass(kCoreEventClass),
               ev.eventID    == AEEventID(kAEQuitApplication) else { return false }
-        return ev.attributeDescriptor(forKeyword: AEKeyword(kAEQuitReason)) != nil
+        let reason = AEKeyword(kAEQuitReason)
+        return (ev.attributeDescriptor(forKeyword: reason) ?? ev.paramDescriptor(forKeyword: reason)) != nil
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -1042,7 +1099,7 @@ class BRAMPPAppDelegate: NSObject, NSApplicationDelegate {
         // diyerek tüm işlemi iptal eder ve oturum kilitlenir.
         // İki bağımsız sinyal birlikte kullanılır: willPowerOff bildirimi ile quit
         // AppleEvent'inin sırası macOS sürümleri arasında garanti değildir.
-        if systemIsPoweringOff || isSystemQuitEvent {
+        if Self.isPoweringOff(since: powerOffAt, now: Date()) || isSystemQuitEvent {
             // BEKLEMEDEN: bu yol oturum kapatma / yeniden başlatma yoludur ve burada
             // saliseler bile geciktirmek yasaktır — macOS bekleyen uygulamayı
             // "oturumu kapatmayı engelledi" diye işaretleyip tüm işlemi iptal eder.

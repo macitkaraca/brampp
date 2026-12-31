@@ -6,7 +6,7 @@ import Combine
 class PHPExtensionManager: BaseManager {
     
     @Published var extensions: [PHPExtension] = []
-    @Published var selectedPHPVersion: PHPVersion = .v83
+    @Published var selectedPHPVersion: PHPVersion = .preferred
     @Published var phpIniSettings: [PHPIniSetting] = PHPIniSetting.commonSettings
     
     // MARK: - Load
@@ -16,6 +16,8 @@ class PHPExtensionManager: BaseManager {
             extensions = PHPExtension.popularExtensions; return
         }
 
+        // Seçili sürüm sonradan kaldırılmış olabilir: sürüm kutusu ve liste boş kalmasın.
+        if !selectedPHPVersion.isInstalled { selectedPHPVersion = .preferred }
         prepareSelectedPHPFPMIfNeeded()
 
         log(key: "log.php.loading", args: [selectedPHPVersion.rawValue], type: .info)
@@ -285,13 +287,20 @@ class PHPExtensionManager: BaseManager {
                     enableExtension(extensions[j])
                 }
             } else {
-                log(key: "log.php.installFailed", args: [ext.name, r.error], type: .error)
+                log(key: "log.php.installFailed", args: [ext.name, Self.peclReason(r)], type: .error)
             }
             // Kilit BAŞARIDA DA BAŞARISIZLIKTA DA çözülür: yalnızca başarıda çözülseydi
             // bir kez patlayan uzantı, uygulama kapanana dek yeniden denenemezdi.
             installingExtensions.remove(ext.name)
             isLoading = false; loadExtensions()
         }
+    }
+
+    /// pecl nedeni STANDART ÇIKTIYA yazar: "pecl/xdebug requires PHP (version >= 8.0.0, version <= 8.5.99), installed
+    /// version is 8.6.1". Yalnız `error` gösterilince satır nedensiz kalıyordu.
+    static func peclReason(_ r: Shell.Result) -> String {
+        let lines = r.output.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        return lines.first { $0.contains("requires PHP") } ?? (r.error.isEmpty ? lines.last ?? "\(r.exitCode)" : r.error)
     }
 
     /// `pecl install` uzantıyı ANA php.ini'ye `extension="x.so"` olarak ekler. Uygulama ise
@@ -605,10 +614,10 @@ class PHPExtensionManager: BaseManager {
         return content.replacingCharacters(in: range, with: "\(name) = \(value)")
     }
 
-    /// Sürümün geçerli ayarları: php.ini, ardından onun yerine geçen conf.d dosyaları.
+    /// Sürümün geçerli ayarları: php.ini, ardından onun yerine geçen conf.d dosyaları. phpMyAdmin'in sınırları sayılmaz.
     static func iniText(_ version: PHPVersion) -> String {
         let folder = PathConfig.phpConfD(version: version.rawValue)
-        let extra = FileHelper.contentsOfDirectory(folder).filter { $0.hasSuffix(".ini") }.sorted().map { "\(folder)/\($0)" }
+        let extra = FileHelper.contentsOfDirectory(folder).filter { $0.hasSuffix(".ini") && $0 != PHPSitePools.toolLimitsFile }.sorted().map { "\(folder)/\($0)" }
         return ([PathConfig.phpIni(version: version.rawValue)] + extra).compactMap(FileHelper.readString).joined(separator: "\n")
     }
     

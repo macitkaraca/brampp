@@ -145,6 +145,25 @@ extension L10n {
         // %@1 = servis adı, %@2 = beklenen saniye. Mesaj BEKLEME SÜRESİNİ söyler:
         // "yanıt vermiyor" tek başına kalıcı bir arıza gibi okunuyordu, oysa çoğu zaman
         // yalnızca doğrulama penceresinin dar olduğu anlamına geliyordu.
+        // %@2 = sunucunun kendi hata satırı
+        "log.svc.refusedRestart":
+            ["tr": "%@ yeniden başlatılmadı, çalışmayı sürdürüyor. Durdurulsaydı geri açılamazdı: %@",
+             "en": "%@ was not restarted and is still running. Once stopped, it could not have started again: %@"],
+        "log.svc.refusedStart":
+            ["tr": "%@ başlatılmadı, bu hâliyle açılamaz: %@",
+             "en": "%@ was not started; it cannot run like this: %@"],
+        "log.svc.abandoned":
+            ["tr": "%@ başlatılmadı: bu arada durdurulması istendi",
+             "en": "%@ was not started: a stop was requested meanwhile"],
+        "log.svc.portsNotChanged":
+            ["tr": "%@ portları değiştirilmedi, ayarı zaten hatalı: %@",
+             "en": "The ports of %@ were not changed, its configuration already has an error: %@"],
+        "log.svc.portTaken":
+            ["tr": "%@ portları değiştirilmedi: %@ portunu başka bir program kullanıyor",
+             "en": "The ports of %@ were not changed: another program is using port %@"],
+        "log.svc.portsRolledBack":
+            ["tr": "%@ yeni portları kabul etmedi, dosyalar eski hâline döndü: %@",
+             "en": "%@ did not accept the new ports, every file was restored: %@"],
         "log.svc.startedPortSilent":
             ["tr": "%@ — brew başarılı ama port %@ saniyede açılmadı. Servis hâlâ açılıyor olabilir; birazdan Yenile deyin.",
              "en": "%@ — brew succeeded but the port did not open within %@s. The service may still be starting; refresh in a moment."],
@@ -227,12 +246,6 @@ extension L10n {
             ["tr": "PHP %@ FPM ayarları uygulandı",
              "en": "PHP %@ FPM settings applied"],
         // %@ = port
-        "log.svc.defaultPhpPortApplying":
-            ["tr": "Varsayılan PHP portu (%@) tüm yapılandırmalara uygulanıyor...",
-             "en": "Applying the default PHP port (%@) to all configurations…"],
-        "log.svc.defaultPhpPortApplied":
-            ["tr": "Varsayılan PHP portu güncellendi ve web sunucuları yeniden yüklendi",
-             "en": "Default PHP port updated and web servers reloaded"],
 
         // ── Apache / Nginx yapılandırma dosyaları ───────────────────────────
         "log.svc.httpdConfMissing":
@@ -295,9 +308,6 @@ extension L10n {
              "en": "Apache vhost ports updated (%@ file(s))"],
         // Yamalanan config Apache'ye doğrulatılamadı: yarım yamalı bir yapılandırma
         // Apache'yi hiç başlatmaz, bu yüzden DOKUNULAN HER dosya eski hâline döner.
-        "log.svc.apachePortsRolledBack":
-            ["tr": "Apache yapılandırması geçersiz — port değişikliği geri alındı, dosyalar eski hâline döndürüldü",
-             "en": "The Apache configuration did not validate — the port change was rolled back and every file was restored"],
         // %@1 = HTTP portu, %@2 = HTTPS portu, %@3 = güncellenen dosya sayısı
         "log.svc.nginxPortsUpdated":
             ["tr": "Nginx portları güncellendi — HTTP :%@, HTTPS :%@ (%@ dosya)",

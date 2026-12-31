@@ -188,8 +188,7 @@ enum NginxConfigManager {
         let httpPort  = httpPort  ?? WebServerPorts.nginxHTTP()
         let httpsPort = httpsPort ?? WebServerPorts.nginxHTTPS()
         let root     = PathConfig.localhostDir
-        // Varsayılan PHP sürümünün portu — sabit 8.3 yerine ayarlardan okunur
-        let phpPort  = AppSettings.load().defaultPHPVersion.port
+        let phpPort  = PHPVersion.preferred.port
         let pmaDir   = PathConfig.phpmyadminDir
         let logs     = PathConfig.nginxLogs
         let certPath = "\(PathConfig.localhostSSLDir)/cert.pem"
@@ -257,7 +256,7 @@ enum NginxConfigManager {
     }
 """ : ""
 
-        return """
+        return allowingUploads("""
 worker_processes  1;
 
 events {
@@ -318,6 +317,22 @@ http {
     # ─── Virtual Hosts ───────────────────────────────────────────────────────
     include sites-available/*.conf;
 }
-"""
+""")
+    }
+
+    /// phpMyAdmin ve Adminer için: Nginx'in varsayılanı 1 MB'ı geçen dosyayı ve 60 saniyeyi geçen içe aktarmayı reddeder.
+    /// Siteler kendi değerlerini korur. Dosyada elle yazılmış bir sınır varsa dokunulmaz.
+    static func allowingUploads(_ config: String) -> String {
+        guard !config.contains("client_max_body_size"), !config.contains("fastcgi_read_timeout"),
+              let http = config.range(of: "\nhttp {\n") else { return config }
+        return config.replacingCharacters(in: http, with: """
+
+            http {
+                # Büyük SQL dosyası yüklenebilsin, uzun süren içe aktarma yarıda kesilmesin
+                client_max_body_size 0;
+                fastcgi_read_timeout 3600s;
+
+
+            """)
     }
 }

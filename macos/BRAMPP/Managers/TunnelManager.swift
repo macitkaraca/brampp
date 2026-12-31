@@ -60,14 +60,64 @@ final class TunnelManager: BaseManager {
     nonisolated(unsafe) private static var ownedPIDs: [Int: String] = [:]
     nonisolated private static let ownedLock = NSLock()
 
-    nonisolated static func rememberOwned(_ pid: Int, key: String) {
+    nonisolated static func rememberOwned(_ pid: Int, key: String, guardian: Process? = nil) {
         ownedLock.lock(); defer { ownedLock.unlock() }
         ownedPIDs[pid] = key
+        guards[pid] = guardian
     }
 
     nonisolated static func forgetOwned(_ pid: Int) {
         ownedLock.lock(); defer { ownedLock.unlock() }
         ownedPIDs.removeValue(forKey: pid)
+        guards.removeValue(forKey: pid)?.terminate()        // tünel hâlâ yaşıyorsa o da kapanır: aynı süreç grubundalar
+    }
+
+    /// Tünel PID'i → bekçisi. BRAMPP çökerse ya da zorla kapatılırsa tüneli bekçi kapatır; yoksa site, BRAMPP bir
+    /// daha açılana kadar internette kalırdı.
+    ///
+    /// Bekçi, yazma ucu yalnızca bu süreçte duran bir borudan okur. Süreç nasıl ölürse ölsün çekirdek o ucu kapatır,
+    /// okuma biter ve sıra tünele gelir. Zamanlayıcıyla yoklamaz.
+    nonisolated(unsafe) private static var guards: [Int: Process] = [:]
+
+    /// Tüneli bekçinin kendisi başlatır: ayrı başlatılsaydı, ikisinin arasında kapanan BRAMPP tüneli bekçisiz bırakırdı.
+    /// - `$(…)`: tünel bekçinin alt süreci olmaz. Olsaydı kendiliğinden kapandığında toplanmaz, yaşıyor görünürdü.
+    /// - `trap`: BRAMPP bu arada kapandıysa PID'i yazmak bekçiyi öldürmesin.
+    /// - Tünel tam doğarken de ölünebilir: kabuk cloudflared'e dönüşene kadar, en çok bir dakika, kimliği yeniden sorulur.
+    private static func guardScript(_ command: String) -> String {
+        """
+        pid=$(nohup \(command) </dev/null >/dev/null 2>&1 & echo $!)
+        trap '' PIPE
+        echo "$pid"
+        exec >/dev/null
+        read -r _
+        n=300
+        while [ $n -gt 0 ] && kill -0 "$pid"; do
+          case "$(ps -o comm= -p "$pid")" in *cloudflared*) exec kill -9 "$pid" ;; esac
+          sleep 0.2; n=$((n - 1))
+        done
+        """
+    }
+
+    /// Sahiplik kaydını da tutar: açılış toparlaması bu sürece DOKUNMAZ, çıkış kapatması yalnızca bu kayıttakileri hedefler.
+    /// - Returns: tünelin PID'i; `nil`: başlamadı.
+    static func spawn(_ command: String, key: String) async -> Int? {
+        let guardian = Process(), line = Pipe(), output = Pipe()
+        guardian.executableURL = URL(fileURLWithPath: "/bin/bash")
+        guardian.arguments = ["-c", guardScript(command)]
+        guardian.environment = Shell.shellEnv
+        guardian.standardInput = line
+        guardian.standardOutput = output
+        guardian.standardError = FileHandle.nullDevice
+        // Başka bir alt süreç yazma ucunu miras alsaydı, o yaşadıkça bekçi uyanmazdı.
+        _ = fcntl(line.fileHandleForWriting.fileDescriptor, F_SETFD, FD_CLOEXEC)
+        guard (try? guardian.run()) != nil else { return nil }
+        let reader = output.fileHandleForReading
+        let answer = await withCheckedContinuation { c in
+            DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: reader.availableData) }
+        }
+        guard let pid = Int(String(decoding: answer, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) else { return nil }
+        rememberOwned(pid, key: key, guardian: guardian)
+        return pid
     }
 
     nonisolated static func isOwned(_ pid: Int) -> Bool {
@@ -191,6 +241,8 @@ final class TunnelManager: BaseManager {
         case folderInUse(String)
         /// Cloudflare adres vermedi (çoğu kez art arda çok paylaşım açıldığı için)
         case noAddress
+        /// Web sunucusu sitenin diskteki ayarını bilmiyor: adres varsayılan siteyi yayınlardı
+        case notLoaded(String)
 
         var logKey: String {
             switch self {
@@ -201,12 +253,13 @@ final class TunnelManager: BaseManager {
             case .ownPassword:    return "log.tunnel.blockOwnPassword"
             case .folderInUse:    return "log.tunnel.blockFolder"
             case .noAddress:      return "log.tunnel.urlTimeout"
+            case .notLoaded:      return "log.tunnel.blockNotLoaded"
             }
         }
 
         var logArgs: [String] {
             switch self {
-            case .webServerDown(let name), .folderInUse(let name): return [name]
+            case .webServerDown(let name), .folderInUse(let name), .notLoaded(let name): return [name]
             default: return []
             }
         }
@@ -270,12 +323,22 @@ final class TunnelManager: BaseManager {
         // Web sunucusu kapalıysa uygulama durumunu sormaya gerek yok — hem gereksiz
         // kabuk çağrısı hem de zaten bildirilmeyecek bir bilgi.
         let appUp = (isApp && serverUp) ? await NativeProcessManager.isRunning(domain: domain) : false
-        // Site kapatılırken kayıt, yönetici parolası beklendiği sürece etkin görünür ama vhost dosyası çoktan silinmiştir.
-        return shareBlockReason(isEnabled: domain.isEnabled && FileHelper.exists(domain.vhostConfigPath),
+        // Site kapatılırken ya da adı değişirken kayıt etkin görünür ama vhost dosyası çoktan silinmiştir.
+        let config = FileHelper.readString(domain.vhostConfigPath)
+        let server = domain.webServer.displayName
+        return shareBlockReason(isEnabled: domain.isEnabled && config != nil,
                                 webServerRunning: serverUp,
-                                webServerName: domain.webServer.displayName,
+                                webServerName: server,
                                 isAppPlatform: isApp,
                                 appRunning: appUp)
+            ?? (servesOrigin(config ?? "", domain) ? nil : .notLoaded(server))
+    }
+
+    /// Dosya, tünelin bağlanacağı kapıyı açıyor mu? HTTPS açılınca kayıt hemen değişir, dosya ise sertifika üretilene
+    /// kadar eski hâlindedir: o kapıda yalnızca varsayılan site yanıt verir.
+    static func servesOrigin(_ config: String, _ domain: Domain) -> Bool {
+        let https = domain.webServer == .apache ? #"(?im)^\s*SSLEngine\s+"?on\b"# : #"(?m)^\s*(ssl_certificate\s|listen\s[^;#]*\sssl\b)"#
+        return !domain.sslEnabled || config.range(of: https, options: .regularExpression) != nil
     }
 
     // MARK: - Başlat / Durdur
@@ -314,6 +377,8 @@ final class TunnelManager: BaseManager {
 
     /// Parola kuralını web sunucusuna yazar — AppState, `DomainManager.applyShareRules`e bağlar.
     var applyShareRules: ((WebServer, () -> [ShareRule]) async -> Bool)?
+    /// Sunucunun siteyi bildiğini güvenceye alır — AppState, `DomainManager.loadSite`a bağlar.
+    var loadSite: ((Domain) async -> Bool)?
 
     /// Açık paylaşımların parola kurallarını web sunucusuyla eşitler.
     private func syncShareRules(_ server: WebServer) async -> Bool {
@@ -371,16 +436,19 @@ final class TunnelManager: BaseManager {
     /// - Parameters:
     ///   - user: `nil`: "misafir". Parola verilmediyse kullanılmaz.
     ///   - password: `nil`: adresi bilen herkes girer.
+    ///   - minutes: adres geldikten bu kadar dakika sonra kendiliğinden kapanır. `0`: süresiz.
     @discardableResult
-    func start(domain: Domain, user: String? = nil, password: String? = nil) async -> Bool {
+    func start(domain: Domain, user: String? = nil, password: String? = nil, minutes: Int = 0) async -> Bool {
         lastBlock = nil         // önceki sitenin nedeni bunun nedeni gibi görünmesin
         guard Self.isCloudflaredInstalled else {
             log(key: "log.tunnel.notInstalled", type: .error)
             return false
         }
+        await untilStopped(domain.name)
         switch Self.startConflict(existing: tunnels[domain.name], now: Date()) {
         case .alreadyLive:
             log(key: "log.tunnel.already", args: [domain.name], type: .warning)
+            if minutes > 0 { limit(domain.name, minutes: minutes) }
             return true
         case .inProgress:
             log(key: "log.tunnel.startInProgress", args: [domain.name], type: .warning)
@@ -427,7 +495,9 @@ final class TunnelManager: BaseManager {
                 failure = await protect(rule)
             }
         } else {
-            failure = await syncShareRules(domain.webServer) ? nil : .passwordFailed
+            // Beklerken sitenin dosyası geri alınmış olabilir, yeniden bakılır.
+            let isLoaded = await syncShareRules(domain.webServer) ? await loadSite?(domain) ?? true : false
+            failure = isLoaded ? await Self.shareBlockReason(for: domain) : .notLoaded(domain.webServer.displayName)
         }
         guard isCurrent(domain.name, startedAt) else {      // iptal edildi: yazdığımız kural geride kalmasın
             if password != nil { await dropRule(domain) }
@@ -440,7 +510,7 @@ final class TunnelManager: BaseManager {
             lastBlock = failure
             return false
         }
-        return await launch(domain.name, startedAt, Self.buildCommand(for: domain))
+        return await launch(domain.name, startedAt, Self.buildCommand(for: domain), minutes)
     }
 
     /// Paylaşımı biten sitenin parola kuralını ve dosyasını kaldırır. Önce kural: dosyası silinmiş kural 500 verir. Kural
@@ -452,7 +522,7 @@ final class TunnelManager: BaseManager {
     }
 
     /// cloudflared'i başlatır, adresi bekler. DNS beklenmez: onu `watchDNS` izler.
-    private func launch(_ key: String, _ startedAt: Date, _ cmd: String) async -> Bool {
+    private func launch(_ key: String, _ startedAt: Date, _ cmd: String, _ minutes: Int) async -> Bool {
         guard isCurrent(key, startedAt) else { return false }
         _ = FileHelper.createDirectory(PathConfig.tunnels)
         // Eski log SİLİNİR: bir önceki oturumun adresi dosyada duruyorsa yeni tünelin
@@ -460,10 +530,8 @@ final class TunnelManager: BaseManager {
         _ = FileHelper.remove(PathConfig.tunnelLog(domain: key))
         log(key: "log.tunnel.starting", args: [key], type: .command)
 
-        // nohup + arka plan: cloudflared uzun ömürlüdür, kabuk çağrısını bloklamamalı.
-        let r = await Shell.bashAsync("nohup \(cmd) >/dev/null 2>&1 & echo $!")
-        guard r.isSuccess,
-              let pid = Int(r.output.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+        Shell.verboseLogCallback?(cmd)
+        guard let pid = await Self.spawn(cmd, key: key) else {
             let rule = tunnels[key]?.rule
             tunnels[key]?.rule = nil
             tunnels[key]?.state = .failed("cloudflared başlatılamadı")
@@ -471,9 +539,6 @@ final class TunnelManager: BaseManager {
             if let rule { await dropRule(rule.domain) }
             return false
         }
-        // Sahiplik kaydı: açılış toparlaması bu PID'e DOKUNMAZ, çıkış kapatması ise
-        // YALNIZCA bu kayıttakileri hedefler.
-        Self.rememberOwned(pid, key: key)
         // Kabuk milisaniyeler sonra cloudflared'e dönüşür. Kayda daha önce girseydi o sırada gelen `reconcile` ya da `stop`
         // onu tanımaz, kaydı ve parola kuralını kaldırır, tünel internette sahipsiz ve parolasız açık kalırdı.
         for _ in 0..<250 where NativeProcessManager.isAlive(pid) {
@@ -504,8 +569,65 @@ final class TunnelManager: BaseManager {
         // Bu satır KASITLI olarak belirgin: makinenin internete açıldığı, kullanıcı
         // ekrana bakmasa bile konsolda iz bırakmalı.
         log(key: "log.tunnel.live", args: [key, url], type: .success)
+        if minutes > 0 { limit(key, minutes: minutes) }
+        watchExit(pid)
         Task { await watchDNS(key, host: String(url.dropFirst("https://".count)), startedAt) }
         return true
+    }
+
+    /// cloudflared kendiliğinden kapanınca kayıt hemen düşer. BRAMPP arka plandayken durumu yoklayan yoktur: menü
+    /// çubuğundaki simge, ölmüş paylaşımı saatlerce açık gösterirdi.
+    private func watchExit(_ pid: Int) {
+        let source = DispatchSource.makeProcessSource(identifier: pid_t(pid), eventMask: .exit, queue: .main)
+        source.setEventHandler { [weak self] in
+            source.cancel()
+            Task { await self?.reconcile() }
+        }
+        source.activate()
+    }
+
+    // MARK: - Süre
+
+    /// Kapanmadan bu kadar önce haber verilir: yeniden açılan paylaşım yeni bir adres alır, gönderilen bağlantı ölür.
+    static let endNotice: TimeInterval = 600
+    /// Testler kısaltır.
+    var minute: TimeInterval = 60
+
+    /// Açık paylaşımın süresini ŞU ANDAN başlatır. `0`: süresiz.
+    func limit(_ key: String, minutes: Int) {
+        guard let tunnel = tunnels[key], tunnel.isLive, !stopping.contains(key) else { return }
+        guard minutes > 0 else {
+            tunnels[key]?.endsAt = nil
+            return log(key: "log.tunnel.limitOff", args: [key])
+        }
+        let end = Date().addingTimeInterval(Double(minutes) * minute)
+        tunnels[key]?.endsAt = end
+        log(key: "log.tunnel.limit", args: [key, "\(minutes)"])
+        Task { await watchEnd(key, tunnel.startedAt, end) }
+    }
+
+    /// Süresi dolan paylaşımı kapatır. Süre değiştirildiyse ya da paylaşım bittiyse bu bekleyişin işi kalmamıştır.
+    private func watchEnd(_ key: String, _ startedAt: Date, _ end: Date) async {
+        /// `continuous`: Mac uyurken de işler.
+        func wait(until date: Date) async -> Bool {
+            try? await Task.sleep(for: .seconds(max(0, date.timeIntervalSinceNow)), clock: .continuous)
+            return isWatched(key, startedAt) && tunnels[key]?.endsAt == end
+        }
+        let loc = Localizer.shared
+        if end.timeIntervalSinceNow > 2 * Self.endNotice {
+            guard await wait(until: end.addingTimeInterval(-Self.endNotice)) else { return }
+            let left = Int((end.timeIntervalSinceNow / 60).rounded())       // Mac uyuyorduysa on dakikadan az kalmıştır
+            if left > 1 {
+                notify(title: String(format: loc.t("share.ending.title"), "\(left)"), body: String(format: loc.t("share.ending.body"), key), always: true)
+            }
+        }
+        guard await wait(until: end) else { return }
+        // Durdurulamayan tünel yayındadır: kapanana kadar denenir.
+        while !(await stop(domainName: key)) {
+            guard await wait(until: Date().addingTimeInterval(30)) else { return }
+        }
+        log(key: "log.tunnel.ended", args: [key], type: .warning)
+        notify(title: loc.t("share.ended.title"), body: String(format: loc.t("share.ended.body"), key), always: true)
     }
 
     /// Kayıt hâlâ BU paylaşımın mı? İptal edilmiş ya da yeniden başlatılmış olabilir.
@@ -542,18 +664,20 @@ final class TunnelManager: BaseManager {
     /// bağlanmamış. Alan adı akışından farkı yalnızca hedefin `127.0.0.1:<port>`
     /// olması; `--http-host-header` verilmez çünkü eşleşecek bir vhost yoktur.
     @discardableResult
-    func startPort(_ port: Int) async -> Bool {
+    func startPort(_ port: Int, minutes: Int = 0) async -> Bool {
         lastPortRefusal = nil
         guard Self.isCloudflaredInstalled else {
             log(key: "log.tunnel.notInstalled", type: .error)
             return false
         }
         let key = Self.portKey(port)
+        await untilStopped(key)
         // Alan adı akışıyla AYNI çakışma kuralı — iki eşzamanlı çağrı iki süreç
         // doğurmamalı (bkz. `startConflict`).
         switch Self.startConflict(existing: tunnels[key], now: Date()) {
         case .alreadyLive:
             log(key: "log.tunnel.already", args: [key], type: .warning)
+            if minutes > 0 { limit(key, minutes: minutes) }
             return true
         case .inProgress:
             log(key: "log.tunnel.startInProgress", args: [key], type: .warning)
@@ -589,7 +713,7 @@ final class TunnelManager: BaseManager {
             "--url", Shell.quote("http://127.0.0.1:\(port)"),
             "--logfile", Shell.quote(PathConfig.tunnelLog(domain: key)),
             "--loglevel", "info", "--metrics", "127.0.0.1:0",
-        ].joined(separator: " "))
+        ].joined(separator: " "), minutes)
     }
 
     // MARK: - DNS
@@ -771,6 +895,11 @@ final class TunnelManager: BaseManager {
     /// Kapatılmakta olanlar: süreci ölmüş, kaydı henüz silinmemiş olabilir.
     private var stopping: Set<String> = []
 
+    /// Kapanmakta olan paylaşım yeniden istenince "zaten açık" sayılmasın: birazdan ölecek adres verilirdi.
+    private func untilStopped(_ key: String) async {
+        while stopping.contains(key) { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
     /// - Returns: paylaşım GERÇEKTEN kapandıysa `true`. `false`, sürecin sinyalleri
     ///   atlattığı ve adresin hâlâ yayında olduğu anlamına gelir — çağıran, kaydın
     ///   yerine yenisini koymamalıdır (yoksa yayında olan sürecin tutamağı kaybolur).
@@ -778,7 +907,7 @@ final class TunnelManager: BaseManager {
     func stop(domainName: String) async -> Bool {
         stopping.insert(domainName)
         defer { stopping.remove(domainName) }
-        let pidFile = PathConfig.tunnelPid(domain: domainName)
+        let pidFile = PathConfig.tunnelPid(domain: domainName), startedAt = tunnels[domainName]?.startedAt
         var pid = tunnels[domainName]?.pid
         if pid == nil, let raw = FileHelper.readString(pidFile) {
             pid = Int(raw.trimmingCharacters(in: .whitespacesAndNewlines))
@@ -799,6 +928,8 @@ final class TunnelManager: BaseManager {
             }
             Self.forgetOwned(pid)
         }
+        // Aynı anda iki kez durdurulduysa ilki bitince site yeniden paylaşılmış olabilir: o kayıt silinirse yeni tünel görünmez.
+        guard tunnels[domainName]?.startedAt == startedAt else { return true }
         // PID dosyası ancak süreç GERÇEKTEN gittiğinde silinir. Yükseltme olmadan bu
         // koşul neredeyse hiç tutmuyordu: her normal durdurma arkasında bir `.pid`
         // dosyası bırakıyor, o dosya da `pruneStrandedLogs`a log'u "hâlâ bir tünele
@@ -924,7 +1055,8 @@ final class TunnelManager: BaseManager {
             }
         }
 
-        for name in dead { markDead(name, observed: observed[name]) }
+        // Kapatılanın sürecini `stop` öldürüyordur: "kendiliğinden kapandı" denmesin.
+        for name in dead where !stopping.contains(name) { markDead(name, observed: observed[name]) }
     }
 
     /// Ölü GÖRÜLEN kayıt hâlâ tablodaki kayıt mı? — SAF kimlik denetimi.
@@ -959,9 +1091,13 @@ final class TunnelManager: BaseManager {
         t.publicURL = nil
         t.isPublished = false
         t.rule = nil
+        t.endsAt = nil
         t.state = .failed("süreç yok")
         tunnels[name] = t
         log(key: "log.tunnel.died", args: [name], type: .warning)
+        if observed?.isLive == true {
+            notify(title: Localizer.shared.t("share.died.title"), body: String(format: Localizer.shared.t("share.ended.body"), name), always: true)
+        }
         if let rule { Task { await dropRule(rule.domain) } }
     }
 
@@ -978,8 +1114,8 @@ final class TunnelManager: BaseManager {
 
     /// AÇILIŞ toparlaması — yalnızca ARTAKALMIŞ tünelleri toplar.
     ///
-    /// Amacı hep buydu: uygulama çökerse cloudflared yaşamaya devam eder ve site
-    /// arkada açık kalır. Ama "açılıyorum" ile "bu tünel sahipsiz" aynı şey değil.
+    /// Uygulama çökerse tüneli bekçisi kapatır (`guardScript`); burası bekçi de öldürülmüşse
+    /// geride kalanı toplar. Ama "açılıyorum" ile "bu tünel sahipsiz" aynı şey değil.
     /// `PathConfig.tunnels` `$HOME`'a bağlı olduğundan aynı dizini birden çok BRAMPP
     /// kopyası paylaşır (kurulu uygulama + Xcode Debug derlemesi + XCTest ana
     /// uygulaması). Ayrım bu yüzden "az önce mi başladım" değil, "bu PID benim mi"
@@ -1093,11 +1229,10 @@ final class TunnelManager: BaseManager {
         }
 
         // Sahiplenilmiş her kayıt bu süreçle birlikte gider: süreci öldürüldü (ya da
-        // zaten ölüydü), dosyaları da bize aitti.
-        for (pid, key) in owned {
-            forgetOwned(pid)
-            discardFiles(for: key)
-        }
+        // zaten ölüydü), dosyaları da bize aitti. Bekçiler BIRAKILMAZ: o anda doğan tünelin
+        // kimliği henüz doğrulanamaz, onu bu süreç ölünce bekçisi kapatır.
+        ownedLock.lock(); ownedPIDs.removeAll(); ownedLock.unlock()
+        for key in owned.values { discardFiles(for: key) }
     }
 
     /// Verilen PID'lerin `comm` sütununda "cloudflared" olduğu DOĞRULANANLAR.

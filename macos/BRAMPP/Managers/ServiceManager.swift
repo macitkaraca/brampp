@@ -14,8 +14,8 @@ enum ServiceManagerEvent {
     case allWebServersStopped
     /// Bir web sunucusu (httpd/nginx) başladı — bağımlı PHP-FPM servisleri başlatılabilir.
     case webServerStarted(serviceId: String)
-    /// Bir PHP sürümü kuruldu — o sürümü bekleyen sitelerin havuzları yazılmalı.
-    case phpInstalled
+    /// Bir PHP sürümü kuruldu ya da kaldırıldı — onu bekleyen sitelerin havuzları yazılmalı, localhost kurulu olana bakmalı.
+    case phpChanged
 }
 
 // MARK: - Kaldırma planı
@@ -128,6 +128,10 @@ class ServiceManager: BaseManager {
     @Published var lastRunSucceeded: Bool? = nil
     /// MariaDB yükseltilmiş ama `mariadb-upgrade` çalıştırılmamış — örneğin Terminal'den.
     @Published private(set) var mariaDBTablesOutdated = false
+    /// Yapılmayan bir işin nedeni. Konsol paneli gizli olabilir, bu yüzden pencerede de gösterilir.
+    @Published var activeAlert: AppAlert?
+    /// Alan adı dosyaları yazılırken ve Apache yeniden yüklenirken bekletir — AppState, `DomainManager.whileRestarting`e bağlar.
+    var whileRestarting: ((() async -> Void) async -> Void)?
 
     // MARK: - Kurulum Onay İstemi (interaktif y/n)
 
@@ -297,7 +301,38 @@ class ServiceManager: BaseManager {
             hasRunFullCheck = true
             log(key: "log.svc.statusUpdated", type: .success)
             persistRunningServices()
+            await refreshAvailability()
         }
+    }
+
+    /// Kurulu olmayan ve Homebrew'un artık kurmadığı hizmetler: önerilmez. Bilinmiyorken boştur, son sözü brew söyler.
+    @Published private(set) var unavailable: Set<String> = []
+    /// En son sorulanlar. Durum denetimi menü çubuğu her açıldığında da koşar; aynı soru yinelenmez.
+    private var askedAvailability: [String] = []
+
+    private func refreshAvailability() async {
+        var names = services.filter { $0.status == .notInstalled }.map { $0.brewName ?? $0.id }
+        guard names != askedAvailability else { return }
+        askedAvailability = names
+        var found: Set<String> = []
+        while !names.isEmpty {
+            let r = await Shell.runAsync(Shell.brewBin, arguments: ["info", "--json=v2", "--formula"] + names, timeout: 60)
+            if r.isSuccess {
+                guard let disabled = BrewUpdates.parseDisabled(r.output) else { return }
+                found.formUnion(disabled.intersection(names))
+                break
+            }
+            // Homebrew'dan kaldırılmış tek bir ad ortak yanıtı boş bırakır: çıkarılıp yeniden sorulur.
+            guard let gone = BrewUpdates.missingFormula(r.error), let i = names.firstIndex(of: gone) else { return }
+            found.insert(gone)
+            names.remove(at: i)
+        }
+        unavailable = found
+    }
+
+    /// Bir sitenin seçebileceği sürümler: kurulamayan ve kurulu olmayan bir sürüm seçilseydi site hiç açılmazdı.
+    func selectable<V: RuntimeVersion>(_ selected: V) -> [V] {
+        V.allCases.filter { $0 == selected || $0.isInstalled || !unavailable.contains($0.brewPackage) }
     }
 
     /// Sürümler `opt` bağlarından okunur: servis başına bir `--version` süreci gerekmez.
@@ -422,22 +457,61 @@ class ServiceManager: BaseManager {
     /// yalnızca gerçekten bağlanamayan bir serviste beklenen süreyi belirler.
     private static let portVerifyTimeout: TimeInterval = 20
 
-    private func controlService(_ service: Service, action: String, expectedStatus: ServiceStatus) {
-        guard let i = beginControl(service, action: action) else { return }
+    /// - Returns: sonucu bekleyen görev; değeri, işlemin NEDEN yapılmadığıdır (bozuk ayar ya da brew'un hatası).
+    @discardableResult
+    private func controlService(_ service: Service, action: String, expectedStatus: ServiceStatus) -> Task<String?, Never>? {
+        guard let i = beginControl(service, action: action) else { return nil }
         if action == "stop" { stoppedOnRequest.insert(service.id) } else { stoppedOnRequest.remove(service.id) }
-        Task {
-            await performControl(service, at: i, action: action, expectedStatus: expectedStatus)
+        return Task {
+            var problem: String?
+            @MainActor func work() async {
+                if action != "stop" { problem = await refusal(of: service) }
+                // Denetim ya da kilit beklenirken "Durdur"a basıldıysa ya da çıkılıyorsa, durdurulan sunucu geri açılmasın.
+                guard problem == nil, action == "stop" || (!isQuitting && !stoppedOnRequest.contains(service.id)) else {
+                    let reason = abandon(service, at: i)
+                    problem = problem ?? reason
+                    return
+                }
+                problem = await performControl(service, at: i, action: action, expectedStatus: expectedStatus)
+            }
+            if action == "restart", Self.webServerIds.contains(service.id), let whileRestarting { await whileRestarting(work) }
+            else { await work() }
             // Yeniden başlatma, sunucu DURDURULAMADIĞI için de başarısız olur: hâlâ ayakta mı, porta bakılır.
             if action == "restart", services[i].status != .running { await refreshStatusLight() }
+            return problem
         }
+    }
+
+    /// Ayarı bozuk web sunucusuna dokunulmaz: yeniden başlatma onu önce DURDURUR, geri gelemez ve bütün siteler kapanır.
+    /// - Returns: kullanıcıya da gösterilen neden; `nil`: engel yok.
+    private func refusal(of service: Service) async -> String? {
+        guard Self.webServerIds.contains(service.id) else { return nil }
+        if activeAlert?.title == service.name { activeAlert = nil }     // pencere kapalıyken kalmış, artık geçersiz uyarı
+        guard let problem = await BrewUpdatesManager.configurationProblem(of: service) else { return nil }
+        return refuse(await Shell.isProcessAlive(service.id) ? "log.svc.refusedRestart" : "log.svc.refusedStart", service, problem)
+    }
+
+    @discardableResult
+    private func refuse(_ key: String, _ service: Service, _ problem: String) -> String {
+        log(key: key, args: [service.name, problem], type: .error)
+        let text = Localizer.shared.tLog(key, args: [service.name, problem])
+        activeAlert = AppAlert(title: service.name, message: text)
+        notify(title: service.name, body: text)     // pencere kapalıyken menü çubuğundan basılmış olabilir
+        return text
+    }
+
+    /// Sonucu beklenen başlatma ya da yeniden başlatma (MCP). `nil`: engel çıkmadı, sonuç `status`ta.
+    func controlAndWait(_ service: Service, action: String) async -> String? {
+        await controlService(service, action: action, expectedStatus: .running)?.value
     }
 
     /// Yükseltmenin yeniden başlatması: sonucu beklenir (`true`: yeniden yanıt veriyor) ve web sunucusu
     /// için `webServerStarted` DUYURULMAZ — kullanıcının durdurduğu PHP'ler bu yüzden geri açılmasın.
+    /// Ayarı ÇAĞIRAN denetlemiş olmalı.
     func restartAndWait(_ service: Service) async -> Bool {
         // Servisler durdurulup çıkılıyorsa sırası gelen hizmet geri açılmasın.
         guard !isQuitting, let i = beginControl(service, action: "restart") else { return false }
-        await performControl(service, at: i, action: "restart", expectedStatus: .running, announcesStart: false)
+        _ = await performControl(service, at: i, action: "restart", expectedStatus: .running, announcesStart: false)
         return services[i].status == .running
     }
 
@@ -459,16 +533,30 @@ class ServiceManager: BaseManager {
         return i
     }
 
+    /// Başlamakta olanın durdurulması istendi. Satırın durumunu sıradaki durdurma yazar.
+    private func abandon(_ service: Service, at i: Int) -> String {
+        services[i].isStarting = false
+        return Localizer.shared.tLog("log.svc.abandoned", args: [service.name])
+    }
+
+    /// - Returns: brew işlemi yapmadıysa nedeni.
     private func performControl(_ service: Service, at i: Int, action: String, expectedStatus: ServiceStatus,
-                                announcesStart: Bool = true) async {
+                                announcesStart: Bool = true) async -> String? {
         let sfx = Self.actionKeySuffix(action)
+        var problem: String?
+        func fail(_ key: String, _ args: [String], _ type: ConsoleEntryType) {
+            log(key: key, args: args, type: type)
+            problem = Localizer.shared.tLog(key, args: args)
+        }
+        /// Durdurma sırasını beklerken port bir an açık görünür: "çalışıyor" sayılsaydı sitelerin PHP'si de başlatılırdı.
+        func isAbandoned() -> Bool { action != "stop" && announcesStart && stoppedOnRequest.contains(service.id) }
         // Fresh start'ta port çakışma kontrolü — ASENKRON (senkron `nc` ana thread'i
         // dondururdu). Task içinde yapılır ki UI donmasın; iptal olursa spinner temizlenir.
         if action == "start", let port = service.port, port > 0,
            await Shell.isPortInUseAsync(port) {
-            log(key: "log.svc.portInUse", args: [service.name, "\(port)"], type: .warning)
+            fail("log.svc.portInUse", [service.name, "\(port)"], .warning)
             services[i].isStarting = false
-            return
+            return problem
         }
 
         let brewName   = Shell.formula(service.brewName ?? service.id)
@@ -521,6 +609,8 @@ class ServiceManager: BaseManager {
             }
         }
 
+        if isAbandoned() { return abandon(service, at: i) }
+
         // "Zaten çalışıyor / durdurulmuş" tespiti
         let alreadyRunning = combined.localizedCaseInsensitiveContains("already started")
             || combined.localizedCaseInsensitiveContains("already running")
@@ -556,10 +646,11 @@ class ServiceManager: BaseManager {
                 // 20 saniyede doğru yanıt, 2,5 saniyede yanlış yanıttan iyidir.
                 let deadline = Date().addingTimeInterval(Self.portVerifyTimeout)
                 var portOpen = false
-                while Date() < deadline {
+                while Date() < deadline, !isAbandoned() {
                     try? await Task.sleep(nanoseconds: 500_000_000)   // 500ms
                     if await Shell.isPortInUseAsync(port) { portOpen = true; break }
                 }
+                if isAbandoned() { return abandon(service, at: i) }
                 if portOpen {
                     services[i].status = .running
                     previousStatuses[service.id] = .running
@@ -598,7 +689,7 @@ class ServiceManager: BaseManager {
                 .components(separatedBy: "\n")
                 .filter { !$0.isEmpty && !$0.localizedCaseInsensitiveContains("Try re-running") }
                 .joined(separator: " | ")
-            log(key: "log.svc.failed\(sfx)", args: [service.name, errorMsg], type: .error)
+            fail("log.svc.failed\(sfx)", [service.name, errorMsg], .error)
             // .error yerine .stopped: hata konsola yazıldı, UI'de butonlar görünür kalsın
             services[i].status = .stopped
             previousStatuses[service.id] = .stopped
@@ -607,6 +698,7 @@ class ServiceManager: BaseManager {
         services[i].isStarting = false
         services[i].isStopping = false
         persistRunningServices()
+        return problem
     }
 
     func startService(_ service: Service)   { controlService(service, action: "start",   expectedStatus: .running) }
@@ -633,7 +725,8 @@ class ServiceManager: BaseManager {
         // brew hatası döndürür ve kullanıcı asıl sorunu (paket hiç kurulu değil) göremez.
         // Bağımlılık listesinde kurulu olmayan servis BULUNABİLİR: dependencyCandidates
         // kayıtlı seçimleri brew'dan kaldırılmış olsa bile listede tutuyor.
-        guard services[i].status != .notInstalled else {
+        // Durum listesi eski olabilir: az önce kurulan hizmet orada henüz "kurulu değil"dir.
+        guard services[i].status != .notInstalled || PathConfig.installedKeg(services[i].brewName ?? serviceId) != nil else {
             log(key: "log.svc.depNotInstalled", args: [services[i].name], type: .warning)
             return false
         }
@@ -677,6 +770,7 @@ class ServiceManager: BaseManager {
                 services[k].isStarting = false
             }
         }
+        if await refusal(of: svc) != nil { return false }
         log(key: "log.svc.autoStartForDomain", args: [svc.name], type: .command)
         let r = await Shell.brewServicesAsync("run", service: brewName)
 
@@ -746,7 +840,8 @@ class ServiceManager: BaseManager {
         Task {
             // Güncel durumu al — bayat cache'e göre çalışan servisi atlamayı önle (startAll ile simetrik)
             await refreshStatusLight()
-            for svc in services where svc.canToggle && svc.status == .running { stopService(svc) }
+            // Başlamakta olan da durdurulur: son istek "Tümünü Durdur"dur.
+            for svc in services where svc.canToggle && !svc.isStopping && (svc.status == .running || svc.isStarting) { stopService(svc) }
         }
         // Domain backend prosesleri stopDomainProcessesIfNeeded → event → AppState zinciriyle durdurulur.
         // Web sunucuları async olarak durduğunda her biri için olay zaten tetiklenir.
@@ -794,7 +889,7 @@ class ServiceManager: BaseManager {
         // arka planda çalışmaya DEVAM eder. Bu yüzden `requireBrew` artık erken çıkmaz.
         let brewReady  = requireBrew(forKey: "log.op.stopOnQuit")
         let runningIdx = brewReady
-            ? services.indices.filter { services[$0].canToggle && services[$0].status == .running }
+            ? services.indices.filter { services[$0].canToggle && (services[$0].status == .running || services[$0].isStarting) }
             : []
 
         // Animasyonu hemen göster — kırmızı spinner + "Durduruluyor..."
@@ -927,8 +1022,16 @@ class ServiceManager: BaseManager {
 
     func note(_ line: String) { installationLog += line + "\n" }
 
+    /// Kurulum başka bir hizmeti ortadan kaldıracaksa onu koruyan açıklama (`BrewUpdates.replacement(byInstalling:)`).
+    func installObstacle(_ service: Service) -> String? {
+        guard case .replaces(let lost, let package, _, let command)? = BrewUpdates.replacement(
+            byInstalling: service, services: services, kegs: BrewUpdatesManager.kegs(of: services)) else { return nil }
+        return String(format: Localizer.shared.t("brewup.obstacle.replaces"), lost, package, service.name, command)
+    }
+
     func installService(_ service: Service) {
         guard requireBrew(forKey: "log.op.serviceInstall", [service.name]) else { return }
+        if let problem = installObstacle(service) { refuse("log.svc.installFailed", service, problem); return }
         // Kurulum durumu (isInstalling / installationLog / ptyController) TEKİLDİR.
         // İkinci bir akış aynı alanları ezer ve ilkini istemine yanıtsız bırakır.
         guard !isInstalling else {
@@ -968,7 +1071,7 @@ class ServiceManager: BaseManager {
                 if PHPFPMConfigManager.normalize(for: phpVersion) {
                     log(key: "log.svc.phpFpmNormalized", args: [phpVersion], type: .success)
                 }
-                if r.isSuccess { events.send(.phpInstalled) }
+                if r.isSuccess { events.send(.phpChanged) }
             }
 
             // PostgreSQL kurulumu → postgresql.conf'a beklenen portu yaz (5432/5433/5434)
@@ -1037,48 +1140,11 @@ class ServiceManager: BaseManager {
         }
     }
 
-    /// Varsayılan PHP sürümü değiştiğinde, PHP-FPM portunu SABİT gömmüş tüm paylaşılan
-    /// web-sunucu config'lerini yeni portla yeniden üretir. Aksi halde localhost, phpMyAdmin
-    /// ve Adminer eski FPM portuna proxy'lemeye devam eder → eski sürüm durdurulunca 502/503,
-    /// çalışıyorsa kullanıcının seçtiği sürüm yerine sessizce eski sürüm çalışır.
-    /// - Parameter domainManager: 000-localhost.conf'u force ile yeniden yazmak için gerekir.
-    func applyDefaultPHPVersionChange(domainManager: DomainManager) {
-        let newPort = AppSettings.load().defaultPHPVersion.port
-        log(key: "log.svc.defaultPhpPortApplying", args: ["\(newPort)"], type: .command)
-
-        // 1) Apache localhost varsayılan vhost'unu yeni portla ZORLA yeniden yaz
-        domainManager.ensureApacheDefaultVHost(force: true)
-
-        // 2) phpMyAdmin Apache config (kuruluysa)
-        if PathConfig.isPhpMyAdminInstalled, FileHelper.exists(PathConfig.httpdConf) {
-            _ = FileHelper.write(VHostTemplates.phpmyadminConfig(phpPort: newPort), to: PathConfig.phpmyadminConf)
-        }
-        // 3) Adminer Apache config (kuruluysa)
-        if PathConfig.isAdminerInstalled, FileHelper.exists(PathConfig.httpdConf) {
-            _ = FileHelper.write(VHostTemplates.adminerApacheConfig(phpPort: newPort), to: PathConfig.adminerConf)
-        }
-
-        // 4) Nginx ana config (localhost + phpMyAdmin + Adminer portları içinde)
-        if FileHelper.exists(PathConfig.nginxConf) {
-            let ssl = NginxConfigManager.localhostSSLReady
-            _ = NginxConfigManager.rewriteMainConfig(sslAvailable: ssl)   // auto-detect: kurulu blokları korur
-        }
-
-        // 5) Web sunucularını yeniden yükle (çalışıyorlarsa)
-        Task {
-            await domainManager.reloadApache()
-            if await Shell.isProcessAlive("nginx") {
-                _ = await Shell.bashAsync("\(Shell.brewPrefix)/bin/nginx -s reload 2>&1")
-            }
-            log(key: "log.svc.defaultPhpPortApplied", type: .success)
-        }
-    }
-
     private func setupPhpMyAdminApacheConfig() {
         log(key: "log.svc.pmaApacheConfiguring", type: .info)
         FileHelper.createDirectory(PathConfig.httpdExtra)
         let confOK    = FileHelper.write(
-            VHostTemplates.phpmyadminConfig(phpPort: AppSettings.load().defaultPHPVersion.port),
+            VHostTemplates.phpmyadminConfig(phpPort: PHPVersion.preferred.port),
             to: PathConfig.phpmyadminConf
         )
         let includeOK = FileHelper.appendLineIfMissing(VHostTemplates.phpmyadminIncludeConfig(), to: PathConfig.httpdConf)
@@ -1183,8 +1249,7 @@ class ServiceManager: BaseManager {
             log(key: "log.svc.installBusy", args: [installationTitle], type: .warning); return
         }
         // PHP şart — Adminer bir PHP uygulaması
-        let php = AppSettings.load().defaultPHPVersion
-        guard php.isInstalled || PHPVersion.allCases.contains(where: { $0.isInstalled }) else {
+        guard PHPVersion.preferred.isInstalled else {
             log(key: "log.svc.adminerNeedsPhp", type: .error)
             return
         }
@@ -1232,21 +1297,12 @@ class ServiceManager: BaseManager {
         }
     }
 
-    /// Adminer/phpMyAdmin config'lerinin kullanacağı PHP-FPM portu.
-    /// Varsayılan sürüm kurulu DEĞİLSE, kurulu ilk sürümün portuna düşer —
-    /// aksi halde config kurulu olmayan bir FPM portuna proxy'ler ve araç çalışmaz.
-    private func effectivePHPPort() -> Int {
-        let def = AppSettings.load().defaultPHPVersion
-        if def.isInstalled { return def.port }
-        return PHPVersion.allCases.first(where: { $0.isInstalled })?.port ?? def.port
-    }
-
     @discardableResult
     func configureAdminerForApache() async -> Bool {
         guard FileHelper.exists(PathConfig.httpdConf) else {
             log(key: "log.svc.httpdConfMissing", type: .warning); return false
         }
-        let confOK = FileHelper.write(VHostTemplates.adminerApacheConfig(phpPort: effectivePHPPort()),
+        let confOK = FileHelper.write(VHostTemplates.adminerApacheConfig(phpPort: PHPVersion.preferred.port),
                                       to: PathConfig.adminerConf)
         let includeOK = FileHelper.appendLineIfMissing(VHostTemplates.adminerIncludeConfig(),
                                                        to: PathConfig.httpdConf)
@@ -1627,7 +1683,8 @@ class ServiceManager: BaseManager {
         }
         guard let i = services.firstIndex(where: { $0.id == service.id }) else { return }
 
-        let brewName = service.brewName ?? service.id
+        // Takma adla kurulan paketin (`php@8.6` → `php`) takma adı brew'da başka sürüme geçebilir: kurulu olanın adı verilir.
+        let brewName = Shell.formula(service.brewName ?? service.id)
         let script = Self.uninstallScript(serviceID: service.id,
                                           serviceName: service.name,
                                           brewName: brewName,
@@ -1659,6 +1716,7 @@ class ServiceManager: BaseManager {
                 // Not: Başarı mesajını script zaten sonda basıyor ve log akışıyla pencereye
                 // düşüyor — burada tekrar eklersek "başarıyla kaldırıldı" İKİ kez görünür.
                 log(key: "log.svc.uninstalled", args: [service.name], type: .success)
+                if service.category == .php { events.send(.phpChanged) }
             } else {
                 installationLog += "\n❌ Kaldırma başarısız (Hata kodu: \(r.exitCode))\n"
                 if !r.error.isEmpty { installationLog += r.error + "\n" }
@@ -1960,35 +2018,33 @@ class ServiceManager: BaseManager {
     func currentApacheHTTPPort() -> Int { Self.readApacheHTTPPort() ?? 80 }
     func currentApacheHTTPSPort() -> Int { readApacheHTTPSPort() ?? 443 }
 
+    /// Ayar denetimi kapıyı açmayı denemez: başka programın tuttuğu porta geçen sunucu durdurulur ve geri açılamazdı.
+    private func refusesTakenPort(_ service: Service, _ ports: [Int], current: [Int]) async -> Bool {
+        for port in ports where !current.contains(port) {
+            guard await Shell.isPortInUseAsync(port) else { continue }
+            refuse("log.svc.portTaken", service, "\(port)")
+            return true
+        }
+        return false
+    }
+
     func updateApachePorts(http: Int, https: Int) {
         let oldHTTP  = Self.readApacheHTTPPort()  ?? 80
         let oldHTTPS = readApacheHTTPSPort() ?? 443
 
+        guard let apache = services.first(where: { $0.id == "httpd" }) else { return }
         Task {
-            // Yazımdan ÖNCE config zaten geçerli miydi? Değilse bozulmayı bize atfetmez,
-            // geri de almayız (DomainManager.createVHostConfigResult ile aynı desen).
-            let wasValid = await apacheConfigValid()
-
-            // Geri alma için dokunulan her dosyanın ÖZGÜN hâli (içerik + kodlama)
-            var originals: [String: (text: String, enc: String.Encoding)] = [:]
-
-            /// Dosyayı oku → dönüştür → AYNI kodlamayla yaz. Okunamıyorsa DOKUNMAZ.
-            @MainActor
-            func patch(_ path: String, _ transform: (String) -> String) -> ConfigFileEditor.Result {
-                switch FileHelper.readStringDetailed(path) {
-                case .missing:    return .missing
-                case .unreadable: return .unreadable
-                case .ok(let text, let enc):
-                    let updated = transform(text)
-                    guard updated != text else { return .written }   // değişiklik yok
-                    originals[path] = (text, enc)
-                    return FileHelper.write(updated, to: path, encoding: enc) ? .written : .writeFailed
-                }
+            guard await !refusesTakenPort(apache, [http, https], current: [oldHTTP, oldHTTPS]) else { return }
+            // Zaten bozuk ayarla sunucu yeniden başlatılamaz: dosya yeni portu, çalışan sunucu eskisini gösterirdi.
+            if let problem = await BrewUpdatesManager.configurationProblem(of: apache) {
+                refuse("log.svc.portsNotChanged", apache, problem)
+                return
             }
+            let edit = ConfigEdit()
 
             // 1) httpd.conf — HTTP Listen (satır bazlı: "Listen 80", "Listen 0.0.0.0:80"
             //    desteklenir; düz substring değişimi "Listen 8080" gibi satırları bozar)
-            switch patch(PathConfig.httpdConf, { replaceApacheListenLines(in: $0, oldPort: oldHTTP, newPort: http) }) {
+            switch edit.patch(PathConfig.httpdConf, { replaceApacheListenLines(in: $0, oldPort: oldHTTP, newPort: http) }) {
             case .written:      log(key: "log.svc.apacheHttpPortUpdated", args: ["\(http)"], type: .success)
             case .writeFailed:  log(key: "log.svc.httpdConfWriteFailed", type: .error)
             case .missing:      log(key: "log.svc.httpdConfMissing", type: .error)
@@ -1996,7 +2052,7 @@ class ServiceManager: BaseManager {
             }
 
             // 2) httpd-ssl.conf — HTTPS Listen + <VirtualHost _default_:443>
-            switch patch(PathConfig.httpdSSLConf, { text in
+            switch edit.patch(PathConfig.httpdSSLConf, { text in
                 var out = replaceApacheListenLines(in: text, oldPort: oldHTTPS, newPort: https)
                 out = replaceApacheVHostPorts(in: out, oldHTTP: oldHTTP, oldHTTPS: oldHTTPS,
                                               newHTTP: http, newHTTPS: https)
@@ -2014,9 +2070,9 @@ class ServiceManager: BaseManager {
             if oldHTTP != http || oldHTTPS != https {
                 for file in FileHelper.contentsOfDirectory(PathConfig.vhostsDir) where file.hasSuffix(".conf") {
                     let path = "\(PathConfig.vhostsDir)/\(file)"
-                    let r = patch(path) { replaceApacheVHostPorts(in: $0, oldHTTP: oldHTTP, oldHTTPS: oldHTTPS,
-                                                                 newHTTP: http, newHTTPS: https) }
-                    if r == .written, originals[path] != nil { vhostCount += 1 }
+                    let r = edit.patch(path) { replaceApacheVHostPorts(in: $0, oldHTTP: oldHTTP, oldHTTPS: oldHTTPS,
+                                                                      newHTTP: http, newHTTPS: https) }
+                    if r == .written, edit.changed(path) { vhostCount += 1 }
                 }
             }
             if vhostCount > 0 {
@@ -2025,11 +2081,9 @@ class ServiceManager: BaseManager {
 
             // 4) Doğrula — bozduysak HER ŞEYİ geri al (yarım yamalanmış config Apache'yi
             //    hiç başlatmaz; kullanıcı tüm sitelerini kaybederdi).
-            if wasValid, !(await apacheConfigValid()) {
-                for (path, orig) in originals {
-                    _ = FileHelper.write(orig.text, to: path, encoding: orig.enc)
-                }
-                log(key: "log.svc.apachePortsRolledBack", type: .error)
+            if let problem = await BrewUpdatesManager.configurationProblem(of: apache) {
+                edit.undo()
+                refuse("log.svc.portsRolledBack", apache, problem)
                 refreshStatus()
                 return
             }
@@ -2037,12 +2091,6 @@ class ServiceManager: BaseManager {
             restartApache()
             refreshStatus()
         }
-    }
-
-    /// `apachectl configtest` — config sözdizimi geçerli mi?
-    private func apacheConfigValid() async -> Bool {
-        let r = await Shell.bashAsync("\(Shell.brewPrefix)/bin/apachectl configtest 2>&1")
-        return r.isSuccess || r.output.contains("Syntax OK")
     }
 
     /// `<VirtualHost *:80>` / `<VirtualHost _default_:443>` etiketlerini ve bunlara bağlı
@@ -2162,7 +2210,8 @@ class ServiceManager: BaseManager {
             let t = line.trimmingCharacters(in: .whitespaces)
             guard !t.hasPrefix("#"), t.lowercased().hasPrefix("listen") else { continue }
             let value = t.components(separatedBy: CharacterSet.whitespaces).dropFirst().first.map { String($0) } ?? ""
-            if let port = Int(value.trimmingCharacters(in: .whitespacesAndNewlines)) { return port }
+            // "Listen 443" ya da "Listen 127.0.0.1:443"
+            if let port = value.components(separatedBy: ":").last.flatMap(Int.init) { return port }
         }
         return nil
     }
@@ -2176,35 +2225,49 @@ class ServiceManager: BaseManager {
     func updateNginxPorts(http: Int, https: Int) {
         let oldHTTP  = Self.readNginxHTTPPort()  ?? 8080
         let oldHTTPS = readNginxHTTPSPort() ?? 8443
-        var updatedCount = 0
+        guard let nginx = services.first(where: { $0.id == "nginx" }) else { return }
 
-        // Config dosyaları ÖZGÜN kodlamalarıyla geri yazılır (Latin-1 bir nginx.conf
-        // UTF-8'e çevrilirse kullanıcının metni bozulur); okunamayana DOKUNULMAZ.
-        let retarget: (String) -> String = {
-            self.replaceNginxPorts(in: $0, oldHTTP: oldHTTP, oldHTTPS: oldHTTPS, newHTTP: http, newHTTPS: https)
+        Task {
+            guard await !refusesTakenPort(nginx, [http, https], current: [oldHTTP, oldHTTPS]) else { return }
+            // Apache ile aynı neden (bkz. `updateApachePorts`).
+            if let problem = await BrewUpdatesManager.configurationProblem(of: nginx) {
+                refuse("log.svc.portsNotChanged", nginx, problem)
+                return
+            }
+            let edit = ConfigEdit()
+            var updatedCount = 0
+            let retarget: (String) -> String = {
+                self.replaceNginxPorts(in: $0, oldHTTP: oldHTTP, oldHTTPS: oldHTTPS, newHTTP: http, newHTTPS: https)
+            }
+
+            // 1) nginx.conf — localhost bloğu
+            switch edit.patch(PathConfig.nginxConf, retarget) {
+            case .written:                  updatedCount += 1
+            case .missing, .unreadable:     log(key: "log.svc.nginxConfReadFailed", type: .error)
+            case .writeFailed:              log(key: "log.svc.nginxConfWriteFailed", type: .error)
+            }
+
+            // 2) sites-available/*.conf — domain sunucu blokları
+            for file in FileHelper.contentsOfDirectory(PathConfig.nginxSitesAvailableDir) where file.hasSuffix(".conf") {
+                if edit.patch("\(PathConfig.nginxSitesAvailableDir)/\(file)", retarget) == .written { updatedCount += 1 }
+            }
+
+            if let problem = await BrewUpdatesManager.configurationProblem(of: nginx) {
+                edit.undo()
+                refuse("log.svc.portsRolledBack", nginx, problem)
+                refreshStatus()
+                return
+            }
+
+            if updatedCount > 0 {
+                log(key: "log.svc.nginxPortsUpdated", args: ["\(http)", "\(https)", "\(updatedCount)"], type: .success)
+            } else {
+                log(key: "log.svc.nginxPortsNoFiles", type: .warning)
+            }
+
+            restartNginx()
+            refreshStatus()
         }
-
-        // 1) nginx.conf — localhost bloğu
-        switch ConfigFileEditor.patch(PathConfig.nginxConf, transform: retarget) {
-        case .written:                  updatedCount += 1
-        case .missing, .unreadable:     log(key: "log.svc.nginxConfReadFailed", type: .error)
-        case .writeFailed:              log(key: "log.svc.nginxConfWriteFailed", type: .error)
-        }
-
-        // 2) sites-available/*.conf — domain sunucu blokları
-        for file in FileHelper.contentsOfDirectory(PathConfig.nginxSitesAvailableDir) where file.hasSuffix(".conf") {
-            let path = "\(PathConfig.nginxSitesAvailableDir)/\(file)"
-            if ConfigFileEditor.patch(path, transform: retarget) == .written { updatedCount += 1 }
-        }
-
-        if updatedCount > 0 {
-            log(key: "log.svc.nginxPortsUpdated", args: ["\(http)", "\(https)", "\(updatedCount)"], type: .success)
-        } else {
-            log(key: "log.svc.nginxPortsNoFiles", type: .warning)
-        }
-
-        restartNginx()
-        refreshStatus()
     }
 
     /// Port değiştirme yardımcısı — listen satırlarını günceller.

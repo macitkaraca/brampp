@@ -3,7 +3,6 @@ import Foundation
 // MARK: - AppSettings
 
 struct AppSettings: Codable {
-    var defaultPHPVersion: PHPVersion
     var autoStartServices: Bool
     /// Açılışta otomatik başlatılacak KURULU servis id'leri (kullanıcı seçer).
     /// Boşsa hiçbir servis başlatılmaz. "Son çalışanlar" mantığının yerini aldı.
@@ -101,7 +100,7 @@ struct AppSettings: Codable {
     // MARK: - Backward-compatible Decoder
 
     enum CodingKeys: String, CodingKey {
-        case defaultPHPVersion, autoStartServices, showConsoleOutput
+        case autoStartServices, showConsoleOutput
         case autoRefreshInterval, sitesPath, firstSetupCompleted
         case showMenuBarIcon, hideWindowOnClose, autoStopOnQuit
         case notificationsEnabled, showCommandsInConsole, showBrewOutputInConsole
@@ -116,7 +115,6 @@ struct AppSettings: Codable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        defaultPHPVersion          = (try? c.decode(PHPVersion.self, forKey: .defaultPHPVersion)) ?? .v83
         autoStartServices          = (try? c.decode(Bool.self, forKey: .autoStartServices)) ?? false
         showConsoleOutput          = (try? c.decode(Bool.self, forKey: .showConsoleOutput)) ?? true
         autoRefreshInterval        = (try? c.decode(Int.self, forKey: .autoRefreshInterval)) ?? 30
@@ -155,7 +153,6 @@ struct AppSettings: Codable {
     }
 
     init() {
-        self.defaultPHPVersion          = .v83
         self.autoStartServices          = false
         self.showConsoleOutput          = true
         self.autoRefreshInterval        = 30
@@ -276,7 +273,7 @@ struct AppSettings: Codable {
     /// iki depo kalıcı ayrışır. Bu anahtarların @AppStorage varsayılanları AppSettings()
     /// varsayılanlarıyla birebir eşleşir — silmek UI'yı da varsayılana döndürür.
     static let mirroredDefaultsKeys = [
-        "defaultPHPVersion", "autoStartServices", "autoStopOnQuit",
+        "autoStartServices", "autoStopOnQuit",
         "notificationsEnabled", "autoRefreshInterval", "showConsoleOutput",
         "showCommandsInConsole", "showBrewOutputInConsole", "stopPHPOnWebServerStop",
         "stopDomainsOnWebServerStop", "startPHPOnWebServerStart",
@@ -327,7 +324,6 @@ struct AppSettings: Codable {
         func put(_ key: String, _ value: Any) {
             if overwrite || ud.object(forKey: key) == nil { ud.set(value, forKey: key) }
         }
-        put("defaultPHPVersion", s.defaultPHPVersion.rawValue)
         put("autoStartServices", s.autoStartServices)
         put("autoStopOnQuit", s.autoStopOnQuit)
         put("notificationsEnabled", s.notificationsEnabled)

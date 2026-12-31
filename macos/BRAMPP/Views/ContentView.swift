@@ -37,6 +37,9 @@ struct ContentView: View {
             }
         }
         .frame(minWidth: 900, minHeight: 600)
+        .alert(item: $serviceManager.activeAlert) { alert in
+            Alert(title: Text(alert.title), message: Text(alert.message), dismissButton: .default(Text(loc.t("common.ok"))))
+        }
         // ⌘N hangi sekmede olursa olsun çalışır: önce Alan Adları sekmesine geçilir,
         // sheet'i DomainsTabView bayrak üzerinden açar (o an ekranda değilse bildirimi
         // dinleyemeyeceğinden bayrak gerekli).

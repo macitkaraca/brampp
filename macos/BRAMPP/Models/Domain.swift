@@ -193,7 +193,7 @@ struct Domain: Identifiable, Hashable {
     var portDisplay: String {
         switch platform {
         case .php:
-            return ":\(phpVersion?.port ?? 9083)"
+            return ":\((phpVersion ?? .standard).port)"
         case .nodejs, .python, .dotnet:
             if let port = port { return ":\(port)" }
             return ""
@@ -262,13 +262,13 @@ struct Domain: Identifiable, Hashable {
 
     // MARK: - Factory Methods
 
-    static func php(name: String, version: PHPVersion = .v83, ssl: Bool = true,
+    static func php(name: String, version: PHPVersion = .standard, ssl: Bool = true,
                     webServer: WebServer = .apache) -> Domain {
         Domain(name: name, platform: .php, phpVersion: version,
                sslEnabled: ssl, webServer: webServer)
     }
 
-    static func nodejs(name: String, version: NodeVersion = .v20, port: Int,
+    static func nodejs(name: String, version: NodeVersion = .v22, port: Int,
                        ssl: Bool = true, webServer: WebServer = .nginx,
                        appCommand: String? = nil, buildCommand: String? = nil,
                        envVars: [String: String]? = nil) -> Domain {
@@ -351,10 +351,10 @@ extension Domain: Codable {
         name                 = try c.decode(String.self,   forKey: .name)
         platform             = try c.decode(Platform.self, forKey: .platform)
         // Sürüm alanları TOLERANSLI okunur (try? → bilinmeyen değer nil'e düşer).
-        // Sert decodeIfPresent, tanınmayan bir raw value'da ("8.6" gibi — downgrade veya
+        // Sert decodeIfPresent, tanınmayan bir raw value'da ("8.7" gibi — downgrade veya
         // kaldırılmış enum case) throw edip TÜM domain kaydını LossyDecodable üzerinden
         // düşürürdü. Alan nil kalırsa domain listede kalır; tüm tüketiciler nil sürümü
-        // varsayılanlarla (9083, "8.3", "3.12" vb.) zaten ele alıyor.
+        // varsayılanlarla (`PHPVersion.standard`, 3.12 vb.) zaten ele alıyor.
         phpVersion           = try? c.decode(PHPVersion.self,      forKey: .phpVersion)
         nodeVersion          = try? c.decode(NodeVersion.self,     forKey: .nodeVersion)
         pythonVersion        = try? c.decode(PythonVersion.self,   forKey: .pythonVersion)
