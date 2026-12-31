@@ -198,7 +198,7 @@ class ServiceManager: BaseManager {
             // göndermek brew'da yarışa ve tutarsız duruma yol açar.
             if let svc = services.first(where: { $0.id == depId && $0.status == .running && !$0.isBusy }) {
                 log(key: "log.svc.cascadeStop", args: [svc.name], type: .info)
-                stopService(svc)
+                stopService(svc, alerts: false)
             }
         }
     }
@@ -383,7 +383,7 @@ class ServiceManager: BaseManager {
             guard let svc = services.first(where: { $0.id == id }),
                   svc.status == .stopped, svc.canToggle else { continue }
             log(key: "log.svc.startupLaunching", args: [svc.name], type: .info)
-            startService(svc)
+            startService(svc, alerts: false)
         }
     }
 
@@ -457,10 +457,12 @@ class ServiceManager: BaseManager {
     /// yalnızca gerçekten bağlanamayan bir serviste beklenen süreyi belirler.
     private static let portVerifyTimeout: TimeInterval = 20
 
+    /// - Parameter alerts: yapılamazsa nedeni pencerede de gösterilir. Toplu işlemlerde kapalıdır, uyarılar birbirinin yerine geçerdi.
     /// - Returns: sonucu bekleyen görev; değeri, işlemin NEDEN yapılmadığıdır (bozuk ayar ya da brew'un hatası).
     @discardableResult
-    private func controlService(_ service: Service, action: String, expectedStatus: ServiceStatus) -> Task<String?, Never>? {
+    private func controlService(_ service: Service, action: String, expectedStatus: ServiceStatus, alerts: Bool = true) -> Task<String?, Never>? {
         guard let i = beginControl(service, action: action) else { return nil }
+        dismissAlert(of: service)
         if action == "stop" { stoppedOnRequest.insert(service.id) } else { stoppedOnRequest.remove(service.id) }
         return Task {
             var problem: String?
@@ -473,6 +475,8 @@ class ServiceManager: BaseManager {
                     return
                 }
                 problem = await performControl(service, at: i, action: action, expectedStatus: expectedStatus)
+                // Başlarken durdurulan da bir neden döndürür ama onu kullanıcı istedi.
+                if alerts, !isQuitting, action == "stop" || !stoppedOnRequest.contains(service.id), let problem { announce(service, problem) }
             }
             if action == "restart", Self.webServerIds.contains(service.id), let whileRestarting { await whileRestarting(work) }
             else { await work() }
@@ -485,8 +489,8 @@ class ServiceManager: BaseManager {
     /// Ayarı bozuk web sunucusuna dokunulmaz: yeniden başlatma onu önce DURDURUR, geri gelemez ve bütün siteler kapanır.
     /// - Returns: kullanıcıya da gösterilen neden; `nil`: engel yok.
     private func refusal(of service: Service) async -> String? {
+        dismissAlert(of: service)
         guard Self.webServerIds.contains(service.id) else { return nil }
-        if activeAlert?.title == service.name { activeAlert = nil }     // pencere kapalıyken kalmış, artık geçersiz uyarı
         guard let problem = await BrewUpdatesManager.configurationProblem(of: service) else { return nil }
         return refuse(await Shell.isProcessAlive(service.id) ? "log.svc.refusedRestart" : "log.svc.refusedStart", service, problem)
     }
@@ -495,9 +499,19 @@ class ServiceManager: BaseManager {
     private func refuse(_ key: String, _ service: Service, _ problem: String) -> String {
         log(key: key, args: [service.name, problem], type: .error)
         let text = Localizer.shared.tLog(key, args: [service.name, problem])
-        activeAlert = AppAlert(title: service.name, message: text)
-        notify(title: service.name, body: text)     // pencere kapalıyken menü çubuğundan basılmış olabilir
+        announce(service, text)
         return text
+    }
+
+    /// Yeni istekte hizmetin eski uyarısı geçersizdir; pencere kapalıyken çıktıysa hâlâ bekliyordur.
+    private func dismissAlert(of service: Service) {
+        if activeAlert?.title == service.name { activeAlert = nil }
+    }
+
+    /// Konsol paneli gizli olabilir; bildirim ise pencere kapalıyken menü çubuğundan basılmışsa gerekir.
+    private func announce(_ service: Service, _ text: String) {
+        activeAlert = AppAlert(title: service.name, message: text)
+        notify(title: service.name, body: text)
     }
 
     /// Sonucu beklenen başlatma ya da yeniden başlatma (MCP). `nil`: engel çıkmadı, sonuç `status`ta.
@@ -552,10 +566,19 @@ class ServiceManager: BaseManager {
         func isAbandoned() -> Bool { action != "stop" && announcesStart && stoppedOnRequest.contains(service.id) }
         // Fresh start'ta port çakışma kontrolü — ASENKRON (senkron `nc` ana thread'i
         // dondururdu). Task içinde yapılır ki UI donmasın; iptal olursa spinner temizlenir.
-        if action == "start", let port = service.port, port > 0,
+        // Süren durdurmada port henüz kapanmamıştır: brew komutları hizmet başına sıralıdır, `run` onu bekler.
+        if action == "start", !services[i].isStopping, let port = service.port, port > 0,
            await Shell.isPortInUseAsync(port) {
-            fail("log.svc.portInUse", [service.name, "\(port)"], .warning)
             services[i].isStarting = false
+            let owner = await DiagnosticsManager.portOwner(port).name
+            // Satır eskiydi: hizmet bu arada başka bir yerden (Terminal) başlatılmış.
+            if owner == Self.processName(service.id) {
+                services[i].status = .running
+                previousStatuses[service.id] = .running
+                log(key: "log.svc.alreadyRunning", args: [service.name], type: .warning)
+                return nil
+            }
+            fail("log.svc.portInUse", [service.name, Self.describe(port, owner)], .warning)
             return problem
         }
 
@@ -616,8 +639,8 @@ class ServiceManager: BaseManager {
             || combined.localizedCaseInsensitiveContains("already running")
             || combined.localizedCaseInsensitiveContains("already bootstrapped")
 
-        let alreadyStopped = action == "stop"
-            && combined.localizedCaseInsensitiveContains("is not started")
+        let isUnknownToBrew = action == "stop" && combined.localizedCaseInsensitiveContains("is not started")
+        let alreadyStopped  = isUnknownToBrew && r.isSuccess
 
         let brewSucceeded = r.isSuccess || alreadyRunning || alreadyStopped
 
@@ -659,8 +682,7 @@ class ServiceManager: BaseManager {
                     // 2.5 sn sonra hâlâ port yok → brew başardı ama servis ayağa kalkmadı
                     services[i].status = .stopped
                     previousStatuses[service.id] = .stopped
-                    log(key: "log.svc.startedPortSilent",
-                        args: [service.name, "\(Int(Self.portVerifyTimeout))"], type: .warning)
+                    fail("log.svc.startedPortSilent", [service.name, "\(Int(Self.portVerifyTimeout))"], .warning)
                 }
             } else {
                 // Port bilgisi yok veya zaten çalışıyordu → brew sonucuna güven
@@ -689,10 +711,14 @@ class ServiceManager: BaseManager {
                 .components(separatedBy: "\n")
                 .filter { !$0.isEmpty && !$0.localizedCaseInsensitiveContains("Try re-running") }
                 .joined(separator: " | ")
-            fail("log.svc.failed\(sfx)", [service.name, errorMsg], .error)
-            // .error yerine .stopped: hata konsola yazıldı, UI'de butonlar görünür kalsın
-            services[i].status = .stopped
-            previousStatuses[service.id] = .stopped
+            if isUnknownToBrew, let port {
+                fail("log.svc.notStartedByBrew", [service.name, Self.describe(port, await DiagnosticsManager.portOwner(port).name)], .error)
+            } else {
+                fail("log.svc.failed\(sfx)", [service.name, errorMsg], .error)
+            }
+            // .error yerine .stopped: hata konsola yazıldı, UI'de butonlar görünür kalsın. Durdurulamayan ise çalışıyordur.
+            services[i].status = action == "stop" ? .running : .stopped
+            previousStatuses[service.id] = services[i].status
         }
 
         services[i].isStarting = false
@@ -701,9 +727,28 @@ class ServiceManager: BaseManager {
         return problem
     }
 
-    func startService(_ service: Service)   { controlService(service, action: "start",   expectedStatus: .running) }
-    func stopService(_ service: Service)    { controlService(service, action: "stop",    expectedStatus: .stopped) }
-    func restartService(_ service: Service) { controlService(service, action: "restart", expectedStatus: .running) }
+    func startService(_ service: Service, alerts: Bool = true) { controlService(service, action: "start", expectedStatus: .running, alerts: alerts) }
+    func stopService(_ service: Service, alerts: Bool = true)  { controlService(service, action: "stop",  expectedStatus: .stopped, alerts: alerts) }
+    func restartService(_ service: Service)                    { controlService(service, action: "restart", expectedStatus: .running) }
+
+    /// Hizmetin süreç adı kimliğiyle aynı olmayabilir.
+    private static func processName(_ id: String) -> String {
+        if id.hasPrefix("php@") { return "php-fpm" }
+        if id.hasPrefix("postgresql@") { return "postgres" }
+        return ["mariadb": "mariadbd", "redis": "redis-server"][id] ?? id
+    }
+
+    /// "80 (node)"; başka bir kullanıcının süreci görünmez, o zaman yalnız port.
+    private static func describe(_ port: Int, _ owner: String?) -> String { owner.map { "\(port) (\($0))" } ?? "\(port)" }
+
+    /// PHP ve PostgreSQL'in süreç adı bütün sürümlerde ortaktır, onlarda sürüme özgü port tek ölçüttür.
+    private func isAlreadyRunning(_ service: Service) async -> Bool {
+        if service.id.hasPrefix("php@") || service.id.hasPrefix("postgresql@") {
+            guard let port = service.port, port > 0 else { return false }
+            return await Shell.isPortInUseAsync(port)
+        }
+        return await Shell.isProcessAlive(Self.processName(service.id))
+    }
 
     func toggleService(_ service: Service) {
         service.status == .running ? stopService(service) : startService(service)
@@ -731,29 +776,7 @@ class ServiceManager: BaseManager {
             return false
         }
 
-        // Zaten çalışıyor mu? (process adı ile hızlı kontrol)
-        // Servis id'si HER ZAMAN daemon adı değildir: mariadb'nin süreci mariadbd,
-        // redis'inki redis-server, postgresql@X'inki postgres, php@X'inki php-fpm.
-        // Haritasız pgrep bu servisleri hep "çalışmıyor" sanıp gereksiz brew çağırırdı.
-        let procName: String = {
-            switch serviceId {
-            case "mariadb":                              return "mariadbd"
-            case "redis":                                return "redis-server"
-            case let id where id.hasPrefix("postgresql@"): return "postgres"
-            case let id where id.hasPrefix("php@"):        return "php-fpm"
-            default:                                     return serviceId   // httpd/nginx/memcached
-            }
-        }()
-        // php@X / postgresql@X süreç adları (php-fpm/postgres) TÜM sürümlerde ORTAK olduğundan
-        // pgrep herhangi bir sürüm çalışıyorsa yanlışça "bu sürüm çalışıyor" der. Bu servisler
-        // için pgrep atlanır; aşağıdaki sürüme-özgü PORT kontrolü tek güvenilir ölçüttür.
-        let versioned = serviceId.hasPrefix("php@") || serviceId.hasPrefix("postgresql@")
-        if !versioned, await Shell.isProcessAlive(procName) {
-            services[i].status = .running
-            previousStatuses[serviceId] = .running
-            return true
-        }
-        if versioned, let port = services[i].port, port > 0, await Shell.isPortInUseAsync(port) {
+        if await isAlreadyRunning(services[i]) {
             services[i].status = .running
             previousStatuses[serviceId] = .running
             return true
@@ -798,10 +821,8 @@ class ServiceManager: BaseManager {
                 }
             }
         }
-        // Port doğrulanamadı ama process ayakta olabilir (privileged port vb.) — pgrep ile son kontrol.
-        // versioned (php@X/postgresql@X) hariç: süreç adı tüm sürümlerde ortak olduğundan
-        // pgrep başka bir sürümü görüp yanlışça "çalışıyor" derdi — tek ölçüt PORT.
-        if !versioned, await Shell.isProcessAlive(procName) {
+        // Port doğrulanamadı ama süreç ayakta olabilir (ayrıcalıklı port vb.).
+        if await isAlreadyRunning(svc) {
             services[i].status = .running
             previousStatuses[serviceId] = .running
             if Self.webServerIds.contains(serviceId) {
@@ -830,7 +851,7 @@ class ServiceManager: BaseManager {
                 let names = running.map(\.name).joined(separator: ", ")
                 log(key: "log.svc.skipRunning", args: [names], type: .info)
             }
-            for svc in toStart { startService(svc) }
+            for svc in toStart { startService(svc, alerts: false) }
         }
     }
 
@@ -841,7 +862,7 @@ class ServiceManager: BaseManager {
             // Güncel durumu al — bayat cache'e göre çalışan servisi atlamayı önle (startAll ile simetrik)
             await refreshStatusLight()
             // Başlamakta olan da durdurulur: son istek "Tümünü Durdur"dur.
-            for svc in services where svc.canToggle && !svc.isStopping && (svc.status == .running || svc.isStarting) { stopService(svc) }
+            for svc in services where svc.canToggle && !svc.isStopping && (svc.status == .running || svc.isStarting) { stopService(svc, alerts: false) }
         }
         // Domain backend prosesleri stopDomainProcessesIfNeeded → event → AppState zinciriyle durdurulur.
         // Web sunucuları async olarak durduğunda her biri için olay zaten tetiklenir.

@@ -302,7 +302,7 @@ final class BrewUpdatesManager: BaseManager {
         }
         // TAM yeniden başlarken durdurulanın `stop`u bizim `run`ımızdan önce gitmiş olabilir: son söz kullanıcının.
         func stopIfAsked(_ service: Service) {
-            if window.stoppedOnRequest.contains(service.id) { window.stopService(service) }
+            if window.stoppedOnRequest.contains(service.id) { window.stopService(service, alerts: false) }
         }
         for service in window.services where service.id != "mariadb" && runsOld(service)
             && !window.stoppedOnRequest.contains(service.id) {

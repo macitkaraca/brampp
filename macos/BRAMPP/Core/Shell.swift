@@ -459,17 +459,21 @@ final class Shell {
             // semantiğini korumak için: önce stop, sonra run.
             let start = startAction(name)       // `stop`tan ÖNCE sorulur: stop kaydı siler
             let stop = await bashAsync("\(brewBin) services stop \(name) 2>&1")
-            // brew durduramadığında da 0 ile bitebilir: kapanmayan bir süreç, root'un ya da elle
-            // başlatılmış bir sunucu. `run` o zaman ESKİ sürece bakıp "zaten çalışıyor" derdi.
-            var isStillUp = stop.output.contains("Unable to stop")
-            if !isStillUp, !stop.output.contains("Successfully stopped"), let port {
-                isStillUp = await isPortInUseAsync(port)
-            }
-            if isStillUp { return Result(output: stop.output, error: "", exitCode: 1) }
+            // `run` o zaman ESKİ sürece bakıp "zaten çalışıyor" derdi.
+            if await isStillUp(after: stop, port: port) { return Result(output: stop.output, error: "", exitCode: 1) }
             return await bashAsync("\(brewBin) services \(start) \(name) 2>&1")
         default:   // stop vb.
-            return await bashAsync("\(brewBin) services \(action) \(name) 2>&1")
+            let r = await bashAsync("\(brewBin) services \(action) \(name) 2>&1")
+            guard action == "stop", await isStillUp(after: r, port: port) else { return r }
+            return Result(output: r.output, error: "", exitCode: 1)
         }
+    }
+
+    /// brew durduramadığında da 0 ile bitebilir: kapanmayan bir süreç, root'un ya da elle başlatılmış bir sunucu.
+    private static func isStillUp(after stop: Result, port: Int?) async -> Bool {
+        if stop.output.contains("Unable to stop") { return true }
+        guard !stop.output.contains("Successfully stopped"), let port else { return false }
+        return await isPortInUseAsync(port)
     }
 
     /// Yeniden başlatmanın ikinci yarısı: `run`, ama kullanıcı hizmeti Terminal'den oturum açılışına

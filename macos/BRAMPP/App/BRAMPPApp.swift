@@ -331,7 +331,7 @@ class AppState: ObservableObject {
                            svc.status == .stopped, !svc.isBusy {
                             self.serviceManager.log(key: "log.app.startingForWebServer",
                                                     args: [svc.name], type: .info)
-                            self.serviceManager.startService(svc)
+                            self.serviceManager.startService(svc, alerts: false)
                         }
                     }
                 }

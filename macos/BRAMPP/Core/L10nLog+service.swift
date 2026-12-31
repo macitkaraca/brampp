@@ -158,6 +158,10 @@ extension L10n {
         "log.svc.portsNotChanged":
             ["tr": "%@ portları değiştirilmedi, ayarı zaten hatalı: %@",
              "en": "The ports of %@ were not changed, its configuration already has an error: %@"],
+        // %@1 = servis, %@2 = "6379 (redis-server)"
+        "log.svc.notStartedByBrew":
+            ["tr": "%@ durdurulamadı: onu Homebrew başlatmamış. Port :%@ hâlâ açık.",
+             "en": "%@ was not stopped: Homebrew did not start it. Port :%@ is still open."],
         "log.svc.portTaken":
             ["tr": "%@ portları değiştirilmedi: %@ portunu başka bir program kullanıyor",
              "en": "The ports of %@ were not changed: another program is using port %@"],

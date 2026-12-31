@@ -16,7 +16,7 @@ final class DiagnosticsManager: BaseManager {
     ///
     /// `lsof` PID ve komut adını birlikte verir; iki ayrı çağrı yapmak yerine tek
     /// çağrıdan ikisi de okunur — arada süreç değişirse tutarsız rapor çıkardı.
-    private func portOwner(_ port: Int) async -> (name: String?, pid: Int?) {
+    static func portOwner(_ port: Int) async -> (name: String?, pid: Int?) {
         let r = await Shell.bashAsync(
             "lsof -nP -iTCP:\(port) -sTCP:LISTEN -Fcp 2>/dev/null | head -4")
         var name: String?, pid: Int?
@@ -58,7 +58,7 @@ final class DiagnosticsManager: BaseManager {
             ports.append((WebServerPorts.nginxHTTPS(), "nginx"))
         }
         for (port, expected) in ports {
-            let owner = await portOwner(port)
+            let owner = await Self.portOwner(port)
             out.append(Diagnostics.portConflict(port: port, expectedProcess: expected,
                                                 actualProcess: owner.name, actualPID: owner.pid))
         }
