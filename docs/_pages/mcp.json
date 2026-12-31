@@ -1,8 +1,15 @@
-{"published": "2026-08-08",
+{
+ "published": "2026-08-08",
+ "modified": "2026-12-31",
  "path": "mcp",
  "nav": "mcp/",
  "type": "WebPage",
- "en": {"title": "MCP server — let an AI assistant drive your local stack",
-        "desc": "BRAMPP ships a local Model Context Protocol server: 25 tools for domains, services, databases, logs and sharing, behind per-area permissions, bound to loopback and off by default."},
- "tr": {"title": "MCP sunucusu — yerel ortamınızı yapay zekâ asistanına açın",
-        "desc": "BRAMPP yerel bir Model Context Protocol sunucusuyla gelir: alan adları, servisler, veritabanları, günlükler ve paylaşım için 25 araç; alan bazlı izinlerin arkasında, yalnızca loopback'e bağlı ve öntanımlı kapalı."}}
+ "en": {
+  "title": "MCP Server for Local Development on a Mac | BRAMPP",
+  "desc": "Connect Claude Code, Claude Desktop or Codex to the sites, services and MySQL databases on your Mac: setup files, all 25 tools, permissions and fixes."
+ },
+ "tr": {
+  "title": "Mac'te yerel geliştirme için MCP sunucusu | BRAMPP",
+  "desc": "Claude Code'a MCP sunucusu ekleyin, Mac'inizdeki siteleri, servisleri ve MySQL veritabanlarını yönetsin: kurulum dosyaları, 25 araç, izinler, çözümler."
+ }
+}

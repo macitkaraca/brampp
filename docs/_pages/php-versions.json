@@ -1,0 +1,15 @@
+{
+ "published": "2026-12-31",
+ "modified": "2026-12-31",
+ "path": "guides/php-versions",
+ "nav": "guides/",
+ "type": "TechArticle",
+ "en": {
+  "title": "Multiple PHP Versions on a Mac: One per Site, with Homebrew",
+  "desc": "Run several PHP versions at once with Homebrew: solve the port 9000 conflict, set a version per site in Apache or Nginx, and fix 503 and 502 errors."
+ },
+ "tr": {
+  "title": "Mac'te birden çok PHP sürümü: her siteye ayrı sürüm",
+  "desc": "Homebrew ile birden çok PHP sürümünü aynı anda çalıştırın: 9000 portu çakışması, Apache ve Nginx'te siteye göre sürüm, 503 ve 502 hatalarının çözümü."
+ }
+}

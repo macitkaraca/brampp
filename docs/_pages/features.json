@@ -1,8 +1,15 @@
-{"published": "2026-08-08",
+{
+ "published": "2026-08-08",
+ "modified": "2026-12-31",
  "path": "features",
  "nav": "features/",
  "type": "WebPage",
- "en": {"title": "Features — everything BRAMPP manages on macOS",
-        "desc": "Service control for Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL and Redis; local domains with real HTTPS; databases, PHP extensions, an app-server supervisor and backups — the full feature reference."},
- "tr": {"title": "Özellikler — BRAMPP macOS'ta neleri yönetir",
-        "desc": "Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL ve Redis için servis denetimi; gerçek HTTPS'li yerel alan adları; veritabanları, PHP eklentileri, uygulama sunucusu gözetmeni ve yedekler — tüm özelliklerin ayrıntılı listesi."}}
+ "en": {
+  "title": "BRAMPP features: Apache, PHP, databases, HTTPS on a Mac",
+  "desc": "Everything BRAMPP does: Homebrew services with versions and ports, local HTTPS domains, a PHP version per site, databases, sharing and an MCP server."
+ },
+ "tr": {
+  "title": "BRAMPP özellikleri: Mac'te Apache, PHP, veritabanı, HTTPS",
+  "desc": "BRAMPP'in tüm özellikleri: sürüm ve portlarıyla Homebrew servisleri, HTTPS'li yerel alan adları, her siteye ayrı PHP, veritabanları, paylaşım ve MCP."
+ }
+}

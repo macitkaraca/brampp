@@ -1,62 +1,48 @@
 # BRAMPP
 
-> BRAMPP is a free, open-source XAMPP/MAMP alternative for macOS. It manages local development
-> services (Apache, Nginx, MariaDB/MySQL, PostgreSQL, Redis, PHP-FPM, Node.js, Python, ASP.NET Core)
-> through Homebrew — with local domains, automatic HTTPS via mkcert, database tools and a native
-> SwiftUI interface. MIT licensed.
+> BRAMPP is a free, open-source (MIT) Mac app for web developers. It installs, starts and upgrades Apache, Nginx, PHP, MariaDB, PostgreSQL and Redis through Homebrew, gives each project a .test address with trusted HTTPS, and can share a local site through a temporary Cloudflare tunnel. It is an alternative to XAMPP and MAMP for Macs with Apple Silicon.
 
-Key facts:
-- Platform: macOS 14+ (Sonoma), Apple Silicon (arm64) only — native SwiftUI app; Intel Macs are not supported
-- Not a binary bundle: it controls the user's existing Homebrew services (`brew services run`)
-- Local domains: creates vhosts, /etc/hosts entries and per-domain SSL certificates (mkcert)
-- Per-site settings: HTTP/2 (Apache and Nginx), largest upload, PHP memory and running time, error display, browser cache, folder listings; one site's PHP limits never affect another. Hidden files (.env, .git) do not open in a browser
-- Supported stacks: PHP 8.2–8.6, Node.js, Python (FastAPI/Django/Flask), ASP.NET Core, static/SPA
-- Databases: MariaDB/MySQL, PostgreSQL (multi-version), Redis; phpMyAdmin/Adminer installers
-- PHP profiler: drives Xdebug's profile mode from the UI; cachegrind output collected in one folder; trigger mode by default so only marked requests are measured
-- Languages: English and Turkish UI (runtime switchable)
-- MCP server: built-in Model Context Protocol endpoint (http://127.0.0.1:8765/mcp, loopback only,
-  off by default) with 25 tools — AI assistants (Claude Code, Claude Desktop, ChatGPT Codex) can
-  create/update domains, start and stop app servers, control services, read BRAMPP and per-domain
-  logs, list/create databases, list tables and their columns, run SQL (read-only by default; changing rows needs `allow_write`,
-  deleting data or changing the schema also needs `allow_destructive`), and dump or restore databases via mysqldump and
-  pg_dump; per-scope permissions (Domains, Services, Databases, Logs, Sharing) grant no access / read /
-  read+write, and disallowed tools never appear to the client; a fifth scope, Sharing (list_shares/start_share/stop_share), opens a Cloudflare Quick Tunnel to give a local site a temporary public trycloudflare.com address, optionally behind a user name and password and for a limited time, and defaults to NO ACCESS; the native UI reflects every change
-  instantly. Two skill files ship with the app — mcptools (general) and brampp_mysql (databases)
-- Distribution: signed with a Developer ID Application certificate and notarized by Apple; the
-  notarization ticket is stapled to both the app and the DMG, so it verifies even offline — no
-  Gatekeeper workaround is needed
-- Updates: the app checks for a newer version at launch (can be turned off) and on request. It downloads
-  the update, verifies its checksum, signature and notarization, and installs it in place and restarts only
-  when the user clicks; it never updates silently
-- License: MIT — Copyright Karaca Teknoloji (Macit Karaca)
-- Author: Macit Karaca (https://github.com/macitkaraca), Karaca Technology (https://karacatechnology.com)
+## Facts
 
-## Links
+- Price and license: free, MIT, source code on GitHub
+- System: Mac with Apple Silicon (M1 or later), macOS 14 or later, Homebrew. No Intel Macs, no Windows, no Linux
+- How it works: the app contains no web or database servers. It manages the Homebrew packages on the Mac, so the app, Terminal and `brew upgrade` work with the same packages
+- Web servers: Apache, Nginx or both at once; you choose one for each site
+- PHP: 8.2, 8.3, 8.4, 8.5 and 8.6 at the same time; each site has its own version, upload size, memory limit and running time
+- Databases: MariaDB, also for projects that use MySQL, and PostgreSQL (create, back up and restore) and Redis; phpMyAdmin with SQL files of up to 2 GB, Adminer with up to 1 GB
+- Other platforms: Node.js, Python (FastAPI, Django, Flask), ASP.NET Core and static sites behind Apache or Nginx
+- HTTPS: mkcert certificates for .test addresses, HTTP to HTTPS redirect
+- Sharing: temporary public address through a Cloudflare quick tunnel with a QR code, optional user name and password, optional limit of 1, 4, 8 or 24 hours; no Cloudflare account
+- Safety: the configuration of Apache and Nginx is checked before a restart; if it has a mistake, the running server is left alone
+- AI assistants: built-in MCP server (http://127.0.0.1:8765/mcp, this Mac only, off by default) with 25 tools and separate permissions for domains, services, databases, logs and sharing
+- Interface: English and Turkish, window and menu bar
+- Distribution: signed with a Developer ID, notarized by Apple; updates are downloaded, verified and installed when the user clicks
+- Suits: developers of PHP, WordPress, Laravel, Node.js, Python or .NET projects on a Mac who use Homebrew or need several PHP versions
+- Does not suit: production servers, container setups, Intel Macs, people who do not want Homebrew
+- Author: Macit Karaca, Karaca Technology (https://karacatechnology.com)
 
-Every page below exists in English at the given URL and in Turkish under `/tr/` with the same path —
-for example `/features/` and `/tr/features/`. The two versions are linked with hreflang.
+## Pages
 
-- [Home page (English)](https://macitkaraca.github.io/brampp/): overview, screenshots, FAQ
-- [Ana sayfa (Türkçe)](https://macitkaraca.github.io/brampp/tr/): the same page in Turkish
-- [Features](https://macitkaraca.github.io/brampp/features/): the full reference — service control, local domains, HTTPS, databases, PHP extensions, app-server supervisor, backups
-- [Install](https://macitkaraca.github.io/brampp/install/): requirements, the four setup steps, signature verification, building from source, troubleshooting
-- [MCP server](https://macitkaraca.github.io/brampp/mcp/): all 25 tools by area, the permission model, and how to connect a client
-- [Comparison](https://macitkaraca.github.io/brampp/compare/): bundled stacks, PHP-only tools and containers — including when each of those is the better choice
-- [Changelog](https://macitkaraca.github.io/brampp/changelog/): what each release added, changed and fixed, in plain terms
-- [Guides hub](https://macitkaraca.github.io/brampp/guides/): practical guides on local development ([Türkçe](https://macitkaraca.github.io/brampp/tr/guides/))
-- [Local HTTPS on macOS](https://macitkaraca.github.io/brampp/guides/local-https/): mkcert, the system trust store, .test vs .local
-- [Apache and Nginx side by side](https://macitkaraca.github.io/brampp/guides/apache-nginx-together/): port splitting, per-domain routing, reverse proxies
-- [MCP for local development](https://macitkaraca.github.io/brampp/guides/mcp-local-dev/): scoped permissions and a safe SQL surface
-- [Repository](https://github.com/macitkaraca/brampp): source code, issues, releases
-- [English README](https://github.com/macitkaraca/brampp/blob/main/README.md)
-- [Turkish README](https://github.com/macitkaraca/brampp/blob/main/README.tr.md)
-- [Latest release / DMG download](https://github.com/macitkaraca/brampp/releases/latest)
+Every page exists in English at the address below and in Turkish under /tr/ with the same path.
 
-## Comparisons
+- [Home page](https://macitkaraca.github.io/brampp/): what BRAMPP is, what it does, questions and answers
+- [Features](https://macitkaraca.github.io/brampp/features/): the full list
+- [Install](https://macitkaraca.github.io/brampp/install/): requirements, steps, signature check, troubleshooting
+- [MCP server](https://macitkaraca.github.io/brampp/mcp/): client setup, all 25 tools, permissions
+- [Three ways to run a local server on a Mac](https://macitkaraca.github.io/brampp/compare/): bundle, Homebrew or containers, and how to switch from XAMPP or MAMP
+- [Changelog](https://macitkaraca.github.io/brampp/changelog/): what each release changed
 
-- vs XAMPP / MAMP: BRAMPP does not bundle Apache, PHP or MySQL binaries — it manages the Homebrew
-  formulas already installed on the machine, so there is no second copy to keep in sync.
-- vs Laravel Herd / Valet: BRAMPP is framework-agnostic and covers Nginx, PostgreSQL, Redis,
-  Node.js, Python and ASP.NET Core alongside PHP; everything is free and MIT licensed.
-- vs Docker-based local stacks: no containers, no daemon overhead — native services on the host,
-  started per session with `brew services run`.
+## Guides
+
+- [Import a large SQL file in phpMyAdmin on a Mac](https://macitkaraca.github.io/brampp/guides/phpmyadmin-large-sql/)
+- [Several PHP versions on a Mac, one per site](https://macitkaraca.github.io/brampp/guides/php-versions/)
+- [Install phpMyAdmin on a Mac with Homebrew](https://macitkaraca.github.io/brampp/guides/phpmyadmin-mac/)
+- [Open a local site on your phone, or share it](https://macitkaraca.github.io/brampp/guides/local-site-on-phone/)
+- [HTTPS on localhost for Mac](https://macitkaraca.github.io/brampp/guides/local-https/)
+- [Apache and Nginx side by side](https://macitkaraca.github.io/brampp/guides/apache-nginx-together/)
+- [MCP server for MySQL and local sites](https://macitkaraca.github.io/brampp/guides/mcp-local-dev/)
+
+## Source
+
+- [Repository](https://github.com/macitkaraca/brampp)
+- [Latest release](https://github.com/macitkaraca/brampp/releases/latest)

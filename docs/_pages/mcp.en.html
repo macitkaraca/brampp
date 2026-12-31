@@ -1,78 +1,37 @@
 <div class="pagehead">
   <p class="crumb"><a href="{{UP}}">BRAMPP</a> → MCP</p>
   <span class="eyebrow">AI &amp; MCP</span>
-  <h1>Let your assistant drive the stack</h1>
-  <p class="lede">Flip one switch and BRAMPP becomes a Model Context Protocol server. Your assistant can create a domain, start the services it needs and read the logs — while you watch the window update live.</p>
+  <h1>MCP server for Claude Code, Claude Desktop and Codex</h1>
+  <p class="lede">BRAMPP, a free Mac app for local web development, has a built-in MCP server. Claude Code, Claude Desktop and ChatGPT Codex connect to <code>http://127.0.0.1:8765/mcp</code> and get 25 tools for domains, services, databases, logs and sharing. The server is off by default and can be reached only from the same Mac. For each area you choose No access, Read or Read + Write.</p>
 </div>
+
+<nav class="wrap" aria-label="On this page"><p class="ver"><a href="#setup">Turn it on</a> <a href="#claude-code">Claude Code</a> <a href="#claude-desktop">Claude Desktop</a> <a href="#codex">Codex</a> <a href="#skills">Skill files</a> <a href="#tools">Tools</a> <a href="#permissions">Permissions</a> <a href="#sql">SQL</a> <a href="#security">Security</a> <a href="#trouble">Troubleshooting</a></p></nav>
 
 <section id="what">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">The idea</span>
-      <h2>Not a wrapper around your shell</h2>
+      <span class="eyebrow">Overview</span>
+      <h2>An MCP server for local development on a Mac</h2>
     </div>
-    <p class="para">The obvious way to give an assistant access to a development environment is to hand it a terminal. It works, and it is the wrong shape: a shell has no notion of what you meant to allow, so every request is either fully trusted or blocked, and the assistant has to reverse-engineer your setup from config files before it can do anything useful.</p>
-    <p class="para">BRAMPP exposes the managers the app itself uses. Each tool has a narrow job with validated arguments, and the app already knows where your domains live, which PHP version each one uses and which services are up. The assistant asks for an outcome — "create a Node domain called shop and start what it needs" — instead of assembling six commands and hoping.</p>
-    <div class="callout"><p><b>Everything goes through the live app.</b> There is no separate state file and no second source of truth. A change made through MCP appears in the BRAMPP window immediately, because it <i>is</i> the same code path as clicking the button.</p></div>
-  </div>
-</section>
-
-<section class="band" id="tools">
-  <div class="wrap">
-    <div class="shead">
-      <span class="eyebrow">Surface</span>
-      <h2>25 tools, five areas</h2>
-      <p class="lede">Each area has its own permission setting, so you decide how far the assistant reaches.</p>
-    </div>
-    <div class="stats">
-      <div class="stat"><span class="num">8</span><span class="lbl">Domain tools</span></div>
-      <div class="stat"><span class="num">5</span><span class="lbl">Service tools</span></div>
-      <div class="stat"><span class="num">7</span><span class="lbl">Database tools</span></div>
-      <div class="stat"><span class="num">2</span><span class="lbl">Log tools</span></div>
-      <div class="stat"><span class="num">3</span><span class="lbl">Sharing tools</span></div>
-    </div>
+    <p class="para"><a href="https://modelcontextprotocol.io">MCP</a> (Model Context Protocol) is an open standard that lets an AI client call the tools of another program. With BRAMPP's tools, your assistant can create a local site with HTTPS, start the services it needs, read its error log, look at the tables of a database and run SQL.</p>
+    <p class="para">The server runs inside the BRAMPP app, and its tools use the same code as the buttons in the window. A site that the assistant creates appears in the list at once. When BRAMPP quits, the server stops with it.</p>
     <div class="tscroll">
       <table class="cmp">
-        <thead><tr><th scope="col">Area</th><th scope="col">Tools</th><th scope="col">What they do</th></tr></thead>
+        <thead><tr><th scope="colgroup" colspan="2">The server at a glance</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Domains</th>
-              <td><code>list_domains</code>, <code>create_domain</code>, <code>update_domain</code>, <code>set_domain_enabled</code>, <code>health_check</code>, <code>start_app</code>, <code>stop_app</code>, <code>app_status</code></td>
-              <td>Create and edit domains across every platform, enable or disable them, run a health check, and control the supervised app server behind a domain.</td></tr>
-          <tr><th scope="row">Services</th>
-              <td><code>service_status</code>, <code>start_service</code>, <code>stop_service</code>, <code>restart_service</code>, <code>install_service</code></td>
-              <td>Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL, Redis and the rest of the Services tab — the same status the UI shows. A missing service can be installed too.</td></tr>
-          <tr><th scope="row">Databases</th>
-              <td><code>db_list</code>, <code>db_create</code>, <code>db_tables</code>, <code>db_describe</code>, <code>db_query</code>, <code>db_export</code>, <code>db_import</code></td>
-              <td>List and create databases, list tables and describe their columns, run a single SQL statement, dump to <code>.sql</code> and restore from one.</td></tr>
-          <tr><th scope="row">Logs</th>
-              <td><code>read_log</code>, <code>read_domain_log</code></td>
-              <td>BRAMPP's own console and each domain's error, access and app logs, so the assistant can diagnose instead of guessing. <code>read_log</code> filters by level, text and time, and can read the daily file on disk rather than the live buffer.</td></tr>
-          <tr><th scope="row">Sharing</th>
-              <td><code>list_shares</code>, <code>start_share</code>, <code>stop_share</code></td>
-              <td>Opens a Cloudflare Quick Tunnel so a local site gets a temporary public address. <b>Defaults to No access</b> — unlike every other area, because these tools put the site on the open internet.</td></tr>
+          <tr><th scope="row">Address</th><td><code>http://127.0.0.1:8765/mcp</code></td></tr>
+          <tr><th scope="row">Transport</th><td>Streamable HTTP: JSON-RPC 2.0 over <code>POST</code></td></tr>
+          <tr><th scope="row">Can be reached from</th><td>This Mac only</td></tr>
+          <tr><th scope="row">After installation</th><td>Off</td></tr>
+          <tr><th scope="row">Port</th><td>8765; you can set any port from 1024 to 65535</td></tr>
+          <tr><th scope="row">Password or token</th><td>None</td></tr>
+          <tr><th scope="row">Tools</th><td>25 in five areas. Their names are English. Their descriptions and answers are in Turkish, which your assistant can translate</td></tr>
+          <tr><th scope="row">Clients</th><td>Claude Code, Claude Desktop, ChatGPT Codex and other MCP clients that support Streamable HTTP</td></tr>
+          <tr><th scope="row">You need</th><td>BRAMPP on a Mac with Apple Silicon and macOS 14 or later; Node.js for Claude Desktop only</td></tr>
+          <tr><th scope="row">Price</th><td>Free, open source (MIT)</td></tr>
         </tbody>
       </table>
     </div>
-  </div>
-</section>
-
-<section id="permissions">
-  <div class="wrap">
-    <div class="shead">
-      <span class="eyebrow">Permissions</span>
-      <h2>What you disallow never appears</h2>
-      <p class="lede">Each of the five areas is set independently to No access, Read, or Read + write.</p>
-    </div>
-    <div class="perms">
-      <span>Per-area: <b>No access</b></span>
-      <span><b>Read</b></span>
-      <span><b>Read + write</b></span>
-      <span>Disallowed tools <b>never appear</b> to the client</span>
-    </div>
-    <p class="para">The filtering happens twice, on purpose. A tool you have not permitted is left out of the <code>tools/list</code> response, so the assistant never learns it exists and cannot decide to try it. And if a call arrives for it anyway, it is refused at the boundary. Hiding alone would be a UI convenience; refusing alone would leak the shape of your setup. Doing both is what makes it a boundary rather than a suggestion.</p>
-    <h3 class="sub-h">SQL is read-only until you say otherwise</h3>
-    <p class="para"><code>db_query</code> accepts <code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code> and <code>WITH</code> by default. <code>INSERT</code>, <code>UPDATE</code> and <code>REPLACE</code> need <code>allow_write</code>; <code>DELETE</code>, <code>DROP</code>, <code>ALTER</code>, <code>CREATE</code> and other statements that can lose data or schema also need <code>allow_destructive</code>. Both need write permission for databases. A write hidden behind a CTE is judged by its body. Statements that name a file operation (<code>LOAD_FILE</code>, <code>pg_read_file</code>, <code>lo_import</code>) are refused whatever the flags. With both flags it is still not a sandbox: a stored procedure the client writes can reach files. Dump and restore paths must be absolute, end in <code>.sql</code>, and contain no shell metacharacters.</p>
-    <p class="para">Read the full tool reference in the <a href="{{UP}}guides/mcp-local-dev/">MCP for local development guide</a>, which goes into why scoped permissions matter more than tool count.</p>
   </div>
 </section>
 
@@ -80,24 +39,384 @@
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">Setup</span>
-      <h2>Turning it on</h2>
+      <h2>Turn the server on</h2>
     </div>
     <ol class="steps">
-      <li><b>Open Settings → MCP</b> in BRAMPP and turn the server on. It binds to <code>127.0.0.1</code> only and is off until you do this.</li>
-      <li><b>Set the five permissions</b> to whatever you are comfortable with. Read-only across the board is a reasonable place to start.</li>
-      <li><b>Connect your client.</b> Claude Code takes a single CLI command; Claude Desktop and ChatGPT Codex have a one-click config button in the same panel.</li>
-      <li><b>Enable "Launch BRAMPP at login"</b> if you use this daily — the server only answers while the app is running, and this removes the "why is my assistant not seeing the tools" moment.</li>
+      <li><b>Open Settings → MCP</b> in BRAMPP and switch on <b>Enable MCP server</b>. The status changes to Running, with the address below it.</li>
+      <li><b>Pick another port if 8765 is in use.</b> Type a port from 1024 to 65535 and press Return. The server restarts on the new port.</li>
+      <li><b>Check the permissions.</b> Under <b>Access Permissions</b>, Domains, Services, Databases and Logs start with Read + Write, and Sharing starts with No access. Lower the level of the areas your assistant does not need.</li>
+      <li><b>Connect your client.</b> Claude Code needs a small file in your project. For Claude Desktop and Codex, press <b>Add to Config</b> on the same screen.</li>
+      <li><b>Start BRAMPP with your Mac, if you like.</b> The option is <b>Launch BRAMPP at login</b> under Settings → General. The server answers only while BRAMPP is open.</li>
     </ol>
-    <p class="endpoint">Endpoint: <code>http://127.0.0.1:8765/mcp</code> — JSON-RPC 2.0 over POST, loopback only, off by default.</p>
+    <p class="para">The server stays off until you switch it on. After that it starts each time BRAMPP opens, until you switch it off. <b>Open in Browser</b> on the same screen shows a setup page for all clients, with your port already filled in.</p>
+  </div>
+</section>
+
+<section id="clients">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Clients</span>
+      <h2>Add the MCP server to Claude Code, Claude Desktop or Codex</h2>
+      <p class="lede">Each client has its own configuration file. If you changed the port, change it in these lines too.</p>
+    </div>
     <div class="clients">
-      <div class="client">Claude Code<small>one CLI command</small></div>
-      <div class="client">Claude Desktop<small>one-click config</small></div>
-      <div class="client">ChatGPT Codex<small>one-click config</small></div>
+      <div class="client">Claude Code <small>.mcp.json in the project</small></div>
+      <div class="client">Claude Desktop <small>claude_desktop_config.json, needs Node.js</small></div>
+      <div class="client">ChatGPT Codex <small>config.toml in ~/.codex</small></div>
+    </div>
+
+    <h3 class="sub-h" id="claude-code">Claude Code</h3>
+    <p class="para">To add the server to Claude Code, save this as <code>.mcp.json</code> in the root folder of your project:</p>
+    <pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}</code></pre>
+    <p class="para">Start Claude Code in that folder and approve the server when it asks. The <code>/mcp</code> command shows whether it is connected. The file contains no password, so you can commit it. If you want the server in all your projects without a file, run this once in Terminal:</p>
+    <pre><code>claude mcp add --transport http brampp --scope user http://127.0.0.1:8765/mcp</code></pre>
+    <p class="para">To query a database from Claude Code, follow the steps in <a href="{{UP}}guides/mcp-local-dev/#mysql">Connect Claude Code to a local MySQL or MariaDB database</a>.</p>
+
+    <h3 class="sub-h" id="claude-desktop">Claude Desktop</h3>
+    <p class="para">The configuration file of Claude Desktop accepts only servers that start with a command; an entry with <code>"type": "http"</code> is skipped. The npm package <code>mcp-remote</code> forwards the requests to BRAMPP. It runs through <code>npx</code>, so it needs Node.js 18 or later; you can install Node.js 22 on BRAMPP's Services tab. Add this to <code>~/Library/Application Support/Claude/claude_desktop_config.json</code>:</p>
+    <pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:8765/mcp", "--allow-http"]
+    }
+  }
+}</code></pre>
+    <p class="para">Quit Claude Desktop completely and open it again. If it cannot find <code>npx</code>, write the full path instead; <code>which npx</code> prints it in Terminal. BRAMPP's <b>Add to Config</b> button writes the full path itself when it finds <code>npx</code> from Homebrew or from the installer of nodejs.org.</p>
+    <p class="para">A custom connector in Claude does not work with this address. Claude opens those connections from Anthropic's cloud, and your Mac cannot be reached from there.</p>
+
+    <h3 class="sub-h" id="codex">ChatGPT Codex</h3>
+    <p class="para">Codex connects to the address directly and needs no Node.js. Add this to <code>~/.codex/config.toml</code>:</p>
+    <pre><code>[mcp_servers.brampp]
+url = "http://127.0.0.1:8765/mcp"</code></pre>
+    <p class="para">The name is <code>mcp_servers</code>, with an underscore. The ChatGPT desktop app, the Codex CLI and the IDE extension share this file. To limit the server to one project, put the same two lines in <code>.codex/config.toml</code> in that project. Codex reads that file only in projects you trust.</p>
+  </div>
+</section>
+
+<section class="band" id="one-click">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">One click</span>
+      <h2>What the buttons in Settings write</h2>
+      <p class="lede">Settings → MCP → Claude Integration has three rows. Each has one button, which adds the entry or removes it again.</p>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Row</th><th scope="col">Button</th><th scope="col">What it writes</th><th scope="col">What removing deletes</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Claude Desktop</th><td>Add to Config</td><td>The <code>mcp-remote</code> entry in <code>claude_desktop_config.json</code>, with the path of <code>npx</code> and a <code>PATH</code> value</td><td>Only the <code>brampp</code> entry</td></tr>
+          <tr><th scope="row">ChatGPT Codex</th><td>Add to Config</td><td>The table <code>[mcp_servers.brampp]</code> in <code>~/.codex/config.toml</code>; the file is created if it is missing</td><td>Only that table</td></tr>
+          <tr><th scope="row">Claude Skill</th><td>Install Skill</td><td>Two skill files in <code>~/.claude/skills</code> and, if the folder <code>~/.codex</code> exists, a marked section in <code>~/.codex/AGENTS.md</code></td><td>Both files and that section</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="bullets">
+      <li><b>Your other entries stay.</b> Other MCP servers and settings keep their values. Claude Desktop's file is written again, so the order of its keys can change. In <code>config.toml</code>, everything from <code>[mcp_servers.brampp]</code> to the next table heading is replaced, including lines you added there.</li>
+      <li><b>A backup comes first.</b> Before a configuration file or <code>AGENTS.md</code> changes, BRAMPP copies it to <code>&lt;file&gt;.bak-YYYYMMDD-HHmmss</code>. For the two configuration files, Settings shows the name of the copy and a <b>Reveal Backup</b> button. Skill files are replaced without a backup.</li>
+      <li><b>The port is kept up to date.</b> When you change it in Settings, BRAMPP corrects the entries for Claude Desktop and Codex. Correct <code>.mcp.json</code> yourself and install the skill again.</li>
+      <li><b>Claude Desktop must be restarted.</b> Claude Code and Codex use the change in their next session at the latest.</li>
+      <li><b>The Claude Desktop button is greyed out</b> while its configuration file does not exist. In Claude Desktop, Settings → Developer → Edit Config creates the file.</li>
+    </ul>
+    <p class="para">BRAMPP does not write <code>.mcp.json</code>, because it belongs to one project.</p>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Skills</span>
+      <h2>The skill files mcptools and brampp_mysql</h2>
+      <p class="lede">A skill file tells the assistant when to use which tool. The tools work without it, but the assistant has less to go by. <b>Install Skill</b> installs two.</p>
+    </div>
+    <ul class="bullets">
+      <li><b><code>mcptools</code></b> describes all areas: the arguments of the tools, which steps ask for a password, which ones take a while, and why a tool can be missing. It is installed as <code>~/.claude/skills/mcptools/SKILL.md</code>.</li>
+      <li><b><code>brampp_mysql</code></b> covers the database tools: read the tables before writing a query, count the rows before changing them, export before importing. It is installed as <code>~/.claude/skills/brampp_mysql/SKILL.md</code>.</li>
+    </ul>
+    <p class="para">Claude Code finds both in every project. For Codex, BRAMPP writes the text of <code>mcptools</code> into <code>~/.codex/AGENTS.md</code> and leaves the rest of that file as it is. The text goes between these two markers:</p>
+    <pre><code>&lt;!-- BRAMPP-MCP:START --&gt;
+…
+&lt;!-- BRAMPP-MCP:END --&gt;</code></pre>
+    <p class="note"><b>After updating BRAMPP,</b> press <b>Remove Skill</b> and then <b>Install Skill</b>. The installed copy does not update itself.</p>
+  </div>
+</section>
+
+<section class="band" id="tools">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Tools</span>
+      <h2>All 25 tools</h2>
+      <p class="lede">11 tools need the Read permission of their area, 14 need Read + Write. <code>db_query</code> needs Read, and Read + Write when a statement changes something.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="num">8</span> <span class="lbl">Domains</span></div>
+      <div class="stat"><span class="num">5</span> <span class="lbl">Services</span></div>
+      <div class="stat"><span class="num">7</span> <span class="lbl">Databases</span></div>
+      <div class="stat"><span class="num">2</span> <span class="lbl">Logs</span></div>
+      <div class="stat"><span class="num">3</span> <span class="lbl">Sharing</span></div>
+    </div>
+
+    <h3 class="sub-h" id="tools-domains">Domains</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Arguments</th><th scope="col">Permission</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>list_domains</code></th>
+              <td>Lists every domain with its platform, web server, port, site folder, address, state, HTTPS and HTTP/2, plus the site settings that differ from the default.</td>
+              <td>None</td><td>Read</td></tr>
+          <tr><th scope="row"><code>create_domain</code></th>
+              <td>Creates a domain with its site folder, virtual host, HTTPS certificate and <code>/etc/hosts</code> lines.</td>
+              <td><code>name</code> (required), <code>platform</code>, <code>web_server</code>, <code>port</code>, <code>ssl</code>, <code>http2</code></td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>update_domain</code></th>
+              <td>Changes only the settings you name and writes the virtual host again; if the web server rejects it, the old settings return.</td>
+              <td><code>name</code> (required), <code>php_version</code>, <code>port</code>, <code>ssl</code>, <code>redirect_to_https</code>, <code>http2</code>, <code>web_server</code>, <code>document_root</code>, <code>max_request_size</code>, <code>memory_limit</code>, <code>max_execution_time</code>, <code>display_errors</code>, <code>browser_cache</code>, <code>directory_listing</code>, <code>service_dependencies</code></td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>set_domain_enabled</code></th>
+              <td>Switches a domain on or off; its record and files stay, while the virtual host and the <code>/etc/hosts</code> lines are written or removed.</td>
+              <td><code>name</code>, <code>enabled</code> (both required)</td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>health_check</code></th>
+              <td>Sends a real HTTP request to the site and reports the status code.</td>
+              <td><code>name</code> (required)</td><td>Read</td></tr>
+          <tr><th scope="row"><code>start_app</code></th>
+              <td>Starts the app behind a Node.js, Python or .NET domain and installs its missing packages first.</td>
+              <td><code>name</code> (required)</td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>stop_app</code></th>
+              <td>Stops the app behind a Node.js, Python or .NET domain.</td>
+              <td><code>name</code> (required)</td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>app_status</code></th>
+              <td>Shows whether that app is running, with its process IDs, command, CPU and memory.</td>
+              <td><code>name</code> (required)</td><td>Read</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">With a name alone, <code>create_domain</code> creates a PHP site on Apache with HTTPS. The other platforms are <code>nodejs</code>, <code>python</code>, <code>dotnet</code> and <code>static</code>. New <code>/etc/hosts</code> lines need the administrator password, which is asked for on your screen. If you decline, <code>create_domain</code> creates nothing.</p>
+    <p class="para">In <code>update_domain</code>, the PHP settings (<code>memory_limit</code>, <code>max_execution_time</code>, <code>display_errors</code>) apply to that site alone; the other sites keep using <code>php.ini</code>. When the first site on Apache switches to HTTP/2, Apache restarts once.</p>
+
+    <h3 class="sub-h" id="tools-services">Services</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Arguments</th><th scope="col">Permission</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>service_status</code></th>
+              <td>Lists every service with its id, name, state, port and version.</td>
+              <td>None</td><td>Read</td></tr>
+          <tr><th scope="row"><code>start_service</code></th>
+              <td>Starts a Homebrew service such as <code>httpd</code>, <code>nginx</code>, <code>mariadb</code>, <code>php@8.5</code> or <code>redis</code>; Apache and Nginx start only if their configuration is valid.</td>
+              <td><code>id</code> (required)</td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>stop_service</code></th>
+              <td>Stops a Homebrew service.</td>
+              <td><code>id</code> (required)</td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>restart_service</code></th>
+              <td>Restarts a service with a short interruption; if the configuration of Apache or Nginx has a mistake, the running server is left alone and the answer gives the reason.</td>
+              <td><code>id</code> (required)</td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>install_service</code></th>
+              <td>Installs a service from BRAMPP's own list through Homebrew and refuses every other package name.</td>
+              <td><code>name</code> (required)</td><td>Read + Write</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Both <code>id</code> and <code>name</code> take an id from <code>service_status</code>. The tools answer while the start, stop or installation is still in progress, and <code>service_status</code> shows the result. Only a start or restart of Apache or Nginx waits until the server responds.</p>
+
+    <h3 class="sub-h" id="tools-databases">Databases</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Arguments</th><th scope="col">Permission</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>db_list</code></th>
+              <td>Lists the databases of MariaDB/MySQL or PostgreSQL.</td>
+              <td><code>engine</code></td><td>Read</td></tr>
+          <tr><th scope="row"><code>db_tables</code></th>
+              <td>Lists the tables of a database with estimated row count and size, for MariaDB/MySQL also with the storage engine.</td>
+              <td><code>database</code> (required), <code>engine</code>, <code>max_rows</code></td><td>Read</td></tr>
+          <tr><th scope="row"><code>db_describe</code></th>
+              <td>Lists the columns of a table with type, <code>NULL</code> and default value, for MariaDB/MySQL also with key and <code>auto_increment</code>.</td>
+              <td><code>database</code>, <code>table</code> (both required), <code>engine</code></td><td>Read</td></tr>
+          <tr><th scope="row"><code>db_query</code></th>
+              <td>Runs one SQL statement, which may only read unless the call allows changes.</td>
+              <td><code>sql</code> (required), <code>database</code>, <code>engine</code>, <code>allow_write</code>, <code>allow_destructive</code>, <code>max_rows</code>, <code>timeout_seconds</code></td><td>Read; Read + Write for changes</td></tr>
+          <tr><th scope="row"><code>db_create</code></th>
+              <td>Creates a database and leaves an existing one with that name as it is.</td>
+              <td><code>name</code> (required), <code>engine</code></td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>db_export</code></th>
+              <td>Saves a database as a standard <code>.sql</code> dump and never overwrites an existing file.</td>
+              <td><code>name</code> (required), <code>engine</code>, <code>path</code></td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>db_import</code></th>
+              <td>Applies a <code>.sql</code> dump to a database and creates the database if it is missing.</td>
+              <td><code>name</code>, <code>path</code> (both required), <code>engine</code>, <code>create_if_missing</code></td><td>Read + Write</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>engine</code> is <code>mysql</code> (the default, for MariaDB and MySQL) or <code>postgres</code>. If several PostgreSQL versions are installed, the tools use the one that is running.</p>
+    <p class="para">Dumps are made with <code>mysqldump --single-transaction --routines --triggers</code> or with <code>pg_dump</code>. Without <code>path</code> they go to <code>~/Library/Application Support/BRAMPP/backups</code>. If an export fails, the incomplete file is deleted. On PostgreSQL, a failed import is undone completely. On MariaDB, an import that takes longer than an hour is stopped and can leave the database half restored.</p>
+
+    <h3 class="sub-h" id="tools-logs">Logs</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Arguments</th><th scope="col">Permission</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>read_log</code></th>
+              <td>Reads up to 500 lines of BRAMPP's own console, from memory (the last 300 lines) or from the files of the last 7 days.</td>
+              <td><code>lines</code>, <code>level</code>, <code>search</code>, <code>since_minutes</code>, <code>source</code></td><td>Read</td></tr>
+          <tr><th scope="row"><code>read_domain_log</code></th>
+              <td>Reads the error, access or app log of a domain, 100 lines by default and 1000 at most.</td>
+              <td><code>name</code> (required), <code>kind</code>, <code>lines</code></td><td>Read</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>read_log</code> filters by <code>level</code> (<code>error</code> or <code>warning</code>), by text and by time, and reads the files with <code>source: "file"</code>. In <code>read_domain_log</code>, <code>kind</code> is <code>error</code> (the default), <code>access</code> or <code>app</code>.</p>
+
+    <h3 class="sub-h" id="tools-sharing">Sharing</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Tool</th><th scope="col">What it does</th><th scope="col">Arguments</th><th scope="col">Permission</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>list_shares</code></th>
+              <td>Lists the open public addresses, whether each one is in DNS yet, and when it closes.</td>
+              <td>None</td><td>Read</td></tr>
+          <tr><th scope="row"><code>start_share</code></th>
+              <td>Puts a domain or a local HTTP port on a temporary public <code>trycloudflare.com</code> address, optionally with a user name, a password and a time limit.</td>
+              <td><code>name</code> or <code>port</code> (one is required), <code>username</code>, <code>password</code>, <code>minutes</code></td><td>Read + Write</td></tr>
+          <tr><th scope="row"><code>stop_share</code></th>
+              <td>Closes the public address of a domain or port.</td>
+              <td><code>name</code> (required)</td><td>Read + Write</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Sharing needs the <code>cloudflared</code> package, which <code>install_service</code> can install. Without a password, everyone who knows the address can open the site; only a domain can have a password, a port cannot. <code>minutes</code> accepts 1 to 1440. A share closes when its time is up, when you stop it, or when BRAMPP quits. Database and cache ports are refused.</p>
+  </div>
+</section>
+
+<section id="permissions">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Permissions</span>
+      <h2>Permissions for each area</h2>
+      <p class="lede">Settings → MCP → Access Permissions sets one of three levels for each area: No access, Read or Read + Write.</p>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Area</th><th scope="col">Starts with</th><th scope="col">Read allows</th><th scope="col">Read + Write adds</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Domains</th><td>Read + Write</td><td>List domains, test a site, see whether its app is running</td><td>Create, change, enable and disable domains; start and stop apps</td></tr>
+          <tr><th scope="row">Services</th><td>Read + Write</td><td>See the state of all services</td><td>Start, stop, restart and install services</td></tr>
+          <tr><th scope="row">Databases</th><td>Read + Write</td><td>List databases, tables and columns; run SQL that only reads</td><td>Create, export and import databases; run SQL that changes data</td></tr>
+          <tr><th scope="row">Logs</th><td>Read + Write</td><td>Read the console and the logs of a domain</td><td>Nothing, both tools only read</td></tr>
+          <tr><th scope="row">Sharing</th><td>No access</td><td>List open shares</td><td>Open and close public addresses</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">With these settings a client sees 22 of the 25 tools. If you set the first four areas to Read, it sees 10, and none of them changes your sites, services or data. The number and names of the enabled tools are listed under <b>Available Tools</b> in Settings.</p>
+    <p class="para">BRAMPP checks the permission twice. A tool that is not allowed is left out of the list that the client receives, so the assistant does not know about it. If a client calls it anyway, the call is refused, and the answer names the area and the level it needs.</p>
+    <div class="callout"><p><b>Reconnect the client after a change.</b> A new level applies to the next call. The client, however, keeps the tool list it received when it connected. In Claude Code, reconnect under <code>/mcp</code> or start a new session.</p></div>
+  </div>
+</section>
+
+<section class="band" id="sql">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">SQL</span>
+      <h2>What db_query may run</h2>
+      <p class="lede"><code>db_query</code> runs one SQL statement per call, at one of three levels. The statement decides the level.</p>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Level</th><th scope="col">Statements</th><th scope="col">What it needs</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Read</th><td><code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code>, <code>TABLE</code>, <code>VALUES</code>, and <code>WITH</code> if it only reads</td><td>Databases on Read</td></tr>
+          <tr><th scope="row">Write</th><td><code>INSERT</code>, <code>UPDATE</code>, <code>REPLACE</code>, <code>MERGE</code></td><td>Databases on Read + Write, and <code>allow_write: true</code></td></tr>
+          <tr><th scope="row">Destructive</th><td><code>DELETE</code>, <code>DROP</code>, <code>TRUNCATE</code>, <code>ALTER</code>, <code>CREATE</code>, <code>GRANT</code> and everything else</td><td>Databases on Read + Write, <code>allow_write: true</code> and <code>allow_destructive: true</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="bullets">
+      <li>Reads run in a read-only transaction, whatever arguments are sent.</li>
+      <li><code>LOAD_FILE</code>, <code>INTO OUTFILE</code>, <code>LOAD DATA</code>, <code>COPY</code>, <code>pg_read_file</code> and <code>lo_import</code> are refused at every level. So are several statements in one call and MySQL's versioned comments (<code>/*! … */</code>).</li>
+      <li>An answer has at most 100 rows. <code>max_rows</code> can raise that to 1000.</li>
+      <li>A read is stopped after 60 seconds, a write after 300. <code>timeout_seconds</code> can extend that to 1800.</li>
+      <li>The <code>path</code> of an export or import must be absolute or start with <code>~</code>, end in <code>.sql</code> and contain no shell characters.</li>
+    </ul>
+    <div class="callout"><p><b><code>allow_write</code> and <code>allow_destructive</code> together mean full access to the database server.</b> A stored procedure written at that level can reach every file and program the server can reach. If you do not want that, keep Databases on Read.</p></div>
+    <p class="para">The guide <a href="{{UP}}guides/mcp-local-dev/#sql-limits">MCP server for MySQL and local sites</a> shows with examples how BRAMPP finds the level of a statement.</p>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Security</span>
+      <h2>How the server is protected, and its limits</h2>
+    </div>
+    <ul class="bullets">
+      <li><b>Only this Mac.</b> The server listens on <code>127.0.0.1</code>. Other devices on your network cannot reach it.</li>
+      <li><b>No access for websites.</b> The server checks the <code>Origin</code> and <code>Host</code> headers. It refuses requests from every web page that is not on <code>localhost</code> or <code>127.0.0.1</code>, which also stops DNS rebinding.</li>
+      <li><b>No password.</b> While the server is on, every program that runs on this Mac can connect to it. The permissions apply to all of them. Switch the server off when you do not need it.</li>
+      <li><b>No extra rights.</b> A change to <code>/etc/hosts</code> still needs the administrator password on your screen.</li>
+      <li><b>Sharing starts with No access,</b> because its tools put a site on the internet.</li>
+      <li><b>Answers can leave your Mac.</b> Rows from a query and lines from a log become part of the conversation. If your client uses a cloud model, they go to its provider. Set Databases and Logs to No access if they must stay on your Mac.</li>
+    </ul>
+    <p class="para">The code is open: <a href="https://github.com/macitkaraca/brampp/blob/main/macos/BRAMPP/Core/MCPServer.swift">the server</a>, <a href="https://github.com/macitkaraca/brampp/blob/main/macos/BRAMPP/Core/SQLGate.swift">the SQL check</a> and the <a href="https://github.com/macitkaraca/brampp/blob/main/SECURITY.md">security policy</a>, which says how to report a problem.</p>
+  </div>
+</section>
+
+<section class="band" id="prompts">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Examples</span>
+      <h2>What you can ask for</h2>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">You write</th><th scope="col">Tools it takes</th></tr></thead>
+        <tbody>
+          <tr><td class="win">"Create a PHP site named myproject.test in BRAMPP."</td><td><code>create_domain</code></td></tr>
+          <tr><td class="win">"shop.test answers with 502. Check whether its app is running and read its log."</td><td><code>health_check</code>, <code>app_status</code>, <code>read_domain_log</code></td></tr>
+          <tr><td class="win">"Start MariaDB and show me the tables in the shop database."</td><td><code>start_service</code>, <code>service_status</code>, <code>db_tables</code></td></tr>
+          <tr><td class="win">"Export the shop database, then set order 1042 to paid."</td><td><code>db_export</code>, <code>db_describe</code>, <code>db_query</code></td></tr>
+          <tr><td class="win">"Let shop.test accept uploads of up to 256 MB."</td><td><code>update_domain</code></td></tr>
+          <tr><td class="win">"Share myproject.test for one hour, with a password."</td><td><code>start_share</code>; Sharing must be on Read + Write</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
 
+<section id="trouble">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Troubleshooting</span>
+      <h2>When the tools do not appear</h2>
+      <p class="lede">First find out whether the server answers. This command prints <code>405</code> if it does and <code>000</code> if nothing listens on the port:</p>
+    </div>
+    <pre><code>curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/mcp</code></pre>
+    <ul class="bullets">
+      <li><b><code>000</code>:</b> open BRAMPP and switch the server on under Settings → MCP.</li>
+      <li><b>Another number:</b> a different program uses the port. Set another one in Settings → MCP.</li>
+      <li><b><code>405</code>:</b> the server works. The cause is in the permissions or in the client.</li>
+    </ul>
+    <p class="para">You can also press <b>Open in Browser</b> under Settings → MCP. If the setup page appears, the server works. Then go through these points in order:</p>
+    <ol class="steps">
+      <li><b>Compare the ports.</b> The port in the client's file must be the one in Settings → MCP.</li>
+      <li><b>Look at the permissions.</b> No access hides all tools of an area, Read hides the ones that change something. Reconnect the client after a change.</li>
+      <li><b>Claude Code:</b> run <code>claude mcp list</code> in the project folder. "Pending approval" means that you have not approved the server yet; start <code>claude</code> there and approve it.</li>
+      <li><b>Claude Desktop:</b> quit the app completely, closing its window is not enough. If Node.js does not start, Settings → MCP in BRAMPP says so. The errors of the connection are in <code>~/Library/Logs/Claude/mcp-server-brampp.log</code>.</li>
+      <li><b>Codex:</b> the table must be named <code>[mcp_servers.brampp]</code> and contain <code>url</code>. <code>codex mcp list</code> shows the servers Codex knows.</li>
+    </ol>
+    <h3 class="sub-h">When a tool answers with an error</h3>
+    <ul class="bullets">
+      <li><b>The permission is missing.</b> The answer names the area. Change its level under Access Permissions.</li>
+      <li><b><code>ERROR 1045</code> (Access denied):</b> the <code>root</code> user of the database has a password. Write it into <code>~/.my.cnf</code>, in the <code>[client]</code> section, as <code>password=…</code>.</li>
+      <li><b><code>ERROR 2002</code>:</b> the database server is not running. Start it on the Services tab or with <code>start_service</code>.</li>
+      <li><b>Codex ends a call after 60 seconds.</b> That is its default limit. Add <code>tool_timeout_sec = 600</code> to the <code>brampp</code> table in <code>config.toml</code>.</li>
+    </ul>
+  </div>
+</section>
+
 <div class="nextprev">
-  <a href="{{UP}}guides/mcp-local-dev/"><small>Guide</small><b>MCP for local development →</b></a>
-  <a href="{{UP}}features/"><small>Also</small><b>All features →</b></a>
+  <a href="{{UP}}guides/mcp-local-dev/"><small>Guide</small> <b>MCP server for MySQL and local sites</b></a>
+  <a href="{{UP}}features/"><small>Also</small> <b>Everything BRAMPP manages</b></a>
 </div>

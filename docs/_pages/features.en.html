@@ -1,52 +1,68 @@
 <div class="pagehead">
   <p class="crumb"><a href="{{UP}}">BRAMPP</a> → Features</p>
   <span class="eyebrow">Features</span>
-  <h1>Everything BRAMPP manages</h1>
-  <p class="lede">A local development stack is a dozen small chores that each take ten minutes and never get faster. This page is the full list of the ones BRAMPP takes over — and, where it matters, how.</p>
+  <h1>What BRAMPP manages on your Mac</h1>
+  <p class="lede">BRAMPP is a free Mac app that installs, starts and upgrades Apache, Nginx, PHP 8.2 to 8.6, MariaDB, PostgreSQL and Redis through Homebrew. It creates local domains with trusted HTTPS, gives each site its own PHP version, runs Node.js, Python and ASP.NET Core apps, backs up databases, and shares a site through a temporary Cloudflare address.</p>
 </div>
+
+<nav class="wrap" aria-label="On this page"><p class="ver"><a href="#services">Services</a><a href="#domains">Domains</a><a href="#https">HTTPS</a><a href="#databases">Databases</a><a href="#sharing">Sharing</a><a href="#whats-new">New in 2.10</a><a href="#tooling">More tools</a></p></nav>
 
 <section id="services">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Services</span>
-      <h2>Start, stop, and actually know the state</h2>
-      <p class="lede">The whole stack in one list, with live status. The part that took the longest to get right is not starting them — it is reporting the truth about them.</p>
+      <h2>Servers, databases and languages from Homebrew</h2>
     </div>
+    <p class="para">There are no servers inside BRAMPP. It installs and runs the ones from Homebrew, all built for Apple Silicon, so your sites and Terminal work with the same packages. You install, start and stop them on the Services tab.</p>
     <div class="tscroll">
       <table class="cmp">
-        <thead><tr><th scope="col">Service</th><th scope="col">Versions</th><th scope="col">What BRAMPP does with it</th></tr></thead>
+        <thead><tr><th scope="col">Service</th><th scope="col">Versions</th><th scope="col">Default ports</th><th scope="col">What it is for</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Apache <code>httpd</code></th><td>Homebrew current</td><td>Ports, vhosts, modules, per-domain document roots, graceful reloads</td></tr>
-          <tr><th scope="row">Nginx</th><td>Homebrew current</td><td>Server blocks, per-domain SSL, reverse proxies to app servers</td></tr>
-          <tr><th scope="row">PHP-FPM</th><td>8.2 – 8.6, side by side</td><td>A pool per version; a domain picks its own version without touching the others</td></tr>
-          <tr><th scope="row">MariaDB / MySQL</th><td>Homebrew current</td><td>Start/stop, root access, <code>my.cnf</code> editing, dump and restore</td></tr>
-          <tr><th scope="row">PostgreSQL</th><td>Several majors</td><td>The running instance is detected, not guessed — no wrong-port surprises</td></tr>
-          <tr><th scope="row">Redis</th><td>Homebrew current</td><td>Start/stop, <code>redis.conf</code>, and a live stats panel built into the app</td></tr>
+          <tr><th scope="row">Apache</th><td>Latest in Homebrew</td><td>80 and 443</td><td>Web server for PHP and static sites, also in front of apps</td></tr>
+          <tr><th scope="row">Nginx</th><td>Latest in Homebrew</td><td>8080 and 8443</td><td>Second web server; it runs at the same time as Apache</td></tr>
+          <tr><th scope="row">PHP-FPM</th><td>8.2, 8.3, 8.4, 8.5, 8.6</td><td>9082 to 9086</td><td>All versions run side by side; each site uses the one you choose</td></tr>
+          <tr><th scope="row">MariaDB</th><td>Latest in Homebrew</td><td>3306</td><td>Database; the MySQL driver of your app works with it</td></tr>
+          <tr><th scope="row">PostgreSQL</th><td>16, 17, 18</td><td>5434, 5433, 5432</td><td>Database; each version has its own port</td></tr>
+          <tr><th scope="row">Redis</th><td>Latest in Homebrew</td><td>6379</td><td>Cache and data store, with live figures in the app</td></tr>
+          <tr><th scope="row">Memcached</th><td>Latest in Homebrew</td><td>11211</td><td>Cache</td></tr>
+          <tr><th scope="row">Mailpit</th><td>Latest in Homebrew</td><td>1025 for mail, 8025 for the browser</td><td>Catches the mail your apps send</td></tr>
+          <tr><th scope="row">Node.js</th><td>22</td><td>3001 to 3099, one per app</td><td>Node.js apps</td></tr>
+          <tr><th scope="row">Python</th><td>3.10 to 3.14</td><td>8001 to 8099, one per app</td><td>FastAPI, Django and Flask apps</td></tr>
+          <tr><th scope="row">.NET</th><td>8, 9, 10</td><td>5001 to 5099, one per app</td><td>ASP.NET Core apps</td></tr>
         </tbody>
       </table>
     </div>
-    <h3 class="sub-h">Status you can trust</h3>
-    <p class="para">Every status line comes from launchd and from whether the service's port answers. To see which process holds the Apache and Nginx ports, open <b>Services → Diagnostics</b>. That matters when another program of yours is using port 80: the port answers, but not with your sites. Processes that run as root, such as macOS's own Apache, do not show up there; for those, run <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code> in Terminal.</p>
-    <p class="para">Stopping is equally careful: BRAMPP verifies port ownership before it signals anything, so it will never kill a process that merely looks like yours. If a service dies on its own, you get a notification instead of finding out from a failed request.</p>
-    <div class="callout"><p><b>Dependencies are resolved for you.</b> Starting a Node, Python or .NET domain also starts the web server in front of it — and if that server is Nginx running a domain with an Apache companion, that gets started too. Services that are not installed are reported as such rather than silently failing.</p></div>
+    <p class="para">Versions that Homebrew no longer installs, such as PHP 8.1 and Node.js 20, stay usable if you already have them.</p>
+
+    <h3 class="sub-h">Status, errors and start order</h3>
+    <ul class="bullets">
+      <li><b>The state comes from the system.</b> BRAMPP asks macOS (launchd) and checks whether the port answers. A change you make in Terminal shows up in the app too.</li>
+      <li><b>A window gives the reason when a service does not start.</b> If another program holds the port, the window names it, provided that the program runs under your user account. With Start All, the reasons are in the console.</li>
+      <li><b>Apache and Nginx are checked before every start and restart.</b> If the configuration contains a mistake, the running server is left alone, and the window names the file and the line.</li>
+      <li><b>Dependencies start first.</b> When you start an app, BRAMPP first starts its web server and the databases and caches you selected for it.</li>
+      <li><b>Services → Diagnostics</b> checks ports, configuration files, the trust in your certificates and <code>/etc/hosts</code> in one go. For each problem it names the step that fixes it. It changes nothing itself.</li>
+      <li><b>Services run for the current session.</b> BRAMPP starts them with <code>brew services run</code>, so they do not start again at the next login. When you quit BRAMPP, they stop. In the settings you can let services start together with BRAMPP or keep running after you quit. Closing the window only hides the app.</li>
+    </ul>
+
+    <h3 class="sub-h">Upgrades of the Homebrew packages</h3>
+    <p class="para">Press <b>Check versions</b> on the Services tab to see which services have a newer version in Homebrew. Before an upgrade, a window lists every package that will change and every service that will restart; nothing happens until you agree. If MariaDB is one of the packages, its databases are backed up first, and its tables are adapted to the new version afterwards. If another package would no longer start because it shares a library with an upgraded one, it is added to the list.</p>
+    <p class="para">Settings → Homebrew shows all outdated packages on your Mac in three groups: managed by BRAMPP, dependencies, and other packages.</p>
   </div>
 </section>
 
-<section class="band" id="domains">
+<section id="domains">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Domains</span>
-      <h2>A working site in one dialog</h2>
-      <p class="lede">Name it, pick a platform, done. Behind that single step BRAMPP writes a virtual host, adds the <code>/etc/hosts</code> entry, creates the site folder, generates a starter project and issues an SSL certificate.</p>
+      <h2>Local domains for every kind of project</h2>
     </div>
+    <p class="para">Press <b>New Domain</b>, enter a name such as <code>myproject.test</code> and choose a platform. BRAMPP creates the site folder in <code>~/Sites</code>, or uses a folder you choose. It issues the certificate, writes the configuration of the web server and adds the lines to <code>/etc/hosts</code>. An empty folder also gets a sample page or a small sample app.</p>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🐘</span><h3>PHP</h3><p>Pick the PHP version <i>per domain</i>. A legacy project stays on 8.2 while the new one runs 8.6, and neither knows the other exists.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🟩</span><h3>Node.js</h3><p>Express, Next.js or anything that listens on a port. BRAMPP puts a reverse proxy in front and supervises the process.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django and Flask templates, each with its own virtual environment, created the first time the app starts.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🟪</span><h3>ASP.NET Core</h3><p>Kestrel behind Apache or Nginx, with the proxy headers set correctly so the app sees the real scheme and host.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📄</span><h3>Static &amp; SPA</h3><p>Plain static sites, or single-page apps with history-mode fallback so deep links resolve instead of 404ing.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔀</span><h3>Apache or Nginx, per domain</h3><p>Not a global setting. One project on Apache, the next on Nginx, both running at once — see the <a href="{{UP}}guides/apache-nginx-together/">guide on running them together</a>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🎛️</span><h3>Settings for one site only</h3><p>HTTP/2, the largest upload, PHP memory and running time, error display, browser cache and folder listings. A value you set reaches that site alone; the others keep using <code>php.ini</code>. Hidden files such as <code>.env</code> and <code>.git</code> do not open in a browser.</p></div>
+      <div class="card"><h3>PHP</h3><p>Each site has its own PHP version. An old project stays on 8.2 while a new one runs on 8.6. New sites start with 8.5 selected.</p></div>
+      <div class="card"><h3>Node.js</h3><p>Express, Next.js or any other app that listens on a port. BRAMPP runs <code>npm install</code> if <code>node_modules</code> is missing, starts the app with your command and puts the web server in front of it.</p></div>
+      <div class="card"><h3>Python</h3><p>FastAPI, Django and Flask. On the first start BRAMPP creates a virtual environment and installs the packages from <code>requirements.txt</code>.</p></div>
+      <div class="card"><h3>ASP.NET Core</h3><p>The app runs with <code>dotnet run</code> behind Apache or Nginx. Headers tell it the original host name and that the request came over HTTPS.</p></div>
+      <div class="card"><h3>Static sites and single-page apps</h3><p>Plain HTML, or an app built with React or Vue. With SPA routing switched on, addresses without a matching file open <code>index.html</code>.</p></div>
+      <div class="card"><h3>Apache or Nginx</h3><p>You choose the web server when you create the site, and both run at the same time. A site on Nginx also opens without a port in the address, through Apache. <a href="{{UP}}guides/apache-nginx-together/">How the two work together</a></p></div>
+      <div class="card"><h3>Settings for one site</h3><p>HTTP/2, largest upload, memory limit, running time, error display, browser cache and folder listings. Each value applies to this site only. Hidden files such as <code>.env</code> and <code>.git</code> do not open in a browser.</p></div>
     </div>
   </div>
 </section>
@@ -54,74 +70,88 @@
 <section id="https">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">HTTPS</span>
-      <h2>The padlock, locally, without the yellow warnings</h2>
-      <p class="lede">A self-signed certificate is rejected no matter how carefully you configure the server. BRAMPP takes the other route: a local certificate authority.</p>
+      <h2>HTTPS with certificates your Mac trusts</h2>
     </div>
-    <p class="para">One click sets up <code>mkcert</code>, adds its CA to your login keychain as a trusted root — macOS asks once for your own account password — and issues a certificate for each domain you create. The administrator password is a separate prompt, for <code>/etc/hosts</code> when a domain is added or removed. Browsers then trust those certificates the way they trust a public one, because the authority that signed them is genuinely trusted on your machine.</p>
-    <p class="para">Each domain also gets an HTTP→HTTPS redirect, so <code>http://myproject.test</code> lands on the secure address rather than serving a second, subtly different version of your site. The full story — including why <code>.local</code> is a trap on macOS and what to use instead — is in the <a href="{{UP}}guides/local-https/">local HTTPS guide</a>.</p>
-</div>
+    <p class="para">BRAMPP creates a certificate authority on your Mac with mkcert and adds it to your login keychain. macOS asks once for the password of your account. Every site then gets a certificate for its name and its subdomains, and the browser shows no warning.</p>
+    <p class="para">The <code>http://</code> address of a site leads to the <code>https://</code> address; you can switch this off per site. If a certificate has less than 30 days left, BRAMPP renews it when you save or enable the site. The guide <a href="{{UP}}guides/local-https/">HTTPS on localhost</a> explains how it works and how to do it by hand.</p>
+  </div>
 </section>
 
-<section class="band" id="databases">
+<section id="databases">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Databases</span>
-      <h2>Create, dump, restore — without the CLI</h2>
-      <p class="lede">And when you do want the CLI, BRAMPP uses the same tools you would: <code>mysqldump</code>, <code>mysql</code>, <code>pg_dump</code>. The files it produces are ordinary dumps that restore anywhere.</p>
+      <h2>Databases without the command line</h2>
     </div>
     <ul class="bullets">
-      <li><b>Create and drop</b> databases on MariaDB/MySQL and PostgreSQL, with name validation at the boundary.</li>
-      <li><b>Export</b> with <code>mysqldump --single-transaction --routines --triggers</code> — a consistent snapshot that does not lock InnoDB tables, keeping stored routines and triggers.</li>
-      <li><b>Import</b> a <code>.sql</code> file into a target database, creating it first if it does not exist.</li>
-      <li><b>A partial dump is never left behind.</b> If an export fails the incomplete file is deleted — a corrupt backup is worse than no backup, because you only discover it when you need it.</li>
-      <li><b>Web clients</b> — phpMyAdmin and Adminer install from inside the app if you want them. They take SQL files of up to 2 GB without touching php.ini. Both answer only this Mac's browser, even while a site is shared.</li>
-      <li><b>Config editors</b> for <code>my.cnf</code>, <code>postgresql.conf</code> and <code>redis.conf</code>, with a backup written before every save.</li>
+      <li><b>Create and delete</b> MariaDB and PostgreSQL databases on the Database tab.</li>
+      <li><b>Back up a database as a <code>.sql</code> file.</b> BRAMPP uses <code>mysqldump</code> and <code>pg_dump</code>. MariaDB backups include stored routines and triggers. If a backup fails, the incomplete file is deleted.</li>
+      <li><b>Restore a <code>.sql</code> file.</b> If the database does not exist, BRAMPP creates it.</li>
+      <li><b>phpMyAdmin and Adminer</b> are installed from the app. phpMyAdmin accepts SQL files of up to 2 GB and Adminer up to 1 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared.</li>
+      <li><b>Change settings</b> of MariaDB, PostgreSQL and Redis in the app. MariaDB's values go into a file of their own, so your <code>my.cnf</code> stays as it is. BRAMPP saves a copy of <code>postgresql.conf</code> and <code>redis.conf</code> before it changes them.</li>
+      <li><b>Redis with live figures:</b> uptime, connected clients, memory, commands, hit rate and the number of keys in each database.</li>
     </ul>
-    <h3 class="sub-h">Redis, with numbers</h3>
-    <p class="para">The Redis tab reads <code>INFO</code> and shows uptime, connected clients, memory used against peak, total commands, the keyspace hit rate, and the key count for each database. When nothing has been requested yet it says so rather than reporting a misleading "0% hit rate" — 0 hits out of 0 lookups is not a cache miss, it is an absence of data.</p>
+  </div>
+</section>
+
+<section id="sharing">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Share a site or a port on the internet</h2>
+    </div>
+    <p class="para">BRAMPP opens a temporary public address on <code>trycloudflare.com</code> for a local site, so you can show it to a client or open it on your phone. It uses a Cloudflare Quick Tunnel. You need no Cloudflare account, only the package cloudflared, which you install on the Services tab.</p>
+    <ul class="bullets">
+      <li><b>Address and QR code.</b> Both appear in the window, together with a note that says when the address is ready.</li>
+      <li><b>User name and password.</b> If you set them, everyone who opens the site from the internet must enter both. The local address does not ask.</li>
+      <li><b>Time limit.</b> The share closes after 1, 4, 8 or 24 hours, or stays open until you stop it. A notification comes ten minutes before the end. You can change the time while the share is open; the address stays the same.</li>
+      <li><b>Menu bar icon.</b> Radio waves beside it show that something is shared. <b>Stop all sharing</b> closes everything at once.</li>
+      <li><b>Share a port.</b> For a development server that has no domain in BRAMPP, press <b>Share a port</b> on the Domains tab and enter its port, for example 5173. A port can have a time limit, but no password. The default ports of MariaDB, PostgreSQL, Redis, Memcached and MongoDB are refused.</li>
+      <li><b>Checks before the start.</b> BRAMPP does not share a site that is disabled or whose web server or app is not running.</li>
+    </ul>
+    <p class="para">All shares close when BRAMPP quits, even if it crashes. The next share gets a new address. Cloudflare offers these tunnels for testing and development and does not guarantee uptime.</p>
   </div>
 </section>
 
 <section id="whats-new">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Recently added</span>
-      <h2>A few more reasons to stay out of the terminal</h2>
-      <p class="lede">A development environment manager earns its place by not sending you to a shell. These are jobs BRAMPP used to do half of, leaving you the rest.</p>
+      <h2>New in 2.10</h2>
     </div>
-    <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🌍</span><h3>Put a running site on a temporary address</h3><p>One click gives you an <code>https://…trycloudflare.com</code> link — to show a client, or to open the site on your phone. No Cloudflare account. If nothing is running behind it the share is <b>refused</b>: a link that serves visitors a 502 is worse than no link at all. Delete the domain and the share closes with it.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">⤵️</span><h3>Update and restart</h3><p>No opening the image and dragging. The new version is copied next to the app <i>while it is still running</i>, so after quitting only two renames remain and the moment where no application exists is measured in milliseconds. The old version is not deleted but <b>moved aside</b> — removed once the new one has launched and stayed alive, put back if it has not. Your Homebrew services keep running, and <b>no administrator password is ever asked for</b>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📦</span><h3>Homebrew packages, with the noise separated</h3><p><code>brew outdated</code> counts every formula on the machine — fifty on a typical developer's, where <code>httpd</code> and <code>php</code> are lost between <code>cocoapods</code> and <code>jadx</code>. Its own tab splits them three ways: what BRAMPP manages, what those depend on, and everything else it does not touch. Select what you want, or press <b>Check versions</b> on the Services tab. A confirmation sheet then lists every package that will change and every service that will restart; nothing is upgraded until you agree. MariaDB is backed up first and its tables are adapted afterwards. Running services that were upgraded are restarted, because an upgrade replaces the binary while the running process keeps the old one. If the upgrade would leave another package unable to start because they share a library, that package is added to the list.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🩺</span><h3>Environment diagnostics</h3><p>Ports, configuration validity, certificate trust and <code>/etc/hosts</code> on one screen. If another program of yours holds an Apache or Nginx port, it names the process and the PID. Problems come with <b>the step that fixes them</b>, configuration warnings with the server's own message, and enabled domains missing their hosts entry are listed. Diagnostics itself changes nothing.</p></div>
-    </div>
+    <p class="para">Release 2.10 came out on 31 December 2026. The main changes:</p>
+    <ul class="bullets">
+      <li>Shares can close by themselves after a time you choose, and the menu bar icon shows while something is shared.</li>
+      <li>Apache or Nginx is not restarted if its configuration contains a mistake, so your sites stay up.</li>
+      <li>A window gives the reason when a service does not start, stop or restart.</li>
+      <li>PHP 8.6 is available beside the other versions.</li>
+      <li>phpMyAdmin accepts SQL files of up to 2 GB, Adminer up to 1 GB.</li>
+      <li><code>localhost</code>, phpMyAdmin and Adminer run on PHP 8.5.</li>
+    </ul>
+    <p class="para">The <a href="{{UP}}changelog/#v210">changelog</a> lists everything that changed in this and in earlier releases.</p>
   </div>
 </section>
 
-<section class="band" id="tooling">
+<section id="tooling">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Tooling</span>
-      <h2>The rest of it</h2>
+      <h2>More tools in the app</h2>
     </div>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🧩</span><h3>PHP extension manager</h3><p>26 curated extensions per PHP version — 17 built into PHP, the other 9 installed through PECL — xdebug, redis, imagick and the rest, toggled with one click. Plus quick settings for the values in <code>php.ini</code> you actually change.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧯</span><h3>App server supervisor</h3><p>Node, Python and .NET apps run under a zero-dependency supervisor: automatic restart on crash, combined logs, and a stop that checks port ownership before signalling.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Setup wizard</h3><p>Apache ports, PHP-FPM, the mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin — configured in order, installing only what you approve, reporting every step in the console. An existing MariaDB root password is never removed without asking.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Logs in the app</h3><p>Apache, PHP-FPM and per-domain access and error logs, readable without hunting through <code>/opt/homebrew/var/log</code>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🗃️</span><h3>Honest backups</h3><p>One click backs up domains, settings, vhosts, SSL certificates and php.ini files. Incomplete backups are detected and flagged — never silently restored as though they were whole.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Menu bar</h3><p>The stack in your menu bar: start and stop services, open the main window, launch at login, crash notifications. The icon shows while a site is shared. Turkish and English, switchable while running.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP server</h3><p>A local Model Context Protocol endpoint with 25 tools behind per-area permissions, off by default. Details on the <a href="{{UP}}mcp/">MCP page</a>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📡</span><h3>Share a site, temporarily</h3><p>One click opens a Cloudflare Quick Tunnel and hands you a public <code>trycloudflare.com</code> address — for showing a client, or for opening the site on your phone. No Cloudflare account. You can ask visitors for a user name and password you choose. The address and its QR code appear at once, and the window shows when it starts opening. Pick a time and the share closes by itself, with a notice ten minutes before. Every tunnel closes when BRAMPP quits, even if it crashes.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">⏱️</span><h3>PHP profiler</h3><p>Drives Xdebug's profile mode without editing <code>php.ini</code> by hand, collects the cachegrind output in one folder and lists it. Trigger mode is the default — profiling every request costs hundreds of megabytes in minutes and a visibly slower site, so only requests you mark get measured.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔄</span><h3>Update check</h3><p>BRAMPP asks GitHub whether a newer release exists and tells you. It does not install anything behind your back.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🍏</span><h3>Native arm64, end to end</h3><p>The app is a native Apple Silicon binary on macOS 14+, and so is everything it manages — <code>httpd</code>, <code>php-fpm</code>, <code>mariadbd</code> and <code>redis-server</code> all come from Homebrew's arm64 bottles. No Rosetta, no emulation layer, at any level.</p></div>
+      <div class="card"><h3>PHP extensions</h3><p>The PHP Ext. tab lists 26 extensions for each installed PHP version. Most are part of PHP and always on. Others, such as Redis, Imagick, MongoDB and Xdebug, are installed through PECL and switched on or off per version. If an extension does not support a PHP version, BRAMPP says so: Xdebug does not support 8.6 yet.</p></div>
+      <div class="card"><h3>php.ini settings</h3><p>Memory limit, running time, upload size, error display and time zone of each PHP version are fields in the app.</p></div>
+      <div class="card"><h3>PHP profiler</h3><p>Shows which part of a PHP page takes time. BRAMPP switches on Xdebug's profiler and collects its files, which you open with qcachegrind. By default only requests with <code>XDEBUG_TRIGGER</code> are measured, so the site stays fast. It works with PHP 8.2 to 8.5, because it needs Xdebug.</p></div>
+      <div class="card"><h3>Restart after a crash</h3><p>If a Node.js, Python or .NET app crashes, BRAMPP restarts it and gives up after the fifth crash. The output of each app is in one log, which you open from the domain's row.</p></div>
+      <div class="card"><h3>Test mail with Mailpit</h3><p>Set the mail server of your app to <code>127.0.0.1</code>, port 1025. Mailpit catches every message, and you read it in the browser. No mail leaves your Mac.</p></div>
+      <div class="card"><h3>Logs</h3><p>The Logs tab shows the Apache and PHP-FPM logs live and lets you search in them. The access and error logs of a site open from its row.</p></div>
+      <div class="card"><h3>Backup of your setup</h3><p>Settings → Advanced saves the domain list, the settings, the server configuration of your sites, the certificates and the <code>php.ini</code> files. Databases and site folders are not included. An incomplete backup is not offered for restoring.</p></div>
+      <div class="card"><h3>Menu bar</h3><p>Start, stop and restart services without opening the window. BRAMPP can open when you log in to your Mac.</p></div>
+      <div class="card"><h3>MCP server for AI assistants</h3><p>Claude, Codex and other MCP clients can create sites, start services, read logs and query databases with 25 tools. You set the permission for each of five areas. The server is off by default. <a href="{{UP}}mcp/">How to connect a client</a></p></div>
+      <div class="card"><h3>Updates of BRAMPP</h3><p>BRAMPP tells you when a new release is out. When you agree, it downloads the file, checks its signature, replaces the app and starts it again. Your services keep running, and no administrator password is needed. <a href="{{UP}}install/#update">How an update works</a></p></div>
+      <div class="card"><h3>Setup Wizard</h3><p>On the first start it installs the packages you approve and configures Apache, PHP, the certificate authority, MariaDB and phpMyAdmin. <a href="{{UP}}install/#steps">What the wizard does</a></p></div>
+      <div class="card"><h3>English and Turkish</h3><p>You can change the language in the settings while BRAMPP is running.</p></div>
     </div>
   </div>
 </section>
 
 <div class="nextprev">
-  <a href="{{UP}}install/"><small>Next</small><b>Install BRAMPP →</b></a>
-  <a href="{{UP}}compare/"><small>Also</small><b>How it compares →</b></a>
+  <a href="{{UP}}install/"><small>To get started</small><b>Install BRAMPP</b></a>
+  <a href="{{UP}}compare/"><small>To compare</small><b>Bundle, Homebrew or containers</b></a>
 </div>

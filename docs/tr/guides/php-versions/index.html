@@ -1,0 +1,490 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mac&#x27;te birden çok PHP sürümü: her siteye ayrı sürüm</title>
+<meta name="description" content="Homebrew ile birden çok PHP sürümünü aynı anda çalıştırın: 9000 portu çakışması, Apache ve Nginx&#x27;te siteye göre sürüm, 503 ve 502 hatalarının çözümü.">
+<link rel="canonical" href="https://macitkaraca.github.io/brampp/tr/guides/php-versions/">
+<link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/guides/php-versions/">
+<link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/guides/php-versions/">
+<link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/guides/php-versions/">
+<link rel="icon" type="image/png" href="../../../assets/icon-256.png">
+<link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Mac&#x27;te birden çok PHP sürümü: her siteye ayrı sürüm">
+<meta property="og:description" content="Homebrew ile birden çok PHP sürümünü aynı anda çalıştırın: 9000 portu çakışması, Apache ve Nginx&#x27;te siteye göre sürüm, 503 ve 502 hatalarının çözümü.">
+<meta property="og:url" content="https://macitkaraca.github.io/brampp/tr/guides/php-versions/">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-tr.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Mac'te birden çok PHP sürümü: her siteye ayrı sürüm","description":"Homebrew ile birden çok PHP sürümünü aynı anda çalıştırın: 9000 portu çakışması, Apache ve Nginx'te siteye göre sürüm, 503 ve 502 hatalarının çözümü.","inLanguage":"tr","datePublished":"2026-12-31","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/guides/php-versions/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"Rehberler","item":"https://macitkaraca.github.io/brampp/tr/guides/"},{"@type":"ListItem","position":3,"name":"Mac'te birden çok PHP sürümü: her siteye ayrı sürüm","item":"https://macitkaraca.github.io/brampp/tr/guides/php-versions/"}]}</script>
+<style>
+:root{
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+body{
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
+}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
+}
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
+}
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
+}
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
+}
+.btn{
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
+}
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
+.btn-primary{
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
+}
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
+}
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
+}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
+}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
+}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
+}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
+}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
+.guide p{margin:0 0 17px}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
+.guide li{margin:7px 0}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../../../tr/"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
+  <div class="navlinks" id="sitenav"><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/guides/" aria-current="true">Rehberler</a><a href="../../../tr/changelog/">Değişiklikler</a><a href="../../../tr/#faq">SSS</a></div>
+  <div class="barcta">
+    <div class="langs"><a href="../../../guides/php-versions/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/php-versions/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">İndir</a>
+  </div>
+</nav>
+<main id="main">
+<div class="pagehead">
+<p class="crumb"><a href="../../../tr/">BRAMPP</a> → <a href="../../../tr/guides/">Rehberler</a></p>
+<h1>Mac'te aynı anda birden çok PHP sürümü: her siteye ayrı sürüm</h1>
+<p class="lede">Mac'te aynı anda birden çok PHP sürümü çalıştırmak için her sürümü ayrı bir Homebrew paketi olarak kurun, örneğin <code>php@8.3</code> ve <code>php@8.5</code>. Her paketin kendi PHP-FPM'i, yani web sunucusu için PHP çalıştıran servisi vardır ve hepsi 9000 portuyla gelir. <code>www.conf</code> dosyasında her sürüme ayrı bir port verin, örneğin 9083 ve 9085. Bu portu sitenin ayarına da yazın: Apache'de <code>SetHandler</code>, Nginx'te <code>fastcgi_pass</code>. <code>brew link</code> yalnızca Terminal'deki PHP'yi değiştirir.</p>
+<p class="meta">Denendi: macOS 27.2.1 (Apple Silicon), Homebrew 7.0.23, PHP 8.3.38, 8.4.29, 8.5.14 ve 8.6.1, Apache 2.4.72, Nginx 1.31.11</p>
+  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2026-12-31">Son güncelleme: 31 Aralık 2026</time></p>
+</div>
+<div class="guide">
+<h2>Homebrew ile birden fazla PHP sürümü kurmak</h2>
+<pre><code>brew install php@8.3 php@8.5</code></pre>
+<p>31 Aralık 2026'da Homebrew'da şu sürümler var. Destek tarihleri <a href="https://www.php.net/supported-versions.php">php.net</a>'ten alındı.</p>
+<div class="tscroll"><table role="table">
+<thead><tr role="row"><th role="columnheader">Sürüm</th><th role="columnheader">Homebrew paketi</th><th role="columnheader">Bu sayfadaki port</th><th role="columnheader">Güvenlik düzeltmeleri</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader" scope="row">PHP 8.6</th><td role="cell" data-label="Homebrew paketi"><code>php</code></td><td role="cell" data-label="Bu sayfadaki port">9086</td><td role="cell" data-label="Güvenlik düzeltmeleri">31 Aralık 2030'a kadar</td></tr>
+<tr role="row"><th role="rowheader" scope="row">PHP 8.5</th><td role="cell" data-label="Homebrew paketi"><code>php@8.5</code></td><td role="cell" data-label="Bu sayfadaki port">9085</td><td role="cell" data-label="Güvenlik düzeltmeleri">31 Aralık 2029'a kadar</td></tr>
+<tr role="row"><th role="rowheader" scope="row">PHP 8.4</th><td role="cell" data-label="Homebrew paketi"><code>php@8.4</code></td><td role="cell" data-label="Bu sayfadaki port">9084</td><td role="cell" data-label="Güvenlik düzeltmeleri">31 Aralık 2028'e kadar</td></tr>
+<tr role="row"><th role="rowheader" scope="row">PHP 8.3</th><td role="cell" data-label="Homebrew paketi"><code>php@8.3</code></td><td role="cell" data-label="Bu sayfadaki port">9083</td><td role="cell" data-label="Güvenlik düzeltmeleri">31 Aralık 2027'ye kadar</td></tr>
+<tr role="row"><th role="rowheader" scope="row">PHP 8.2</th><td role="cell" data-label="Homebrew paketi"><code>php@8.2</code></td><td role="cell" data-label="Bu sayfadaki port">9082</td><td role="cell" data-label="Güvenlik düzeltmeleri">31 Aralık 2026'da bitti; Homebrew kurulumda uyarıyor ve paketi 31 Aralık 2027'de devre dışı bırakacak</td></tr>
+</tbody>
+</table></div>
+<p>Homebrew <code>php@8.1</code> paketini 31 Aralık 2026'da devre dışı bıraktı; <code>brew install</code> artık onu kurmuyor.</p>
+<p>Adında numara olmayan <code>php</code> paketi hep en yeni sürümü izler. Deneme Mac'inde bir yükseltme onu 8.5.8'den 8.6.1'e geçirdi; 8.6 kendi ayar klasörüyle ve yine 9000 portuyla geldi. Bir sitenin belli bir sürümde kalması gerekiyorsa o numarayı taşıyan paketi kurun. 8.6 için henüz böyle bir paket yok: <code>php@8.6</code>, <code>php</code> paketinin ikinci adıdır.</p>
+<p>Intel Mac'te bu sayfadaki <code>/opt/homebrew</code> yerine <code>/usr/local</code> yazın.</p>
+
+<h2><code>php -v</code> ile site neden farklı sürüm gösterir</h2>
+<p>Terminal ile web sunucusu PHP'yi ayrı ayrı seçer. Birini değiştirmek öbürünü değiştirmez.</p>
+<ul>
+<li><b>Terminal</b>, <code>PATH</code> içinde bulduğu ilk <code>php</code>'yi çalıştırır. <code>PATH</code>, komutların arandığı klasörlerin listesidir. Composer ve komut satırı betikleriniz de bu sürümü kullanır.</li>
+<li><b>Site</b>, web sunucusunun ayarında portu yazan PHP-FPM'i kullanır.</li>
+</ul>
+<p>Denemede <code>php -v</code> 8.3.38 yazarken site aynı anda 8.5.14 ile yanıt verdi.</p>
+<h3>Terminal'deki PHP sürümünü brew link ile değiştirmek</h3>
+<ul>
+<li><b>Kalıcı olarak:</b> <code>brew link php@8.3</code>. Homebrew, o ana kadar etkin olan sürümün bağlantısını kaldırır. <code>brew link php</code>, kuruluysa adında numara olmayan pakete geri döner.</li>
+<li><b>Yalnızca bu Terminal penceresinde:</b> <code>export PATH="/opt/homebrew/opt/php@8.3/bin:$PATH"</code>. Kalıcı olmasını isterseniz satırı <code>~/.zshrc</code> dosyasına ekleyin; bu satır <code>brew link</code>'ten önce gelir.</li>
+<li><b>Tek bir komut için:</b> <code>/opt/homebrew/opt/php@8.3/bin/php -v</code></li>
+</ul>
+
+<h2>"Address already in use" hatası: her PHP sürümüne ayrı port</h2>
+<p>İki program aynı portu dinleyemez. Her PHP paketi <code>php-fpm.d/www.conf</code> dosyasında şu satırla gelir:</p>
+<pre><code>listen = 127.0.0.1:9000</code></pre>
+<p>Önce başlayan sürüm 9000 portunu alır. İkincisi başlayamaz ve bütün sürümlerin ortak kullandığı <code>/opt/homebrew/var/log/php-fpm.log</code> dosyasına şunu yazar:</p>
+<pre><code>ERROR: unable to bind listening socket for address '127.0.0.1:9000': Address already in use (48)
+ERROR: FPM initialization failed</code></pre>
+<p>Tarayıcıda hata görünmez. İki sitenin ayarında da 9000 yazıyorsa ikisi de önce başlayan sürümle açılır. Denemede 8.5 ile çalışması gereken site 8.3.38 ile yanıt verdi.</p>
+<p>Her sürüme, numarasına uyan bir port verin:</p>
+<pre><code>sed -i '' 's/^listen = .*/listen = 127.0.0.1:9083/' /opt/homebrew/etc/php/8.3/php-fpm.d/www.conf
+sed -i '' 's/^listen = .*/listen = 127.0.0.1:9085/' /opt/homebrew/etc/php/8.5/php-fpm.d/www.conf
+brew services restart php@8.3
+brew services restart php@8.5</code></pre>
+<p>Her <code>sed</code> komutu tek bir satırı değiştirir. <code>brew services restart</code> durmuş olan sürümü de başlatır; o sürüm bundan sonra oturum açılışında da başlar. PHP 8.6'da klasörün adı <code>8.6</code>, servisin adı <code>php</code>'dir. Bütün portları tek komutla görün:</p>
+<pre><code>$ grep '^listen =' /opt/homebrew/etc/php/*/php-fpm.d/www.conf
+/opt/homebrew/etc/php/8.3/php-fpm.d/www.conf:listen = 127.0.0.1:9083
+/opt/homebrew/etc/php/8.5/php-fpm.d/www.conf:listen = 127.0.0.1:9085</code></pre>
+<p>8.3'ün daha yeni bir sürümüne yükseltmek dosyanızı değiştirmez. Homebrew, paketle gelen yeni dosyayı yanına <code>www.conf.default</code> adıyla koyar.</p>
+
+<h2>Apache'de her siteye ayrı PHP sürümü</h2>
+<p>Apache, PHP dosyalarını PHP-FPM'e <a href="https://httpd.apache.org/docs/2.4/mod/mod_proxy_fcgi.html#examples">iki modülle</a> iletir. Homebrew'un Apache'sinde (<code>brew install httpd</code>) ikisi de kapalı gelir. <code>/opt/homebrew/etc/httpd/httpd.conf</code> dosyasını açın ve şu üç satırın başındaki <code>#</code> işaretini silin:</p>
+<pre><code>LoadModule proxy_module lib/httpd/modules/mod_proxy.so
+LoadModule proxy_fcgi_module lib/httpd/modules/mod_proxy_fcgi.so
+Include /opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code></pre>
+<p>Projenizde WordPress'teki gibi yönlendirme kuralları olan bir <code>.htaccess</code> dosyası varsa <code>rewrite_module</code> satırını da açın. Açmazsanız iç sayfalarda 404 ya da sitenin tamamında 500 hatası çıkar.</p>
+<p><code>/opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code> dosyasındaki iki örnek kaydı silin ve bir sanal sunucu (tek bir siteyi tanımlayan blok) ekleyin. Kendi sitenizin adını ve klasörünü yazın:</p>
+<pre><code>&lt;VirtualHost *:8080&gt;
+    ServerName eski.test
+    DocumentRoot "/Users/siz/Sites/eski"
+
+    &lt;FilesMatch "\.php$"&gt;
+        SetHandler "proxy:fcgi://127.0.0.1:9083"
+    &lt;/FilesMatch&gt;
+
+    &lt;Directory "/Users/siz/Sites/eski"&gt;
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.php index.html
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<p>Aynı bloğu <code>projem.test</code> için de kendi adı, kendi klasörü ve 9085 portuyla ekleyin. Homebrew'un Apache'si 8080 portunu dinler; <code>Listen</code> satırınızda 80 yazıyorsa buraya da <code>*:80</code> yazın. Şu komut Apache'yi ancak denetim <code>Syntax OK</code> ile biterse yeniden başlatır. Tam yol gereklidir, çünkü macOS'in <code>/usr/sbin</code> içinde kendi Apache'si de vardır:</p>
+<pre><code>/opt/homebrew/opt/httpd/bin/httpd -t &amp;&amp; brew services restart httpd</code></pre>
+<div class="callout"><p><b><code>proxy_fcgi_module</code> satırı kapalı kalırsa tarayıcıya sayfa yerine PHP kodu gelir.</b> Apache bunu bildirmez: <code>httpd -t</code> yine <code>Syntax OK</code> yazar.</p></div>
+<p><code>brew info php</code> çıktısı <code>LoadModule php_module</code> satırını öneriyor. O yöntemle bütün siteler tek bir sürümle çalışır, çünkü Apache ikinci PHP modülünü atlar: <code>module php_module is already loaded, skipping</code>.</p>
+
+<h2>Nginx'te her siteye ayrı PHP sürümü</h2>
+<p>Homebrew'un Nginx'i (<code>brew install nginx</code>) <code>/opt/homebrew/etc/nginx/servers/</code> klasöründeki bütün dosyaları yükler. Orada <code>eski.test.conf</code> adlı bir dosya oluşturun:</p>
+<pre><code>server {
+    listen      8080;
+    server_name eski.test;
+    root        /Users/siz/Sites/eski;
+    index       index.php index.html;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        try_files     $uri =404;
+        include       fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass  127.0.0.1:9083;
+    }
+}</code></pre>
+<p><code>projem.test</code> için ikinci bir dosya açın; kendi adını ve klasörünü yazın, <code>fastcgi_pass</code> değerini <code>127.0.0.1:9085</code> yapın. Denetleyin ve yeniden başlatın:</p>
+<pre><code>nginx -t &amp;&amp; brew services restart nginx</code></pre>
+<p>Homebrew'un Nginx'i de 8080 portunu dinler. Onu Apache ile birlikte çalıştırmak için <a href="../../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a> rehberine bakın.</p>
+
+<h2>Sitenin hangi PHP sürümüyle çalıştığını görmek</h2>
+<p>Site adları kendi Mac'inizi göstermelidir. Şu komut ikisini de <code>/etc/hosts</code> dosyasına ekler ve Mac parolanızı sorar:</p>
+<pre><code>printf '127.0.0.1\teski.test projem.test\n::1\teski.test projem.test\n' |
+    sudo tee -a /etc/hosts</code></pre>
+<p>Klasörleri oluşturun ve ikisine de aynı tek satırlık dosyayı koyun:</p>
+<pre><code>mkdir -p ~/Sites/eski ~/Sites/projem
+echo '&lt;?php echo PHP_VERSION, " ", php_ini_loaded_file(), PHP_EOL;' &gt; ~/Sites/eski/surum.php
+cp ~/Sites/eski/surum.php ~/Sites/projem/</code></pre>
+<p>İki site aynı anda, her biri kendi sürümü ve kendi <code>php.ini</code> dosyasıyla yanıt verir:</p>
+<pre><code>$ curl http://eski.test:8080/surum.php
+8.3.38 /opt/homebrew/etc/php/8.3/php.ini
+$ curl http://projem.test:8080/surum.php
+8.5.14 /opt/homebrew/etc/php/8.5/php.ini</code></pre>
+<p>Bu adlarda HTTPS için <a href="../../../tr/guides/local-https/">yerel HTTPS</a> rehberine bakın.</p>
+
+<h2>Her PHP sürümünün php.ini dosyası ve eklentileri ayrı</h2>
+<p>Bir sürümde yaptığınız değişiklik öbürlerini etkilemez. PHP 8.3 şu yerleri kullanır:</p>
+<ul>
+<li><code>/opt/homebrew/etc/php/8.3/php.ini</code>: ana ayarlar</li>
+<li><code>/opt/homebrew/etc/php/8.3/conf.d/</code>: ek <code>.ini</code> dosyaları, örneğin her eklenti için bir dosya</li>
+<li><code>/opt/homebrew/lib/php/pecl/20230831/</code>: 8.3 için derlenmiş eklentiler. 8.5'te klasörün adı <code>20250925</code>.</li>
+</ul>
+<p>PHP-FPM, <code>php.ini</code> ve <code>conf.d</code> içeriğini yalnızca başlarken okur. 8.3'te bir şey değiştirdikten sonra <code>brew services restart php@8.3</code> komutunu çalıştırın.</p>
+<p>8.3 için derlenmiş bir eklenti 8.5'te yüklenmez. Eklentiyi her sürüme ayrıca, o sürümün <code>pecl</code> komutuyla kurun; <code>pecl</code>, PHP'nin eklenti yükleyicisidir. Komut eklentiyi o sürümün <code>php.ini</code> dosyasına da yazar:</p>
+<pre><code>/opt/homebrew/opt/php@8.5/bin/pecl install xdebug
+brew services restart php@8.5</code></pre>
+<p>Homebrew'un PHP paketlerinde <code>pecl</code> hâlâ var, ama <a href="https://www.php.net/manual/tr/install.pecl.pear.php">PHP kılavuzu</a> onu artık önermiyor; yerine geçen <a href="https://github.com/php/pie/blob/HEAD/docs/usage.md">PIE</a> aracını öneriyor. Bu araçta PHP sürümü <code>--with-php-config</code> seçeneğiyle belirtilir.</p>
+<p>31 Aralık 2026 itibarıyla Xdebug'ın hiçbir kararlı sürümü PHP 8.6'yı desteklemiyor. Güncel sürüm 3.5.3, PHP 8.5'e kadar olan sürümlerle çalışıyor; 8.6'da <code>pecl</code> şu nedenle duruyor: <code>requires PHP (version &gt;= 8.0.0, version &lt;= 8.5.99)</code>. 8.6 desteği 3.6.0alpha1 adlı ön sürümle geliyor. Sonraki değişiklikler <a href="https://xdebug.org/docs/compat">Xdebug'ın kendi tablosunda</a> görünür.</p>
+
+<h2>PHP sürümünü değiştirince Apache'de 503, Nginx'te 502 hatası</h2>
+<p>Bu hatalar, sitenin ayarındaki portu kimse dinlemediğinde çıkar. Ya o PHP-FPM durmuştur ya da <code>www.conf</code> dosyasında başka bir port yazıyordur. Yalnızca PHP sayfaları açılmaz; HTML dosyaları ve öbür sürümlerle çalışan siteler etkilenmez. Portun numarası log dosyasında yazar:</p>
+<pre><code># Apache, 503 Service Unavailable, /opt/homebrew/var/log/httpd/error_log
+(61)Connection refused: AH00957: FCGI: attempt to connect to 127.0.0.1:9083 (127.0.0.1:9083) failed
+
+# Nginx, 502 Bad Gateway, /opt/homebrew/var/log/nginx/error.log
+kevent() reported that connect() failed (61: Connection refused) while connecting to upstream,
+… upstream: "fastcgi://127.0.0.1:9083"</code></pre>
+<p>Portu kimin dinlediğine bakın. Çıktı yoksa kimse dinlemiyordur:</p>
+<pre><code>lsof -nP -iTCP:9083 -sTCP:LISTEN</code></pre>
+<p>Sonra o sürümü <code>brew services restart php@8.3</code> ile başlatın. Bir sonraki istek çalışır. Apache'yi ya da Nginx'i yeniden başlatmanız gerekmez.</p>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p><a href="../../../tr/">BRAMPP</a> aynı Homebrew paketlerini ve aynı yöntemi kullanıyor. Portlar sürüm numarasına uyuyor: PHP 8.2 için 9082, PHP 8.6 için 9086. BRAMPP bir sürümü başlatmadan önce portunu <code>www.conf</code> dosyasına yazıyor. PHP sürümünü her sitenin kendi ayarlarında seçiyorsunuz; BRAMPP o sürümün PHP-FPM'i kapalıysa başlatıyor, sanal sunucuyu yeniden yazıyor, ayarı denetliyor ve web sunucusunu yeniden yüklüyor. Kendi yükleme, bellek ya da süre sınırı olan site ayrı bir PHP-FPM havuzunda, yani ayrı bir PHP süreç grubunda çalışıyor; öbür siteler <code>php.ini</code>'deki değerleri kullanmayı sürdürüyor. localhost ve phpMyAdmin 8.5 ile, 8.5 kurulu değilse kurulu olanların en yenisiyle çalışıyor.</p>
+<a class="backlink" href="../../../tr/guides/">← Bütün rehberler</a>
+</div>
+</main>
+<footer class="sitefoot">
+  <div class="wrap footgrid">
+    <div><h2>Sayfalar</h2><a href="../../../tr/">Ana sayfa</a><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/changelog/">Değişiklikler</a></div>
+    <div><h2>Rehberler</h2><a href="../../../tr/guides/">Bütün rehberler</a><a href="../../../tr/guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL</a><a href="../../../tr/guides/php-versions/">Birden çok PHP sürümü</a><a href="../../../tr/guides/phpmyadmin-mac/">phpMyAdmin kurulumu</a><a href="../../../tr/guides/local-site-on-phone/">Yerel site telefonda</a><a href="../../../tr/guides/local-https/">Yerel HTTPS</a><a href="../../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a><a href="../../../tr/guides/mcp-local-dev/">MySQL için MCP</a></div>
+    <div><h2>Proje</h2><a href="https://github.com/macitkaraca/brampp">Depo</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a><a href="https://github.com/macitkaraca/brampp/issues">Sorun bildir</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a></div>
+    <div><h2>Dil</h2><div class="langs"><a href="../../../guides/php-versions/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/php-versions/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div></div>
+  </div>
+  <div class="wrap footbase">
+    <p><a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> tarafından <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> bünyesinde geliştirildi · MIT © 2023–2026 Karaca Teknoloji</p>
+    <p>"bremp" diye okunur.</p>
+  </div>
+</footer>
+<script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
+(function () {
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
+  });
+})();
+</script>
+</body>
+</html>

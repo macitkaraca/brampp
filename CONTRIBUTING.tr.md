@@ -11,7 +11,7 @@ macos/          macOS uygulaması — SwiftUI, hiç dış bağımlılık yok
 windows/        tasarım kararları, henüz kod yok
 linux/          aynısı
 spec/           üç platformun da uyması gereken sözleşmeler
-docs/           site — iç sayfaların kaynağı `_pages/`; ana sayfalar, llms.txt ve updates/ elle düzenlenir
+docs/           site — bütün sayfaların kaynağı `_pages/`, ana sayfa da orada (home.html); llms.txt ve updates/ elle düzenlenir
 .claude/skills/ uygulamanın kurduğu beceri dosyaları, ikisinin birer kopyası
 ```
 
@@ -31,10 +31,10 @@ Hepsini derler ve koşturur. Yayın derlemeleri `-Osize` kullanır; `-O` yarım 
 
 **Her beceri dosyası iki kez var.** `macos/BRAMPP/Core/MCPToolsSkill.swift` `{{PORT}}` yer tutucusunu, `.claude/skills/mcptools/SKILL.md` ise çözülmüş portu taşır; `BramppMySQLSkill.swift` ile `.claude/skills/brampp_mysql/SKILL.md` de böyle bir çifttir. Bir test ikisini bayt bayt karşılaştırır — ya ikisini değiştirin ya hiçbirini.
 
-**Site üretilir ve çıktısı depoya işlenir.** `docs/_build.py --check` yalnızca bağlantıları denetler, hiçbir şey yazmaz; `docs/_build.py` argümansız çağrılınca da hiçbir şey yapmaz. Sayfa adlarını verin:
+**Site üretilir ve çıktısı depoya işlenir.** `docs/_build.py` bütün sayfaları, site haritasını ve `404.html` dosyasını üretir, sonra bağlantıları denetler; `--check` yalnızca denetler, hiçbir şey yazmaz:
 
 ```bash
-python3 docs/_build.py features changelog
+python3 docs/_build.py
 ```
 
 Bunu unutmak, değişikliğin depoda olup sitede olmaması demektir.

@@ -1,0 +1,85 @@
+<h1>Mac'te phpMyAdmin ile büyük SQL dosyası yükleme (Homebrew)</h1>
+<p class="lede">Homebrew'un PHP'si en çok 2 MB'lık dosya alır, Nginx ise 1 MB'ı geçen isteği 413 hatasıyla durdurur. Web sunucusu uzun bir içe aktarmayı yalnızca 60 saniye bekler, phpMyAdmin de beş dakikada durdurur. Sınırları yalnızca phpMyAdmin için yükseltmek üzere PHP'nin <code>conf.d</code> klasöründeki bir dosyaya <code>[PATH=/opt/homebrew/share/phpmyadmin]</code> bölümü yazın, sonra PHP-FPM'i yeniden başlatın; Nginx'te <code>client_max_body_size</code> da gerekir. Terminal'deki <code>mariadb magaza &lt; magaza.sql</code> komutu bu sınırların hiçbirine takılmaz.</p>
+<p class="meta">Denendi: Homebrew'dan phpMyAdmin 5.2.3, PHP 8.5.14, Nginx 1.31.11, Apache 2.4.72 ve MariaDB 13.1.2; macOS 27.2.1 yüklü Apple Silicon bir Mac'te. <code>[PATH=]</code> bölümü PHP 8.3.38, 8.4.29 ve 8.6.1 ile de denendi.</p>
+
+<h2>Dosya çok büyük, 413, 504: iletilerin anlamı</h2>
+<p>Büyük bir dosya birkaç sınıra takılır. Her birinin belirtisi farklıdır:</p>
+<table>
+<thead><tr><th scope="col">Ne görüyorsunuz</th><th scope="col">Sınır ve varsayılan değeri</th><th scope="col">Nerede değiştirilir</th></tr></thead>
+<tbody>
+<tr><td>“İçe aktarmak için veri alınmadı. Ya gönderilen dosya adı yok ya da dosya boyutu PHP yapılandırmanız tarafından izin verilen en fazla boyutu aştı.” İngilizcesi: “No data was received to import”</td><td>PHP: <code>upload_max_filesize</code>, 2M</td><td><code>[PATH=]</code> bölümü ya da <code>php.ini</code></td></tr>
+<tr><td>“Muhtemelen çok büyük dosya göndermeyi denediniz.” İngilizcesi: “You probably tried to upload a file that is too large”. Nginx'te boş bir sayfa ya da hiç bitmeyen “Lütfen sabırlı olun, dosya gönderilmekte”</td><td>PHP: <code>post_max_size</code>, 8M</td><td><code>[PATH=]</code> bölümü ya da <code>php.ini</code></td></tr>
+<tr><td>“413 Request Entity Too Large”</td><td>Nginx: <code>client_max_body_size</code>, 1&nbsp;MB</td><td>Nginx yapılandırması</td></tr>
+<tr><td>60 saniye sonra Nginx'te “504 Gateway Time-out” ya da “An error occurred.”, Apache'de “Gateway Timeout”</td><td>Nginx: <code>fastcgi_read_timeout</code>, 60 saniye. Apache: <code>ProxyTimeout</code>, 60 saniye</td><td>Web sunucusunun yapılandırması</td></tr>
+<tr><td>Beş dakika sonra “Betik zaman aşımı geçti” (“Script timeout passed”) ya da “Maximum execution time of 300 seconds exceeded”. Tek bir SQL komutu bu kadar sürerse Nginx'te 502 ya da “An error occurred.”, Apache'de 503</td><td>phpMyAdmin: <code>$cfg['ExecTimeLimit']</code>, 300 saniye</td><td><code>[PATH=]</code> bölümü ya da <code>phpmyadmin.config.inc.php</code></td></tr>
+<tr><td>“#1153 - Got a packet bigger than 'max_allowed_packet' bytes” ya da “#2006 - MySQL server has gone away”</td><td>MariaDB: <code>max_allowed_packet</code>, komut başına 16M</td><td>MariaDB'de, <code>SET GLOBAL</code> ile (aşağıda)</td></tr>
+</tbody>
+</table>
+<p>“An error occurred.”, Homebrew'un <code>nginx.conf</code> dosyasının 502 ve 504 yerine gösterdiği sayfadır. Bu sayfa yoksa “404 Not Found” görürsünüz. Asıl neden Nginx'in hata günlüğünde, <code>/opt/homebrew/var/log/nginx/error.log</code> dosyasında yazar. 60 saniyelik sınırda “upstream timed out” satırını, tablodaki ikinci durumda “POST Content-Length of … bytes exceeds the limit of 8388608 bytes” satırını arayın.</p>
+<p>PHP'nin 128M olan <code>memory_limit</code> değeri varsayılan ayarlarda engel olmaz. phpMyAdmin içe aktarırken bu sınırı kendisi kaldırır (<code>$cfg['MemoryLimit']</code>).</p>
+<p>Dosya sınırı az farkla geçiyorsa <code>gzip -k magaza.sql</code> ile sıkıştırın ve <code>magaza.sql.gz</code> dosyasını yükleyin. Yalnızca sıkıştırılmış boyut sayılır. 3,1 MB'lık bir deneme dosyası 1,4 MB'a indi ve PHP'nin 2 MB sınırından geçti. Nginx'te sıkıştırılmış dosya 1 MB'tan küçük olmalıdır.</p>
+
+<h2>phpMyAdmin'in kullandığı php.ini dosyasını bulma</h2>
+<p>Homebrew her PHP sürümü için ayrı bir klasör tutar, örneğin <code>/opt/homebrew/etc/php/8.5/</code>. İçinde <code>php.ini</code> dosyası ve ek <code>.ini</code> dosyaları için <code>conf.d</code> klasörü vardır. Homebrew sizde başka bir klasördeyse bu yolların başını <code>brew --prefix</code> komutu yazar.</p>
+<p>phpMyAdmin'in hangi PHP sürümünü kullandığı ana sayfasında yazar. “Web sunucusu” başlığının altında “PHP sürümü: 8.5.14” gibi bir satır arayın. Başka bir sürüm görüyorsanız bu sayfadaki yollarda ve komutlarda 8.5 yerine onun numarasını yazın. En yeni sürümün (şu anda 8.6) Homebrew'daki paketi <code>php</code> adını taşır. Klasörünün adı <code>8.6</code>'dır, komutlarda ise <code>php@8.5</code> yerine <code>php</code> yazılır.</p>
+<p><code>php --ini</code> komutu sizi yanıltabilir. Bu komut Terminal'deki <code>php</code> komutunu anlatır, o da <a href="{{UP}}guides/php-versions/">başka bir sürüm</a> olabilir. PHP-FPM'e, yani web sunucusu için PHP'yi çalıştıran servise sorun:</p>
+<pre><code>$ /opt/homebrew/opt/php@8.5/sbin/php-fpm -i | grep "Loaded Configuration File"
+Loaded Configuration File =&gt; /opt/homebrew/etc/php/8.5/php.ini</code></pre>
+<p>PHP-FPM bu dosyaları yalnızca başlarken okur. Her değişiklikten sonra <code>brew services restart php@8.5</code> komutunu çalıştırın.</p>
+
+<h2>Yükleme sınırını yalnızca phpMyAdmin için yükseltme</h2>
+<p><code>php.ini</code> içindeki bir değişiklik o PHP sürümünü kullanan bütün siteleri etkiler. PHP, ayarları <a href="https://www.php.net/manual/tr/ini.sections.php"><code>[PATH=]</code> bölümüyle</a> tek bir klasöre de bağlayabilir. <code>/opt/homebrew/etc/php/8.5/conf.d/phpmyadmin.ini</code> dosyasını oluşturun:</p>
+<pre><code>[PATH=/opt/homebrew/share/phpmyadmin]
+upload_max_filesize = 2048M
+post_max_size = 2064M
+memory_limit = 2048M
+max_execution_time = 3600</code></pre>
+<p>PHP-FPM'i yeniden başlatın ve İçe aktar sekmesini açın. Dosya alanının yanındaki “(En fazla: 2,048KiB)” yazısı “(En fazla: 2,048MiB)” olur. Denemede aynı PHP-FPM'i kullanan başka bir site 2M ve 8M sınırlarını korudu.</p>
+<p>Çalışıp çalışmayacağını üç ayrıntı belirler:</p>
+<ul>
+<li><b>Yol.</b> PHP, web sunucusundan gelen yolun yazılışına bakar. Apache'deki <code>Alias</code> ve Nginx'te yaygın kullanılan bloklar <code>/opt/homebrew/share/phpmyadmin</code> yolunu gönderir. Bu yol aslında bir sembolik bağlantıdır, yani başka bir klasörü gösterir. İçe aktar sekmesindeki yazı değişmediyse sunucunuz gerçek klasörü gönderiyor olabilir, örneğin Nginx ayarında <code>$realpath_root</code> geçtiği için. O durumda <code>readlink -f /opt/homebrew/share/phpmyadmin</code> komutunun verdiği yolu yazın. İçinde sürüm numarası olduğu için bu yol her phpMyAdmin güncellemesinde değişir.</li>
+<li><b>İki boyut.</b> <code>post_max_size</code> bütün formu kapsar, bu yüzden <a href="https://docs.phpmyadmin.net/tr/latest/faq.html#faq1-16"><code>upload_max_filesize</code> değerinden büyük</a> olmalıdır.</li>
+<li><b>Bellek.</b> <code>memory_limit</code> değerini yüksek tutun ya da bu satırı yazmayın. Bir betik <code>[PATH=]</code> bölümündeki değerleri değiştiremez, bu yüzden phpMyAdmin bu sınırı artık kendisi kaldıramaz. Bölümde 128M varken 14 MB'lık tek bir SQL komutu başarısız oldu. Sayfa yine “İçe aktarma başarılı olarak tamamlandı” dedi, ama tablo boştu.</li>
+</ul>
+<h3>Apache, PHP'yi modül olarak yüklüyorsa</h3>
+<p><code>[PATH=]</code> bölümleri yalnızca PHP-FPM ile çalışır, Apache'nin PHP modülü onları dikkate almaz. Ana sayfadaki sunucu satırında PHP de yazıyorsa, örneğin “Apache/2.4.72 (Unix) PHP/8.5.14”, modülü kullanıyorsunuz. Sınırları phpMyAdmin'in Apache bloğuna yazın, sonra <code>brew services restart httpd</code> komutunu çalıştırın:</p>
+<pre><code>&lt;Directory /opt/homebrew/share/phpmyadmin/&gt;
+    php_admin_value upload_max_filesize 2048M
+    php_admin_value post_max_size 2064M
+    php_admin_value memory_limit 2048M
+    php_admin_value max_execution_time 3600
+    LimitRequestBody 0
+&lt;/Directory&gt;</code></pre>
+<p>Son satır, Apache'nin istek başına 1 GB olan <a href="https://httpd.apache.org/docs/2.4/tr/mod/core.html#limitrequestbody">kendi sınırını</a> kaldırır. O satır olmadan 1,15 GB'lık bir deneme dosyası “Request Entity Too Large” hatasıyla geri döndü.</p>
+
+<h2>Nginx: 413 Request Entity Too Large ve 504 Gateway Time-out</h2>
+<p>Nginx için iki satır daha gerekir. <code>.php</code> dosyalarının bloğu phpMyAdmin'in <code>location</code> bloğunun içindeyse satırları o <code>location</code> bloğuna yazın. Değilse <code>server</code> bloğuna yazın.</p>
+<pre><code>client_max_body_size 2064m;
+fastcgi_read_timeout 3600s;</code></pre>
+<p><code>nginx -t</code> ile denetleyin, sonra <code>brew services restart nginx</code> komutunu çalıştırın. İlk satır <a href="https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size">en büyük isteği</a>, ikincisi Nginx'in PHP'yi ne kadar bekleyeceğini belirler.</p>
+<p>PHP-FPM kullanan Apache'de yükseltilecek bir boyut sınırı yoktur, ama Apache de yalnızca 60 saniye bekler. <code>httpd.conf</code> dosyasına <a href="https://httpd.apache.org/docs/2.4/mod/mod_proxy.html#proxytimeout"><code>ProxyTimeout 3600</code></a> satırını ekleyin, sonra <code>brew services restart httpd</code> komutunu çalıştırın.</p>
+<div class="callout"><p><b>504'ten sonra içe aktarma sürer.</b> Web sunucusu beklemeyi bırakmıştır, ama PHP kalan komutları arka planda çalıştırır. Sürüp sürmediğini görmek için SQL sekmesine <code>SHOW PROCESSLIST</code> yazın. Dosyayı yeniden yüklemeden önce bitmesini bekleyin.</p></div>
+
+<h2>İçe aktarma beş dakikada kesiliyor</h2>
+<p>phpMyAdmin her içe aktarma için kendi sınırını koyar: <a href="https://docs.phpmyadmin.net/tr/latest/config.html#cfg_ExecTimeLimit"><code>$cfg['ExecTimeLimit']</code></a>, 300 saniye. <code>php.ini</code> içindeki <code>max_execution_time</code> değerini yükseltmek işe yaramaz, çünkü phpMyAdmin onun yerine kendi değerini koyar. Şu iki yoldan biri sorunu çözer:</p>
+<ul>
+<li>Yukarıdaki <code>[PATH=]</code> bölümü. phpMyAdmin oradaki değerleri değiştiremez. Denemede 400 saniyelik bir içe aktarma tamamlandı.</li>
+<li><code>/opt/homebrew/etc/phpmyadmin.config.inc.php</code> dosyasında <code>$cfg['ExecTimeLimit'] = 0;</code> satırı. Sınırı kaldırır, yeniden başlatma gerektirmez.</li>
+</ul>
+<p>phpMyAdmin “aynı dosyayı yeniden gönderin” diyorsa iletideki bağlantıya tıklayıp aynı dosyayı yeniden seçin. İçe aktarma kaldığı yerden sürer. Denemede eksik ya da çift kayıt çıkmadı.</p>
+
+<h2>Büyük SQL dosyasını tarayıcı olmadan içe aktarma</h2>
+<p><code>mariadb</code> istemcisi dosyayı doğrudan okur, web sunucusu ve PHP kullanmaz. Terminal'de dosyanın bulunduğu klasöre geçin (örneğin <code>cd ~/Downloads</code>) ve şu komutları çalıştırın:</p>
+<pre><code>mariadb -e "CREATE DATABASE IF NOT EXISTS magaza CHARACTER SET utf8mb4"
+mariadb magaza &lt; magaza.sql</code></pre>
+<p>Dosya sıkıştırılmışsa ikinci komutun yerine şunu yazın:</p>
+<pre><code>gunzip -c magaza.sql.gz | mariadb magaza</code></pre>
+<p>Bu komutlar macOS hesabınızla bağlanır. Homebrew'un MariaDB'sinde bu hesabın bütün yetkileri vardır. root ile bağlanmak için <code>mariadb -u root -p magaza &lt; magaza.sql</code> yazın; root'un parolası yoksa <code>-p</code> gerekmez. Yeni kurulan MariaDB, root'u <a href="{{UP}}guides/phpmyadmin-mac/">1698 hatasıyla</a> reddeder.</p>
+<p>İçe aktarma başarılıysa istemci hiçbir şey yazmaz. İlk hatada durur; önce hatalı komutu, altına da satır numarasıyla birlikte hatayı yazar. Bu yolu birkaç yüz MB'lık dosyalarda ve sık yinelediğiniz içe aktarmalarda kullanın. Altı milyon kayıtlı 1,1 GB'lık bir dosyayı içe aktarmak iki denemede bu yolla 3 dakikadan biraz kısa, phpMyAdmin'de yaklaşık 4 ile 5 dakika sürdü.</p>
+<p>Bir sınır burada da geçerlidir: <code>max_allowed_packet</code>. Bir SQL komutu bundan büyükse istemci “Server has gone away” yazar. Şu komut, MariaDB yeniden başlayana kadar sınırı yükseltir; bu phpMyAdmin için de geçerlidir:</p>
+<pre><code>mariadb -e "SET GLOBAL max_allowed_packet = 64 * 1024 * 1024"</code></pre>
+<div class="callout"><p><b>Dosya başkasından geldiyse <code>mariadb --binary-mode magaza &lt; magaza.sql</code> yazın.</b> Bu seçenek olmadan dosya, örneğin <code>\!</code> ile başlayan bir satırla, Mac'inizde kabuk komutu çalıştırabilir.</p></div>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p><a href="{{UP}}">BRAMPP</a>, 2.10 sürümünden beri <code>[PATH=]</code> bölümünü kendisi yazıyor; hem phpMyAdmin hem de benzer bir araç olan Adminer için. Dosya, <code>conf.d</code> klasöründeki <code>brampp.ini</code>. İçinde dosya başına 2048M, istek başına 2064M ve 3600 saniye yazılı. Adminer dosyanın tamamını belleğe aldığı için pratikte yaklaşık 1 GB'ta durur. <code>php.ini</code> ve siteleriniz kendi değerlerini koruyor. BRAMPP, hazırladığı <code>nginx.conf</code> dosyasına <code>client_max_body_size 0</code> (sınırsız) ve <code>fastcgi_read_timeout 3600s</code> satırlarını da ekliyor; ikisinden biri zaten varsa dosyaya dokunmuyor. Apache için <code>ProxyTimeout 3600</code> yazıyor. Veritabanı sekmesindeki “Geri Yükle…”, <code>.sql</code> dosyasını <code>--binary-mode</code> ile MariaDB'nin komut satırı istemcisine veriyor; araya tarayıcı girmiyor.</p>
+<a class="backlink" href="{{UP}}guides/">← Bütün rehberler</a>

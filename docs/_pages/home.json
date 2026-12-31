@@ -1,0 +1,38 @@
+{
+ "published": "2026-07-24",
+ "modified": "2026-12-31",
+ "path": "",
+ "type": "SoftwareApplication",
+ "en": {
+  "title": "XAMPP & MAMP Alternative for Mac (Apple Silicon) | BRAMPP",
+  "desc": "Run Apache, Nginx, PHP 8.2–8.6, MariaDB and phpMyAdmin on your Mac with your own Homebrew services: .test domains, HTTPS, per-site PHP. Free, open source.",
+  "about": "Free, open-source Mac app that installs and runs Apache, Nginx, PHP, MariaDB, PostgreSQL and Redis through Homebrew, with local .test domains, HTTPS and temporary public sharing.",
+  "features": [
+   "Start and stop Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL and Redis installed with Homebrew",
+   "Local .test domains with a trusted HTTPS certificate (mkcert)",
+   "PHP 8.2 to 8.6 side by side, one version per site",
+   "Node.js, Python and ASP.NET Core apps behind Apache or Nginx",
+   "MariaDB and PostgreSQL databases: create, back up and restore",
+   "phpMyAdmin with SQL files of up to 2 GB, Adminer with up to 1 GB",
+   "Temporary public address through Cloudflare, with an optional password and time limit",
+   "MCP server with 25 tools for AI assistants",
+   "Window and menu bar interface in English and Turkish"
+  ]
+ },
+ "tr": {
+  "title": "Mac için XAMPP ve MAMP alternatifi (Apple Silicon) | BRAMPP",
+  "desc": "Apache, Nginx, PHP 8.2–8.6, MariaDB ve phpMyAdmin'i Mac'te kendi Homebrew servislerinizle çalıştırın: .test, HTTPS, siteye özel PHP. Ücretsiz, açık kaynak.",
+  "about": "Apache, Nginx, PHP, MariaDB, PostgreSQL ve Redis'i Homebrew üzerinden kuran ve çalıştıran ücretsiz, açık kaynak Mac uygulaması. Yerel .test alan adları, HTTPS ve geçici paylaşım sunar.",
+  "features": [
+   "Homebrew ile kurulan Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL ve Redis'i başlatma ve durdurma",
+   "Güvenilen HTTPS sertifikasıyla (mkcert) yerel .test alan adları",
+   "PHP 8.2–8.6 yan yana, her siteye ayrı sürüm",
+   "Apache ya da Nginx arkasında Node.js, Python ve ASP.NET Core uygulamaları",
+   "MariaDB ve PostgreSQL veritabanı oluşturma, yedekleme ve geri yükleme",
+   "2 GB'a kadar SQL dosyası alan phpMyAdmin, 1 GB'a kadar alan Adminer",
+   "Cloudflare üzerinden geçici internet adresi, isteğe bağlı parola ve süre sınırıyla",
+   "Yapay zekâ yardımcıları için 25 araçlı MCP sunucusu",
+   "Türkçe ve İngilizce pencere ve menü çubuğu arayüzü"
+  ]
+ }
+}

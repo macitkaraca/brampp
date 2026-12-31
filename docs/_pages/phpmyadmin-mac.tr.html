@@ -1,0 +1,127 @@
+<h1>Mac'e Homebrew ile phpMyAdmin kurulumu ve MariaDB'ye giriş</h1>
+<p class="lede">phpMyAdmin'i <code>brew install phpmyadmin</code> ile kurun, <code>/opt/homebrew/share/phpmyadmin</code> klasörünü Apache'ye ya da Nginx'e tanıtın, PHP dosyalarını 9000 portundaki PHP-FPM'e yönlendirin ve <code>http://localhost:8080/phpmyadmin/</code> adresini açın. <code>root</code> ile giriş 1698 hatasıyla reddedilir (“Access denied for user 'root'@'localhost'”), çünkü Homebrew'un kurduğu MariaDB'de root'un geçerli bir parolası yoktur. Terminal'de <code>mariadb</code> yazın, parolalı ayrı bir kullanıcı (örneğin <code>yonetici</code>) oluşturun ve onunla girin.</p>
+<p class="meta">Denendi: phpMyAdmin 5.2.3, MariaDB 13.1.2, PHP 8.3.38, 8.4.29, 8.5.14 ve 8.6.1, Apache 2.4.72, Nginx 1.31.11; hepsi Homebrew'dan, macOS 27.2.1 yüklü, Apple Silicon işlemcili bir Mac'te</p>
+
+<h2>Homebrew ile phpMyAdmin kurulumu</h2>
+<p>phpMyAdmin bir PHP uygulamasıdır. Bir web sunucusuna, PHP-FPM'e (web sunucusu için PHP kodunu çalıştıran servis) ve bir veritabanı sunucusuna ihtiyaç duyar. Homebrew paketinde yalnızca phpMyAdmin vardır, diğerlerini ayrıca kurmanız gerekir:</p>
+<pre><code>brew install phpmyadmin php mariadb
+brew services start php
+brew services start mariadb</code></pre>
+<p>Sonra bir web sunucusu ekleyin: Apache için <code>brew install httpd</code>, Nginx için <code>brew install nginx</code>.</p>
+<p>Apple Silicon işlemcili Mac'lerde (M1 ve sonrası) Homebrew'un dosyaları <code>/opt/homebrew</code> altındadır. <code>brew --prefix</code> başka bir klasör yazarsa onu kullanın. Size gereken dosyalar şunlar:</p>
+<ul>
+<li><code>/opt/homebrew/share/phpmyadmin</code>: phpMyAdmin'in kendisi</li>
+<li><code>/opt/homebrew/etc/phpmyadmin.config.inc.php</code>: phpMyAdmin'in ayarları</li>
+<li><code>/opt/homebrew/etc/httpd/httpd.conf</code>: Apache'nin ayarları</li>
+<li><code>/opt/homebrew/etc/nginx/nginx.conf</code>: Nginx'in ayarları</li>
+</ul>
+<p>Homebrew'un PHP-FPM'i her PHP sürümünde <code>127.0.0.1:9000</code> adresini dinler. Çalışıyorsa <code>lsof -nP -i:9000</code> komutu <code>php-fpm</code> ile başlayan satırlar yazar. Sizinki başka bir porttaysa, örneğin <a href="{{UP}}guides/php-versions/">birden çok PHP sürümü</a> kullanıyorsanız, aşağıdaki bloklara o portu yazın.</p>
+
+<h2>Apache'de localhost/phpmyadmin adresini açmak</h2>
+<p><code>httpd.conf</code> dosyasında şu iki satırın başındaki <code>#</code> işaretini silin. Apache'yi PHP-FPM'e bu modüller bağlar. Kapalı oldukları sürece Apache PHP dosyalarını kaynak kod olarak gönderir; yapılandırma denetimi ise yine “Syntax OK” der.</p>
+<pre><code>LoadModule proxy_module lib/httpd/modules/mod_proxy.so
+LoadModule proxy_fcgi_module lib/httpd/modules/mod_proxy_fcgi.so</code></pre>
+<p>Dosyanın sonuna şu bloğu ekleyin:</p>
+<pre><code>Alias /phpmyadmin /opt/homebrew/share/phpmyadmin
+
+&lt;Directory /opt/homebrew/share/phpmyadmin&gt;
+    Options FollowSymLinks
+    AllowOverride None
+    DirectoryIndex index.php
+
+    &lt;RequireAll&gt;
+        Require local
+        Require expr "-z %{HTTP:X-Forwarded-For} &amp;&amp; -z %{HTTP:Cf-Ray}"
+    &lt;/RequireAll&gt;
+
+    &lt;FilesMatch "\.php$"&gt;
+        SetHandler "proxy:fcgi://127.0.0.1:9000"
+    &lt;/FilesMatch&gt;
+&lt;/Directory&gt;</code></pre>
+<p>Yapılandırmayı denetleyip Apache'yi yeniden başlatın:</p>
+<pre><code>/opt/homebrew/opt/httpd/bin/httpd -t
+brew services restart httpd</code></pre>
+<p>İlk komut “Syntax OK” yazmalıdır; üstündeki <code>ServerName</code> satırı (AH00558) zararsızdır. Homebrew'un Apache'si 8080 portunu dinler, giriş sayfası <code>http://localhost:8080/phpmyadmin/</code> adresinde açılır. <code>Listen 8080</code> satırını <code>Listen 80</code> yaparsanız adres <code>http://localhost/phpmyadmin/</code> olur.</p>
+<p><code>brew info phpmyadmin</code> komutunun yazdığı daha kısa blokta, PHP dosyalarını PHP-FPM'e veren bir kural yoktur. Denemede tarayıcıya dosya listesi geldi, <code>index.php</code> de kaynak kod olarak açıldı.</p>
+
+<h2>Nginx'te localhost/phpmyadmin adresini açmak</h2>
+<p>Şu bloğu <code>nginx.conf</code> içindeki <code>server { … }</code> bölümüne, <code>server_name</code> satırının hemen altına koyun:</p>
+<pre><code>location ^~ /phpmyadmin {
+    root  /opt/homebrew/share;
+    index index.php;
+
+    allow 127.0.0.1;
+    allow ::1;
+    deny  all;
+    if ($http_x_forwarded_for != "") { return 403; }
+    if ($http_cf_ray != "")          { return 403; }
+
+    location ~ \.php$ {
+        if ($http_x_forwarded_for != "") { return 403; }
+        if ($http_cf_ray != "")          { return 403; }
+        include       fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass  127.0.0.1:9000;
+    }
+}</code></pre>
+<p>Yapılandırmayı denetleyip Nginx'i yeniden başlatın:</p>
+<pre><code>nginx -t
+brew services restart nginx</code></pre>
+<p>İlk komutun çıktısı “test is successful” ile bitmelidir. Homebrew'un Nginx'i de 8080 portunu kullanır, yani adres aynıdır. <a href="{{UP}}guides/apache-nginx-together/">İki sunucuyu birlikte</a> çalıştırıyorsanız birine başka bir port verin.</p>
+<p>Bu bloktaki <code>^~</code>, sunucudaki başka kuralların, örneğin resim ve CSS dosyaları için yazılmış bir kuralın, phpMyAdmin'in dosyalarına karışmasını önler. <code>if</code> satırları iki kez yazılıdır, çünkü Nginx bunları içteki bloğa aktarmaz.</p>
+
+<h2>Site paylaşırken phpMyAdmin'i kapalı tutmak</h2>
+<p><code>Require local</code> ve <code>allow 127.0.0.1</code> yalnızca bağlantıyı açan bilgisayara bakar. Arada bir ters vekil (reverse proxy; istekleri web sunucunuza ileten program) ya da <a href="{{UP}}guides/local-site-on-phone/">tünel</a> varsa o bilgisayar sizin Mac'inizdir ve her ziyaretçi yerel sayılır. <a href="https://httpd.apache.org/docs/2.4/mod/mod_authz_host.html#proxy">Apache belgeleri</a> de bu konuda uyarır. Denemede, yalnızca <code>Require local</code> içeren blokla giriş sayfası ters vekil üzerinden de açıldı.</p>
+<p>Bu yüzden iki blok da <code>X-Forwarded-For</code> ya da <code>Cf-Ray</code> adlı HTTP başlığını taşıyan istekleri reddeder. Cloudflare, ilettiği isteklere <a href="https://developers.cloudflare.com/fundamentals/reference/http-headers/">ikisini de ekler</a>.</p>
+<div class="callout"><p><b>Bir siteyi her paylaştığınızda bunu deneyin:</b> paylaşılan adresin sonuna <code>/phpmyadmin/</code> ekleyip açın. Giriş sayfası açılmamalı, 403 ya da 404 görmelisiniz. İki başlığı da eklemeyen bir vekil bu kurala takılmaz. Apache'de <code>&lt;VirtualHost&gt;</code> dışına yazılan <code>Alias</code> ise sunucudaki bütün siteler için geçerlidir; phpMyAdmin <code>projem.test/phpmyadmin/</code> adresinde de açılır.</p></div>
+
+<h2>Access denied for user 'root'@'localhost' hatası</h2>
+<p>Giriş sayfası açılır, <code>root</code> yazarsınız ve phpMyAdmin şu yanıtı verir:</p>
+<pre><code>MySQL sunucusuna oturum açılamıyor
+mysqli::real_connect(): (HY000/1698): Access denied for user 'root'@'localhost'</code></pre>
+<p>İngilizce ekranda ilk satır <code>Cannot log in to the MySQL server</code> olur.</p>
+<p>Burada her parola reddedilir, çünkü <code>root</code>'un henüz geçerli bir parolası yoktur. Homebrew MariaDB'yi kurarken <a href="https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4">iki yönetici hesabı oluşur</a>: biri <code>root</code>, öbürü macOS kullanıcı adınızı taşır. İkisi de <code>unix_socket</code> denen yöntemi kullanır: program, yerel soket dosyası <code>/tmp/mysql.sock</code> üzerinden bağlanır; MariaDB onu hangi kullanıcının çalıştırdığını macOS'e sorar ve bu ad hesabın adıyla aynıysa girişe izin verir. PHP-FPM sizin macOS kullanıcınızla çalıştığı için hiçbir zaman <code>root</code> sayılmaz. TCP üzerinden (<code>127.0.0.1</code>) bu yöntem hiç çalışmaz.</p>
+
+<h2>Parolalı bir kullanıcı oluşturup giriş yapmak</h2>
+<p>Önerilen yol budur, <code>root</code> olduğu gibi kalır. Terminal'de <code>mariadb</code> yazın. Parola sormadan açılır, çünkü macOS kullanıcı adınız ikinci hesabın adıyla aynıdır. Şu iki satırı kendi parolanızla girin:</p>
+<pre><code>CREATE USER 'yonetici'@'localhost' IDENTIFIED BY 'parolaniz';
+GRANT ALL PRIVILEGES ON *.* TO 'yonetici'@'localhost' WITH GRANT OPTION;</code></pre>
+<p>Artık phpMyAdmin'e <code>yonetici</code> adıyla ve bu parolayla girebilirsiniz. Komuttaki <code>'localhost'</code> kalsın. <code>'%'</code> ile oluşturulan kullanıcı denemede doğru parolayla da giremedi: yeni kurulan MariaDB'de <code>localhost</code> için adsız bir hesap daha vardır ve MariaDB önce onu seçer.</p>
+<p>Sonra <code>phpmyadmin.config.inc.php</code> dosyasındaki <code>host</code> satırını şöyle değiştirin. Birkaç saniye bekleyip sayfayı yenileyin; servisleri yeniden başlatmanız gerekmez.</p>
+<pre><code>$cfg['Servers'][$i]['host'] = '127.0.0.1';</code></pre>
+<p>Satırın ilk hâlindeki <code>'localhost'</code> değeriyle phpMyAdmin soket üzerinden bağlanır. O durumda macOS kullanıcı adınız ve parola alanına yazılan herhangi bir metin, bütün yetkilerle girmeye yeter. <code>127.0.0.1</code> ile bağlantı TCP üzerinden kurulur ve yalnızca gerçek parola işe yarar.</p>
+
+<h3>root ile girmek</h3>
+<p><code>root</code>'u kullanmak istiyorsanız aynı <code>mariadb</code> penceresinde ona parola verin:</p>
+<pre><code>SET PASSWORD FOR 'root'@'localhost' = PASSWORD('parolaniz');</code></pre>
+<p>Bu komut soketten girişi korur. <code>ALTER USER … IDENTIFIED BY</code> da parola verir, ama soketten girişi kaldırır.</p>
+<p><code>AllowNoPassword</code> ayarı sorunu çözmez. Bu ayar yalnızca phpMyAdmin'in boş parolayı sunucuya iletip iletmeyeceğini belirler. <code>true</code> yapıldığında da MariaDB <code>root</code> için 1698 yanıtını verdi.</p>
+
+<h2>blowfish_secret uyarısı</h2>
+<p>İlk girişten sonra phpMyAdmin şunu yazar: “Yapılandırma dosyası, tanımlama bilgisi şifrelemesi için geçerli bir anahtara ihtiyaç duyar.” İngilizce ekranda bu ileti “The configuration file needs a valid key for cookie encryption.” biçimindedir. phpMyAdmin giriş çerezini bu anahtarla şifreler; Homebrew'un kurduğu dosyada anahtar boştur. Anahtar <a href="https://docs.phpmyadmin.net/en/latest/config.html#cfg_blowfish_secret">tam 32 bayt</a> uzunluğunda olmalıdır. Şu komut 32 karakter yazar:</p>
+<pre><code>openssl rand -base64 24</code></pre>
+<p>Karakterleri <code>phpmyadmin.config.inc.php</code> dosyasında tırnakların arasına koyun:</p>
+<pre><code>$cfg['blowfish_secret'] = '32 karakteri buraya yapıştırın';</code></pre>
+<p>Anahtar kısaysa uyarı kalır. Uzunsa phpMyAdmin anahtarın “gereğinden uzun” olduğunu yazar.</p>
+
+<h2>Hata iletileri ve anlamları</h2>
+<table>
+<thead><tr><th>Ne görüyorsunuz</th><th>Neden</th><th>Ne yapmalı</th></tr></thead>
+<tbody>
+<tr><td>“Index of /phpmyadmin” ya da PHP kaynak kodu</td><td>Apache'de PHP dosyaları için kural yok ya da iki proxy modülü kapalı</td><td>Yukarıdaki bloğu kullanın, iki modülü de açın</td></tr>
+<tr><td>Apache'de 503; Nginx'te “An error occurred.” (502), hata sayfası eksikse 404</td><td>Bloktaki portta PHP-FPM çalışmıyor</td><td><code>brew services start php</code> çalıştırın, portu karşılaştırın</td></tr>
+<tr><td>403 Forbidden</td><td>İstek başka bir cihazdan, bir vekilden ya da tünelden geldi</td><td><code>localhost</code> adresini bu Mac'te açın</td></tr>
+<tr><td><code>Yapılandırma tarafından parolasız oturum açma yasaktır</code> (İngilizce: <code>Login without a password is forbidden by configuration</code>)</td><td>Parola alanı boş</td><td>Parolası olan bir kullanıcıyla girin</td></tr>
+<tr><td><code>(HY000/1698): Access denied for user 'root'@'localhost'</code></td><td><code>root</code>'un henüz parolası yok ya da yazdığınız parola yanlış</td><td><code>yonetici</code> kullanıcısını oluşturun ya da <code>root</code>'a parola verin</td></tr>
+<tr><td><code>(HY000/1045): Access denied … (using password: YES)</code></td><td>Kullanıcı adı veya parola yanlış ya da kullanıcı <code>'%'</code> ile oluşturulmuş</td><td>İkisini de denetleyin, kullanıcıyı <code>'localhost'</code> ile oluşturun</td></tr>
+<tr><td><code>(HY000/2002): Connection refused</code> ya da <code>No such file or directory</code></td><td>MariaDB çalışmıyor</td><td><code>brew services start mariadb</code> çalıştırın</td></tr>
+</tbody>
+</table>
+
+<h2>Büyük SQL dosyaları ve yapılandırma depolaması</h2>
+<p>Homebrew'un varsayılan ayarlarıyla PHP en çok 2 MB'lık dosya alır, Nginx ise 1 MB'ı geçen isteği daha önce durdurur. Sınırları nasıl yükselteceğinizi <a href="{{UP}}guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL dosyası yükleme</a> rehberi anlatır.</p>
+<p>“phpMyAdmin yapılandırma depolaması tamamiyle yapılandırılmadı” bildirimi, isteğe bağlı ek özelliklerle ilgilidir; içindeki “Nedenini bulun” bağlantısı bu özellikler için <code>phpmyadmin</code> adında bir veritabanı oluşturmayı önerir.</p>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p><a href="{{UP}}">BRAMPP</a>, phpMyAdmin'i ya da Adminer'i Veritabanı sekmesinden kurar, Apache bloğunu yazar ve phpMyAdmin'in çerezleri için 32 karakterlik rastgele bir anahtar belirler. Hazırladığı <code>nginx.conf</code> dosyasında Nginx bloğu da vardır. Bir site paylaşılırken de iki blok yalnızca bu Mac'in tarayıcısına yanıt verir. Giriş için başka bir yol izler: <code>root@localhost</code> hesabını TCP üzerinden boş parolayla açar; böylece phpMyAdmin, projeleriniz ve bu Mac'teki diğer bütün programlar parolasız bağlanabilir. <code>root</code>'un zaten parolası varsa BRAMPP ona dokunmaz, yalnızca siz onaylarsanız kaldırır.</p>
+<a class="backlink" href="{{UP}}guides/">← Bütün rehberler</a>

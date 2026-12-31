@@ -1,83 +1,86 @@
-<h1>Local HTTPS on macOS, and why the padlock is harder than it looks</h1>
-<p class="lede">Modern browser APIs refuse to run over plain HTTP. So your local site needs a certificate — but a certificate alone is not enough, and the reason is the part most guides skip.</p>
-<p class="meta">A practical guide for macOS developers · covers mkcert, the system trust store, <code>.local</code> vs <code>.test</code>, and Apache/Nginx differences</p>
+<h1>HTTPS on localhost and .test domains on a Mac</h1>
+<p class="lede">To get HTTPS on localhost or a <code>.test</code> domain on a Mac, create a local certificate authority with mkcert and let the Mac trust it. Run <code>mkcert -install</code> once, then <code>mkcert myproject.test</code> for each site, and point Apache or Nginx at the two files it writes. Browsers show no warning, because the certificate leads to an authority that macOS trusts.</p>
 
-<h2>Why you suddenly need HTTPS locally</h2>
-<p>Service workers, the Clipboard API, <code>getUserMedia</code>, Web Crypto's <code>subtle</code> interface, HTTP/2 in practice — all of them are gated behind what browsers call a <strong>secure context</strong>. <code>http://localhost</code> is treated as one by special dispensation. <code>http://myproject.local</code> is not.</p>
-<p>The moment you move off <code>localhost</code> and onto a real hostname — which you do as soon as you have more than one project, or need subdomains, or want cookies scoped the way production scopes them — you need a real certificate.</p>
+<h2>Create a certificate with mkcert</h2>
+<p>The first two commands run once per Mac, the last two once per site. Run <code>mkcert</code> in the folder where you want to keep the certificates.</p>
+<pre><code>brew install mkcert
+mkcert -install
+mkcert myproject.test "*.myproject.test"
+printf '127.0.0.1\tmyproject.test\n::1\tmyproject.test\n' | sudo tee -a /etc/hosts</code></pre>
+<p><code>mkcert -install</code> creates the authority and asks for your administrator password, because it adds the authority to the System keychain. The third command writes the certificate <code>myproject.test+1.pem</code> and its key <code>myproject.test+1-key.pem</code>; <code>+1</code> stands for the one additional name.</p>
+<p>The last command points the name to your own Mac. Both lines matter. macOS asks for the IPv4 and the IPv6 address of a name. If only the first line exists, the second question goes to the network and can delay the page by seconds.</p>
+<p>For <code>localhost</code> itself, run <code>mkcert localhost 127.0.0.1 ::1</code>. It writes <code>localhost+2.pem</code> and <code>localhost+2-key.pem</code>. You do not need to change <code>/etc/hosts</code>, because <code>localhost</code> is already in it.</p>
 
-<h2>A self-signed certificate is not the answer</h2>
-<p>The obvious move is <code>openssl req -x509</code>. It produces a certificate, the server accepts it, and the browser rejects it anyway.</p>
-<p>The reason is that browsers do not evaluate certificates on their own merits. They walk a <strong>chain of trust</strong>: this certificate was signed by that authority, which was signed by another, up to a root the operating system already trusts. A self-signed certificate is its own root, and nothing trusts it.</p>
-<p>You can click through the warning. You should not build a habit of it — and service workers will still refuse to register, because a click-through is not the same as a valid chain.</p>
+<h2>Point Apache or Nginx at the certificate</h2>
+<p>Both servers read the certificate and its key from two files. This is a site in Apache; with Homebrew, its place is <code>/opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code>:</p>
+<pre><code>&lt;VirtualHost *:443&gt;
+    ServerName myproject.test
+    DocumentRoot "/Users/you/Sites/myproject.test"
+    SSLEngine on
+    SSLCertificateFile    "/path/to/myproject.test+1.pem"
+    SSLCertificateKeyFile "/path/to/myproject.test+1-key.pem"
+    &lt;Directory "/Users/you/Sites/myproject.test"&gt;
+        Require all granted
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<p>Homebrew's Apache listens on port 8080 only, and its SSL module is switched off. In <code>/opt/homebrew/etc/httpd/httpd.conf</code>, add the line <code>Listen 443</code> and remove the <code>#</code> in front of <code>LoadModule ssl_module</code> and in front of the <code>Include</code> line for <code>httpd-vhosts.conf</code>.</p>
+<p>The same site in Nginx is a file of its own in <code>/opt/homebrew/etc/nginx/servers</code>:</p>
+<pre><code>server {
+    listen 8443 ssl;
+    server_name myproject.test;
+    root /Users/you/Sites/myproject.test;
+    ssl_certificate     /path/to/myproject.test+1.pem;
+    ssl_certificate_key /path/to/myproject.test+1-key.pem;
+}</code></pre>
+<p>Its address is <code>https://myproject.test:8443</code>. The guide <a href="{{UP}}guides/apache-nginx-together/">Run Apache and Nginx together</a> explains the ports and how to load the new configuration.</p>
+<h3>Vite and Next.js</h3>
+<p>Development servers accept the same two files. In the Vite configuration, set them as <code>key</code> and <code>cert</code> under <code>server.https</code>. For Next.js, pass them on the command line:</p>
+<pre><code>npx next dev --experimental-https --experimental-https-key ./localhost+2-key.pem --experimental-https-cert ./localhost+2.pem</code></pre>
+<p>With <code>--experimental-https</code> alone, Next.js creates a certificate with mkcert by itself.</p>
 
-<h2>What actually works: your own certificate authority</h2>
-<p>The fix is to become a certificate authority for your own machine. Create one root certificate, tell macOS to trust it, and then issue as many site certificates as you like from it. Each one chains back to a root the system already accepts, so browsers stop complaining.</p>
-<p><a href="https://github.com/FiloSottile/mkcert">mkcert</a> does exactly this and nothing more. Its root lives in one place:</p>
+<h2>Why a self-signed certificate is not enough</h2>
+<p>A browser accepts a certificate only if it leads to an authority it trusts. A certificate made with <code>openssl req -x509</code> is signed with its own key. No trusted authority stands behind it, so the browser shows a warning page.</p>
+<p><a href="https://github.com/FiloSottile/mkcert">mkcert</a> gives you an authority of your own. It adds this authority to the macOS keychain, where browsers look for trusted authorities, and uses it to sign the certificate of each site. The authority is valid for ten years, each certificate for two years and three months. This command shows where the files of the authority are:</p>
 <pre><code>$ mkcert -CAROOT
-/Users/you/Library/Application Support/mkcert
+/Users/you/Library/Application Support/mkcert</code></pre>
+<div class="callout"><p><b>Keep the file <code>rootCA-key.pem</code> in that folder secret.</b> Anyone who has it can create certificates for any website, and your Mac will trust them. Do not copy it to another computer, and do not put it into a repository.</p></div>
 
-$ ls "$(mkcert -CAROOT)"
-rootCA-key.pem    rootCA.pem</code></pre>
-<p><code>rootCA.pem</code> is the public certificate that gets installed into the system trust store. <code>rootCA-key.pem</code> is the private key that signs your site certificates.</p>
+<h2>When you need HTTPS on your own Mac</h2>
+<p>Browsers offer some functions only on pages they consider secure. Among them are service workers, the Clipboard API, camera and microphone access, passkeys (WebAuthn) and Web Crypto. <code>http://localhost</code> counts as secure without a certificate. <code>http://myproject.test</code> does not, so a site with a name of its own needs HTTPS for these functions.</p>
+<p>Browsers also use HTTP/2 only over HTTPS.</p>
 
-<div class="callout"><p><b>Treat that private key like a password.</b> Anyone holding <code>rootCA-key.pem</code> can mint a certificate for any hostname — <code>google.com</code> included — that your Mac will trust without a murmur. It never leaves your machine, never goes in a repository, and never gets copied to a second computer "to save time".</p></div>
+<h2>Use .test for new projects</h2>
+<p>The ending <code>.test</code> is reserved for testing by <a href="https://www.rfc-editor.org/rfc/rfc6761">RFC 6761</a>. It will never belong to a real website. The ending <code>.local</code> is reserved by <a href="https://www.rfc-editor.org/rfc/rfc6762">RFC 6762</a> for Multicast DNS, which Macs use to find printers and other devices on the network.</p>
+<p>A <code>.local</code> name in <code>/etc/hosts</code> works on a Mac, but whatever the file does not answer goes to the network. If the <code>::1</code> line is missing, macOS waits five seconds before the page starts to load. An existing project can keep its <code>.local</code> name if both lines are there.</p>
 
-<h2>Why macOS asks for your password once</h2>
-<p>Installing the root writes into the <strong>System keychain</strong>, not your login keychain. That is a privileged store, so macOS prompts for an administrator password exactly once, when the CA is first installed. Every certificate issued afterwards is signed locally and needs no prompt at all.</p>
-<p>If you are ever asked repeatedly, something is re-installing the CA on every run — that is a bug in the tooling, not normal behaviour.</p>
-
-<h2>The <code>.local</code> trap</h2>
-<p>Most tutorials tell you to use <code>myproject.local</code>. It usually works on macOS. It is also the one choice with a standards problem underneath it.</p>
-<p><a href="https://www.rfc-editor.org/rfc/rfc6762">RFC 6762</a> reserves <code>.local</code> for Multicast DNS — Bonjour, the mechanism that finds printers and AirPlay targets on your network. On macOS, an entry in <code>/etc/hosts</code> does take precedence, so it resolves:</p>
-<pre><code>$ ping -c1 myproject.local
-PING myproject.local (127.0.0.1): 56 data bytes</code></pre>
-<p>But you are borrowing a namespace that belongs to something else. On other operating systems, inside containers, or on VPNs that intercept mDNS, the same hostname can resolve slowly or not at all.</p>
-<p><a href="https://www.rfc-editor.org/rfc/rfc6761">RFC 6761</a> reserves <code>.test</code> for exactly this purpose: names that are guaranteed never to be delegated on the public internet, intended for testing. It has no second meaning, no multicast responder listening for it, and no chance of colliding with a real domain you buy later.</p>
-<div class="callout"><p><b>Prefer <code>.test</code> for new projects.</b> <code>myproject.test</code> behaves identically on macOS and avoids the ambiguity everywhere else. Keep <code>.local</code> if an existing project already depends on it — there is no urgency to migrate, only a reason not to start there.</p></div>
-
-<h2>The three pieces that have to line up</h2>
-<p>A working local HTTPS setup is not one thing but three, and a failure in any of them looks the same from the browser:</p>
+<h2>What the browser errors mean</h2>
+<p>Four things must fit together. The last column gives the code that Chrome shows when one of them is wrong.</p>
 <table>
-<thead><tr><th>Piece</th><th>What it does</th><th>How it fails</th></tr></thead>
+<thead><tr><th scope="col">Part</th><th scope="col">What it does</th><th scope="col">What you see if it is wrong</th></tr></thead>
 <tbody>
-<tr><td><code>/etc/hosts</code></td><td>Points the hostname at 127.0.0.1</td><td>Browser cannot reach the site at all</td></tr>
-<tr><td>Certificate</td><td>Proves the server is that hostname</td><td>Warning page, or <code>ERR_CERT_COMMON_NAME_INVALID</code></td></tr>
-<tr><td>Virtual host</td><td>Tells the server which files to serve on 443</td><td>Wrong site, or the default page</td></tr>
+<tr><th scope="row"><code>/etc/hosts</code></th><td>Points the name to your Mac</td><td><code>DNS_PROBE_FINISHED_NXDOMAIN</code></td></tr>
+<tr><th scope="row">Authority</th><td>Makes the Mac trust the certificate</td><td><code>ERR_CERT_AUTHORITY_INVALID</code></td></tr>
+<tr><th scope="row">Name in the certificate</th><td>Shows that the certificate belongs to this site</td><td><code>ERR_CERT_COMMON_NAME_INVALID</code></td></tr>
+<tr><th scope="row">Virtual host</th><td>Tells the server which site belongs to the name</td><td>Another site or the default page of the server</td></tr>
 </tbody>
 </table>
-<p>The certificate has to name the host exactly. A certificate for <code>myproject.test</code> does not cover <code>api.myproject.test</code> — you need it listed as an additional name, or a wildcard.</p>
+<p>The name must match exactly. A certificate for <code>myproject.test</code> does not cover <code>api.myproject.test</code>; the second name in the command above, <code>*.myproject.test</code>, does. A wildcard covers one level only, so <code>a.b.myproject.test</code> needs its own entry.</p>
 
-<h2>Apache and Nginx do not agree on ports</h2>
-<p>Only one process can hold port 443. If you run both servers — and there are good reasons to, such as keeping a WordPress site on Apache while a Next.js app sits behind Nginx — one of them has to move.</p>
-<p>The usual split is Apache on 80/443 and Nginx on 8080/8443. That works, but it means the Nginx sites carry a port in their URL: <code>https://myapp.test:8443</code>. Certificates do not care about ports, so the same certificate covers both.</p>
-<p>The configuration differs in one detail worth remembering: Apache wants the certificate and key as two separate directives, while Nginx wants the certificate file to already contain the chain.</p>
-<pre><code># Apache
-SSLCertificateFile      /path/myapp.test.pem
-SSLCertificateKeyFile   /path/myapp.test-key.pem
+<h2>Common problems</h2>
+<h3>The browser still shows a warning after mkcert -install</h3>
+<p>Quit the browser completely and open it again. Firefox uses the authorities from the macOS keychain since version 120. For an older Firefox, run <code>brew install nss</code> and then <code>mkcert -install</code> again.</p>
+<h3>Safari rejects a certificate made with openssl</h3>
+<p>macOS rejects server certificates that are valid for <a href="https://support.apple.com/en-us/103769">more than 825 days</a>, even if they come from your own authority. A certificate made with <code>-days 3650</code> therefore fails. The ones from mkcert stay slightly below this limit. The shorter limits for public websites do not apply here: <a href="https://support.apple.com/en-us/102028">Apple</a> and <a href="https://chromium.googlesource.com/chromium/src/+/main/net/docs/certificate_lifetimes.md">Chrome</a> exempt authorities that you added yourself.</p>
+<h3>The service worker does not register</h3>
+<p>The page and the script of the worker must both come over HTTPS, without a certificate warning. On an HTTPS page the browser blocks scripts with an <code>http://</code> address.</p>
+<h3>Node.js says "unable to verify the first certificate"</h3>
+<p>Browsers use the keychain, but Node.js does not by default. If your Node.js program calls your own HTTPS site, set this variable before you start it:</p>
+<pre><code>export NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem"</code></pre>
+<h3>The site does not open on my phone</h3>
+<p>The phone knows neither the name in your <code>/etc/hosts</code> nor your authority. The guide <a href="{{UP}}guides/local-site-on-phone/">Open a local site on your phone</a> shows two ways that work.</p>
 
-# Nginx
-ssl_certificate         /path/myapp.test.pem;
-ssl_certificate_key     /path/myapp.test-key.pem;</code></pre>
-
-<h2>Reading the failures</h2>
-<h3>The browser still warns after installing the CA</h3>
-<p>Almost always a browser that keeps its own trust store, or one that cached the old certificate. Firefox uses its own store by default — mkcert can install into it, but only if Firefox is present when the CA is installed. Restart the browser before assuming the setup is wrong.</p>
-<h3>It works in Safari but not in Chrome</h3>
-<p>Chrome is stricter about certificate lifetime. Certificates valid for more than 398 days are rejected outright. mkcert stays under that limit; hand-rolled OpenSSL commands with <code>-days 3650</code> do not.</p>
-<h3>Service worker still refuses to register</h3>
-<p>A valid certificate is necessary but not sufficient — the page must also be served over HTTPS, with no mixed content. One <code>http://</code> script tag is enough to drop the page out of secure context.</p>
-
-<h2>Doing it by hand, once</h2>
-<p>For a single project the whole thing is four commands:</p>
-<pre><code>brew install mkcert
-mkcert -install                    # asks for your password, once
-mkcert myapp.test "*.myapp.test"   # writes the .pem pair here
-printf '127.0.0.1\tmyapp.test\n::1\tmyapp.test\n' | sudo tee -a /etc/hosts</code></pre>
-<p>Both hosts lines matter. macOS asks for the IPv4 and IPv6 address together; with only the <code>127.0.0.1</code> line the IPv6 question leaves the file — on a <code>.local</code> name it waits out the five-second mDNS timeout before the page even starts loading.</p>
-<p>Then point the vhost at the two files and reload the server. The friction is not in doing it once — it is in doing it for the eleventh project, remembering which certificate belongs to which vhost, and keeping the hosts file honest when projects come and go.</p>
-
-<h2>How BRAMPP handles it</h2>
-<p><a href="{{UP}}">BRAMPP</a> does this for you when you add a domain: it adds the hosts entry, issues the certificate through mkcert, creates the vhost, and reloads the right web server. One thing differs: it adds the authority to your login keychain instead of the System one, so macOS asks for your own account password rather than an administrator's. The administrator password is asked for <code>/etc/hosts</code>. Nothing is hidden — every step is reported in the console as it runs, and the certificates are ordinary mkcert files you can inspect or reuse.</p>
-<p>It is free and open source under the MIT license, and it does not bundle its own Apache, PHP or MySQL: it drives the Homebrew services already on your machine.</p>
-<a class="backlink" href="{{UP}}">← Back to BRAMPP</a>
+<h2>How BRAMPP does it</h2>
+<p><a href="{{UP}}">BRAMPP</a> does all this when you add a domain. It writes the lines in <code>/etc/hosts</code>, creates the certificate with mkcert, writes the configuration for Apache or Nginx and loads it. The certificate covers the name and its subdomains, such as <code>api.myproject.test</code>. If it has less than 30 days left, BRAMPP renews it when you save or enable the site.</p>
+<p>One thing differs from the commands above. BRAMPP adds the authority to your login keychain, so macOS asks once for the password of your own account. The administrator password is needed only for <code>/etc/hosts</code>. The certificates are ordinary mkcert files in <code>~/Library/Application Support/BRAMPP/ssl</code>.</p>
+<p>BRAMPP is free and open source under the MIT license. It uses the Apache, Nginx and mkcert that Homebrew installs. <a href="{{UP}}install/">Install BRAMPP</a></p>
+<a class="backlink" href="{{UP}}">← BRAMPP home page</a>

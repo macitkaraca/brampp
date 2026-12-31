@@ -1,12 +1,13 @@
 {
  "published": "2026-08-08",
+ "modified": "2026-12-31",
  "en": {
-  "title": "Local HTTPS on macOS: mkcert, trust stores and the .local trap",
-  "desc": "Why a self-signed certificate is not enough for local development on macOS, how a local certificate authority fixes it, and why .test beats .local."
+  "title": "HTTPS on localhost for Mac: mkcert and .test domains",
+  "desc": "How to get a certificate that your Mac trusts for localhost and .test domains: mkcert commands, Apache and Nginx settings, and browser errors explained."
  },
  "tr": {
-  "title": "macOS'ta yerel HTTPS: mkcert, güven deposu ve .local tuzağı",
-  "desc": "macOS'ta yerel geliştirmede kendi imzalı sertifikanın neden yetmediği, yerel sertifika otoritesinin sorunu nasıl çözdüğü ve .test'in .local'dan neden iyi olduğu."
+  "title": "Mac'te localhost HTTPS: mkcert ve .test alan adları",
+  "desc": "localhost ve .test adresleri için Mac'inizin güvendiği sertifika: mkcert komutları, Apache ve Nginx ayarı, tarayıcı hatalarının anlamı ve çözümü."
  },
  "path": "guides/local-https",
  "nav": "guides/",

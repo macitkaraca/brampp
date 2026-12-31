@@ -2,766 +2,512 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Install BRAMPP on macOS — requirements and first run</title>
-<meta name="description" content="Download the DMG, drag it to Applications and run the setup wizard. Requirements, what the wizard configures, how to verify the signature, building from source, and fixes for the errors people hit.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Install BRAMPP on a Mac: requirements and troubleshooting</title>
+<meta name="description" content="Download the 5 MB DMG, open BRAMPP and follow the Setup Wizard. Requirements, signature check, updates, uninstalling and fixes for common errors.">
 <link rel="canonical" href="https://macitkaraca.github.io/brampp/install/">
 <link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/install/">
 <link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/install/">
 <link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/install/">
 <link rel="icon" type="image/png" href="../assets/icon-256.png">
-<meta property="og:type" content="article">
-<meta property="og:title" content="Install BRAMPP on macOS — requirements and first run">
-<meta property="og:description" content="Download the DMG, drag it to Applications and run the setup wizard. Requirements, what the wizard configures, how to verify the signature, building from source, and fixes for the errors people hit.">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:title" content="Install BRAMPP on a Mac: requirements and troubleshooting">
+<meta property="og:description" content="Download the 5 MB DMG, open BRAMPP and follow the Setup Wizard. Requirements, signature check, updates, uninstalling and fixes for common errors.">
 <meta property="og:url" content="https://macitkaraca.github.io/brampp/install/">
-<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-cover.png">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-en.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: three rack units switched on, a local site running over HTTPS">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">
-{
- "@context": "https://schema.org",
- "@type": "WebPage",
- "name": "Install BRAMPP on macOS — requirements and first run",
- "description": "Download the DMG, drag it to Applications and run the setup wizard. Requirements, what the wizard configures, how to verify the signature, building from source, and fixes for the errors people hit.",
- "inLanguage": "en",
- "datePublished": "2026-08-08",
- "image": "https://macitkaraca.github.io/brampp/assets/og-cover.png",
- "author": {
-  "@type": "Person",
-  "name": "Macit Karaca",
-  "url": "https://github.com/macitkaraca"
- },
- "publisher": {
-  "@type": "Organization",
-  "name": "Karaca Teknoloji"
- },
- "mainEntityOfPage": "https://macitkaraca.github.io/brampp/install/"
-}
-</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Install BRAMPP on a Mac: requirements and troubleshooting","description":"Download the 5 MB DMG, open BRAMPP and follow the Setup Wizard. Requirements, signature check, updates, uninstalling and fixes for common errors.","inLanguage":"en","datePublished":"2026-08-08","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/install/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/"},{"@type":"ListItem","position":2,"name":"Install","item":"https://macitkaraca.github.io/brampp/install/"}]}</script>
 <style>
-/* ══ tokens ═════════════════════════════════════════════ */
 :root{
-  --bg:#0b1526; --bg-2:#122540; --bg-3:#0e1c31;
-  --fg:#eaf1fa; --fg-2:#c6d5e8; --muted:#9db1c9; --dim:#7d92ad;
-  --amber:#f59e0b; --amber-lo:#d97706; --amber-hi:#fbbf24;
-  --card:#13233c; --card-2:#101d33; --panel:#0f1e35;
-  --line:#22365a; --line-soft:#1b2d4c; --line-hair:rgba(120,155,200,.14);
-  --green:#34d399;
-  --r-xs:9px; --r-sm:12px; --r-md:16px; --r-lg:22px;
-  --shadow-lg:0 28px 64px -28px rgba(0,0,0,.85);
-  --shadow-md:0 16px 36px -22px rgba(0,0,0,.9);
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Apple Color Emoji",sans-serif;
-  --maxw:1120px;
-  --pad:26px;
-  --bar-h:66px;
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
 }
-
-/* ══ base ═══════════════════════════════════════════════ */
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 16px);-webkit-text-size-adjust:100%}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
 body{
-  font-family:var(--sans);
-  font-size:clamp(16px,0.98rem + 0.12vw,17.5px);
-  line-height:1.7;
-  color:var(--fg);
-  background:var(--bg);
-  background-image:
-    radial-gradient(1200px 680px at 50% -220px,rgba(245,158,11,.15),transparent 68%),
-    radial-gradient(900px 520px at 88% 12%,rgba(56,110,180,.14),transparent 70%),
-    linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 58%,var(--bg-3) 100%);
-  background-attachment:scroll,scroll,fixed;
-  min-height:100vh;
-  overflow-x:hidden;
-  -webkit-font-smoothing:antialiased;
-  text-rendering:optimizeLegibility;
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
 }
-img{max-width:100%;height:auto;display:block}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{color:var(--amber-hi)}
-code,kbd{font-family:var(--mono);font-size:.86em}
-code{
-  background:rgba(6,14,27,.75);border:1px solid rgba(90,130,180,.22);
-  padding:1.5px 7px;border-radius:7px;color:var(--amber-hi);white-space:nowrap;
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
 }
-:focus-visible{outline:2.5px solid var(--amber-hi);outline-offset:3px;border-radius:8px}
-::selection{background:rgba(245,158,11,.28)}
-.wrap{max-width:var(--maxw);margin-inline:auto;padding-inline:var(--pad);width:100%}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-
-/* ══ fixed top bar ══════════════════════════════════════ */
-/* Bölüm menüsü — sabit çubuğun ortasında. Dar ekranda gizlenir: indirme ve
-   dil düğmeleri her zaman erişilebilir kalmalı, menü ikincil. */
-.navlinks{display:flex;align-items:center;gap:2px;flex:1;justify-content:center;
-  overflow:hidden}
-.navlinks a{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:500;
-  padding:6px 10px;border-radius:8px;white-space:nowrap;transition:color .15s,background .15s}
-.navlinks a:hover{color:var(--fg);background:rgba(255,255,255,.07)}
-.navlinks a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-.topbar{
-  position:fixed;inset:0 0 auto 0;z-index:80;
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  min-height:var(--bar-h);
-  padding:12px max(14px,calc((100vw - var(--maxw))/2 + var(--pad)));
-  pointer-events:none;
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
 }
-/* Marka bloğu — solda logo + isim. Çubuğun kimliğini taşır, kaydırmadan
-   bağımsız her zaman görünür. */
-.brandmark{display:flex;align-items:center;gap:9px;text-decoration:none;flex:0 0 auto}
-.brandmark img{width:26px;height:26px;border-radius:6px;display:block}
-.brandmark b{font-size:17px;font-weight:800;letter-spacing:-.3px;color:var(--fg)}
-.brandmark b i{font-style:normal;color:var(--amber-hi)}
-.barcta{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-@media (max-width:620px){.brandmark b{display:none}}
-.topbar::before{
-  content:"";position:absolute;inset:0;z-index:-1;
-  background:rgba(11,21,38,.78);
-  -webkit-backdrop-filter:saturate(1.5) blur(14px);
-  backdrop-filter:saturate(1.5) blur(14px);
-  border-bottom:1px solid var(--line-soft);
-  opacity:0;transition:opacity .22s ease;
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
 }
-/* Zemin yalnızca kaydırınca gelir: hero'nun üstünde kutu görünmesin, ama
-   içerik menünün altından geçerken yazılar okunaksız kalmasın. */
-.topbar.is-scrolled::before{opacity:1}
-@media (prefers-reduced-motion:reduce){.topbar::before{transition:none}}
-.topbar>*{pointer-events:auto;min-width:0}
-.pill{
-  display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;
-  font-size:13.5px;font-weight:600;line-height:1;letter-spacing:.1px;
-  text-decoration:none;white-space:nowrap;
-  padding:10px 16px;border-radius:999px;
-  border:1px solid rgba(130,165,210,.3);
-  background:rgba(11,21,38,.7);color:var(--fg);
-  -webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);
-  box-shadow:0 8px 26px -12px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);
-  transition:border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease;
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
 }
-.pill:hover{color:var(--fg);border-color:rgba(245,158,11,.6);transform:translateY(-1px)}
-.pill-dl{
-  background:linear-gradient(135deg,rgba(217,119,6,.96),rgba(245,158,11,.96));
-  color:#1b1206;border-color:rgba(251,191,36,.55);
-  box-shadow:0 10px 28px -14px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.28);
-}
-.pill-dl:hover{color:#1b1206;border-color:rgba(255,255,255,.6)}
-.pill .ov{overflow:hidden;text-overflow:ellipsis}
-.sticky-dl{
-  opacity:0;visibility:hidden;transform:translateY(-14px) scale(.95);
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear .32s;
-}
-.sticky-dl.is-visible{
-  opacity:1;visibility:visible;transform:none;
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear 0s;
-}
-
-/* ══ hero ═══════════════════════════════════════════════ */
-.hero{padding-top:calc(var(--bar-h) + 42px);padding-bottom:6px;text-align:center}
-.hero-icon{
-  width:116px;height:116px;margin-inline:auto;border-radius:26px;
-  filter:drop-shadow(0 20px 42px rgba(0,0,0,.62)) drop-shadow(0 0 34px rgba(245,158,11,.18));
-}
-h1{
-  font-size:clamp(44px,8.4vw,74px);line-height:1.0;font-weight:800;
-  letter-spacing:-.035em;margin:24px 0 0;
-}
-h1 .amber{
-  background:linear-gradient(112deg,var(--amber-hi) 8%,var(--amber-lo) 92%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
-}
-.h1sub{
-  display:block;margin-top:16px;
-  font-size:clamp(17px,2.5vw,24px);line-height:1.35;font-weight:600;
-  letter-spacing:-.015em;color:var(--fg-2);
-}
-.tag{
-  font-size:clamp(16.5px,1.9vw,19.5px);line-height:1.62;color:var(--muted);
-  max-width:660px;margin:20px auto 0;
-}
-.tag b{color:var(--fg);font-weight:600}
-.cta{margin-top:36px;display:flex;gap:13px;justify-content:center;flex-wrap:wrap}
 .btn{
-  display:inline-flex;align-items:center;gap:9px;
-  padding:15px 30px;border-radius:14px;text-decoration:none;
-  font-weight:650;font-size:16.5px;line-height:1.2;white-space:nowrap;
-  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease;
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
 }
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
 .btn-primary{
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber) 60%,var(--amber-hi));
-  color:#1b1206;
-  box-shadow:0 16px 36px -16px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.3);
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
 }
-.btn-primary:hover{color:#1b1206;transform:translateY(-2px);box-shadow:0 24px 46px -16px rgba(245,158,11,1),inset 0 1px 0 rgba(255,255,255,.34)}
-.btn-ghost{
-  border:1.5px solid rgba(120,160,210,.32);color:var(--fg);
-  background:rgba(19,35,60,.55);
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
 }
-.btn-ghost:hover{color:var(--fg);transform:translateY(-2px);border-color:rgba(150,190,235,.5);background:rgba(24,43,73,.78)}
-.trust{margin-top:22px;font-size:14px;letter-spacing:.25px;color:var(--dim)}
-.trust b{color:var(--fg-2);font-weight:650}
-.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:32px auto 0;max-width:740px}
-.chips span{
-  background:rgba(19,35,60,.6);border:1px solid var(--line-soft);border-radius:10px;
-  padding:6px 12px;font-size:13px;line-height:1.2;color:var(--muted);
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
 }
-.chips b{color:var(--amber);font-weight:750}
-
-/* ══ proof shot ═════════════════════════════════════════ */
-.proof{padding-top:48px}
-.frame{
-  border-radius:var(--r-lg);overflow:hidden;
-  border:1px solid var(--line);background:var(--card);
-  box-shadow:var(--shadow-lg);
-}
-.frame-bar{
-  display:flex;gap:7px;align-items:center;
-  padding:12px 16px;border-bottom:1px solid var(--line-soft);
-  background:linear-gradient(180deg,#13233c,#0e1c31);
-}
-.frame-bar i{width:11px;height:11px;border-radius:50%;background:#2b4166;display:block}
-.frame-bar i:first-child{background:#3f5a80}
-.proof-cap{text-align:center;color:var(--dim);font-size:14.5px;margin-top:18px}
-
-/* ══ sections ═══════════════════════════════════════════ */
-section{padding-block:clamp(58px,7.2vw,100px)}
-.band{
-  background:linear-gradient(180deg,rgba(9,17,31,.5),rgba(9,17,31,.16));
-  border-top:1px solid var(--line-hair);border-bottom:1px solid var(--line-hair);
-}
-.shead{text-align:center;max-width:760px;margin-inline:auto}
-.eyebrow{
-  display:inline-block;font-size:12px;font-weight:750;
-  letter-spacing:.16em;text-transform:uppercase;color:var(--amber);
-  padding:5px 12px;border-radius:999px;
-  border:1px solid rgba(245,158,11,.26);background:rgba(245,158,11,.07);
-  margin-bottom:16px;
-}
-h2{font-size:clamp(27px,3.6vw,41px);line-height:1.14;letter-spacing:-.028em;font-weight:750;margin:0}
-.lede{color:var(--muted);font-size:clamp(16px,1.6vw,17.5px);line-height:1.68;margin-top:16px}
-.lede b{color:var(--fg);font-weight:600}
-.sub-h{
-  font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);text-align:center;margin:40px 0 16px;
-}
-
-/* ══ problem / solution ═════════════════════════════════ */
-.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:38px}
-.vs-card{
-  border-radius:var(--r-md);padding:26px 24px;
-  border:1px solid var(--line-soft);
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.vs-card h3{font-size:17px;font-weight:700;letter-spacing:-.01em;margin-bottom:10px}
-.vs-card p{color:var(--muted);font-size:15.5px;line-height:1.68}
-.vs-card .kicker{
-  display:block;font-size:11.5px;font-weight:750;letter-spacing:.14em;
-  text-transform:uppercase;margin-bottom:12px;
-}
-.vs-old .kicker{color:var(--dim)}
-.vs-new{border-color:rgba(245,158,11,.3);background:linear-gradient(165deg,rgba(37,32,18,.9),var(--card-2))}
-.vs-new .kicker{color:var(--amber)}
-
-/* ══ tables ═════════════════════════════════════════════ */
-.tscroll{
-  overflow-x:auto;-webkit-overflow-scrolling:touch;
-  border-radius:var(--r-md);border:1px solid var(--line-soft);
-  background:var(--card);box-shadow:var(--shadow-md);
-}
-table{width:100%;border-collapse:collapse;min-width:580px}
-th,td{padding:15px 18px;text-align:left;font-size:15px;line-height:1.55;border-bottom:1px solid var(--line-soft);vertical-align:top}
-tr:last-child th,tr:last-child td{border-bottom:0}
-thead th{
-  background:var(--panel);font-weight:700;font-size:13.5px;
-  letter-spacing:.05em;color:var(--fg);white-space:nowrap;
-}
-tbody th{font-weight:600;color:var(--fg);width:24%}
-td{color:var(--muted)}
-td.win{color:var(--fg);font-weight:600;background:rgba(245,158,11,.055)}
-.cmp thead th:last-child{color:var(--amber-hi);background:rgba(245,158,11,.09)}
-
-/* ══ feature cards ══════════════════════════════════════ */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:40px}
-.card{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:26px 24px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
-}
-.card:hover{transform:translateY(-3px);border-color:rgba(150,190,235,.34);box-shadow:0 22px 40px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.06)}
-.card .ico{
-  width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
-  font-size:20px;line-height:1;margin-bottom:15px;
-  background:radial-gradient(120% 120% at 30% 20%,rgba(245,158,11,.24),rgba(245,158,11,.06));
-  border:1px solid rgba(245,158,11,.24);
-}
-.card h3{font-size:17.5px;font-weight:680;letter-spacing:-.012em;margin-bottom:9px}
-.card p{color:var(--muted);font-size:15px;line-height:1.66}
-
-/* ══ tour ═══════════════════════════════════════════════ */
-.tour{display:grid;gap:clamp(40px,5vw,64px);margin-top:44px}
-.tour figure{margin:0}
-.tour .frame{margin-bottom:18px}
-.tour figcaption{color:var(--muted);font-size:15.5px;line-height:1.68;max-width:860px}
-.tour figcaption b{color:var(--fg);display:block;font-size:17.5px;font-weight:680;letter-spacing:-.01em;margin-bottom:6px}
-.tour .n{
-  display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.1em;
-  color:var(--amber);background:rgba(245,158,11,.08);
-  border:1px solid rgba(245,158,11,.24);border-radius:999px;
-  padding:4px 11px;margin-bottom:12px;
-}
-
-/* ══ install ════════════════════════════════════════════ */
-.steps{counter-reset:s;list-style:none;margin:40px auto 0;max-width:780px;display:grid;gap:14px}
-.steps li{
-  position:relative;counter-increment:s;
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:19px 24px 19px 68px;color:var(--muted);font-size:15.5px;line-height:1.66;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.steps li::before{
-  content:counter(s);position:absolute;left:22px;top:18px;
-  width:30px;height:30px;border-radius:50%;
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber-hi));color:#1b1206;
-  font-size:14px;font-weight:750;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 6px 16px -8px rgba(245,158,11,.9);
-}
-.steps b{color:var(--fg);font-weight:650}
-.gate{
-  max-width:860px;margin:40px auto 0;overflow:hidden;
-  border:1px solid rgba(180,140,50,.34);border-radius:var(--r-md);
-  background:linear-gradient(165deg,#1e1a10,#141f33);
-  box-shadow:var(--shadow-md);
-}
-.gate-h{
-  margin:0;padding:17px 24px;border-bottom:1px solid rgba(180,140,50,.26);
-  font-size:16.5px;font-weight:680;letter-spacing:-.01em;
-  display:flex;gap:10px;align-items:center;
-}
-.gate-b{padding:22px 24px}
-.gate-b>p{color:var(--muted);font-size:15px;line-height:1.68;margin-bottom:18px}
-.gate .tscroll{background:#111e33;border-color:rgba(160,130,60,.24);box-shadow:none}
-.gate table{min-width:540px}
-.gate thead th{background:#17243b}
-.gate tbody th{width:32%;color:var(--amber-hi);font-weight:680}
-.note{
-  margin-top:18px;padding:14px 18px;border-left:3px solid var(--amber);
-  background:rgba(245,158,11,.08);border-radius:0 var(--r-xs) var(--r-xs) 0;
-  color:var(--muted);font-size:14.5px;line-height:1.66;
-}
-.note b{color:var(--fg)}
-
-/* ══ mcp ════════════════════════════════════════════════ */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:14px;margin-top:40px}
-.stat{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px 16px;text-align:center;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.stat .num{
-  display:block;font-size:30px;font-weight:780;line-height:1.15;
-  letter-spacing:-.03em;color:var(--amber-hi);
-}
-.stat .lbl{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
-.perms{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:26px}
-.perms span{
-  border:1px solid var(--line);border-radius:999px;
-  padding:8px 16px;font-size:13.5px;line-height:1.3;
-  color:var(--muted);background:rgba(19,35,60,.55);
-}
-.perms b{color:var(--fg);font-weight:680}
-.clients{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin-top:16px}
-.client{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px;text-align:center;font-weight:650;font-size:15.5px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.client small{display:block;color:var(--dim);font-weight:400;font-size:13.5px;margin-top:5px}
-.endpoint{text-align:center;margin-top:26px;color:var(--dim);font-size:14.5px;line-height:1.7}
-
-/* ══ faq ════════════════════════════════════════════════ */
-.faq{max-width:820px;margin:40px auto 0;display:grid;gap:10px}
-details{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);overflow:hidden;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:border-color .2s ease;
-}
-details[open]{border-color:rgba(150,190,235,.32)}
-summary{
-  cursor:pointer;font-weight:650;font-size:16.5px;line-height:1.5;
-  padding:18px 52px 18px 22px;position:relative;list-style:none;
-}
-summary::-webkit-details-marker{display:none}
-summary::after{
-  content:"";position:absolute;right:22px;top:26px;width:9px;height:9px;
-  border-right:2px solid var(--amber);border-bottom:2px solid var(--amber);
-  transform:rotate(45deg);transition:transform .22s ease;
-}
-details[open] summary::after{transform:rotate(-135deg);top:29px}
-details p{color:var(--muted);font-size:15.5px;line-height:1.7;padding:0 22px 20px}
-
-/* ══ footer ═════════════════════════════════════════════ */
-footer{
-  border-top:1px solid var(--line-hair);
-  padding-top:52px;padding-bottom:72px;
-  text-align:center;color:var(--dim);font-size:14.5px;line-height:1.75;
-}
-footer p+p{margin-top:10px}
-footer b{color:var(--fg-2);font-weight:650}
-footer .fine{font-size:13px;color:#8ea3bd;margin-top:16px}
-
-/* ══ responsive ═════════════════════════════════════════ */
-@media (max-width:1200px){:root{--maxw:980px}}
-@media (max-width:900px){
-  :root{--maxw:760px}
-  .vs{grid-template-columns:1fr}
-  .hero{padding-top:calc(var(--bar-h) + 30px)}
-}
-@media (max-width:600px){
-  :root{--pad:18px;--bar-h:58px}
-  .topbar{padding:10px 14px;gap:8px}
-  .pill{font-size:12.5px;padding:9px 13px;gap:6px}
-  .hero{padding-top:calc(var(--bar-h) + 26px)}
-  .hero-icon{width:92px;height:92px;border-radius:21px}
-  h1{letter-spacing:-.03em}
-  .btn{padding:14px 24px;font-size:15.5px;flex:1 1 100%;justify-content:center}
-  .cta{gap:10px}
-  .card,.vs-card{padding:22px 19px}
-  .steps li{padding:17px 19px 17px 60px;font-size:15px}
-  .steps li::before{left:18px}
-  .gate-h,.gate-b{padding-inline:17px}
-  summary{font-size:15.5px;padding:16px 44px 16px 18px}
-  summary::after{right:18px}
-  details p{padding:0 18px 18px;font-size:15px}
-  .frame-bar{padding:10px 13px}
-  .frame-bar i{width:9px;height:9px}
-  .hide-sm{display:none}
-  th,td{padding:13px 15px;font-size:14.5px}
-}
-@media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{transition:none!important;animation:none!important}
-  .sticky-dl{transition:none!important}
-}
-.secmore{margin:30px 0 0;text-align:center}
-.secmore .btn{font-size:15px}
-
-
-
-/* ── Mobil gezinme ─────────────────────────────────────────
-   Tek sayfadan çok sayfaya geçince menüyü dar ekranda gizlemek gezinmeyi
-   tümden kapatıyordu. ≤900px'te bağlantılar hamburger düğmesinin açtığı bir
-   panele taşınıyor; panel çubuğun üstüne bindiği için --bar-h değişmiyor. */
-.navtoggle{display:none;width:40px;height:38px;flex-direction:column;align-items:center;
-  justify-content:center;gap:4px;padding:0;cursor:pointer;
-  background:rgba(255,255,255,.06);border:1px solid var(--line-soft);border-radius:10px}
-.navtoggle span{display:block;width:17px;height:2px;border-radius:2px;background:var(--fg);
-  transition:transform .2s ease,opacity .2s ease}
-.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
 .navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
-.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
-@media (max-width:1024px){
-  .navtoggle{display:flex}
-  .navlinks{display:none;position:absolute;top:100%;left:0;right:0;z-index:79;
-    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;
-    overflow:visible;pointer-events:auto;
-    background:rgba(11,21,38,.98);
-    -webkit-backdrop-filter:saturate(1.5) blur(14px);backdrop-filter:saturate(1.5) blur(14px);
-    border-bottom:1px solid var(--line-soft);
-    padding:8px max(14px,var(--pad)) 12px}
-  .navlinks.open{display:flex}
-  .navlinks a{font-size:15px;padding:11px 12px;border-radius:9px}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
 }
-.navlinks a{white-space:nowrap}
-/* Site CSS'i satır içi <code> için white-space:nowrap veriyor; bu, uzun bir
-   komut satırının ("mysqldump --single-transaction …") dar ekranda sayfayı
-   kendi genişliğine zorlamasına yol açıyordu. Metin içindeki kod sarılabilsin,
-   <pre> içindeki kod bloğu ise biçimini korusun. */
-code{white-space:normal;overflow-wrap:anywhere}
-pre code{white-space:pre;overflow-wrap:normal}
-/* Mobil üst çubuk düzeni: solda logo + marka adı, sağda dil seçimi ve menü
-   düğmesi. İndirme düğmesi dar ekranda çıkarıldı — hem yer kaplıyordu hem de
-   indirme zaten her sayfanın gövdesinde duruyor. */
-@media (max-width:1024px){
-  .topbar .pill-dl{display:none}
-  .brandmark b{display:inline !important}
-  .barcta{gap:6px}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
 }
-@media (max-width:380px){
-  .brandmark b{font-size:15.5px}
-  .pill{font-size:12px;padding:8px 10px}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
 }
-/* ── Dil kutusu ────────────────────────────────────────────
-   Düğme bulunduğunuz dili gösterir; liste iki seçeneği sunar. Panel sağ kenara
-   hizalı çünkü kutu her zaman çubuğun/footer'ın sağ ucunda duruyor. */
-.langsel{position:relative;flex:0 0 auto}
-.langbtn{cursor:pointer;font-family:inherit}
-.langbtn .chev{font-size:10px;opacity:.7;margin-left:1px}
-.langmenu{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:90;
-  min-width:158px;padding:6px;border-radius:12px;
-  background:rgba(13,24,42,.98);border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  box-shadow:0 18px 40px -18px rgba(0,0,0,.85)}
-.langmenu.open{display:block}
-.langmenu a{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;
-  text-decoration:none;color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
-.langmenu a:hover{background:rgba(255,255,255,.07);color:var(--fg)}
-.langmenu a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-
-/* ── Site footer'ı ─────────────────────────────────────────
-   Alt sayfalarda ana sayfadaki kısa footer yerine sütunlu sürüm kullanılıyor;
-   her sayfadan diğer sayfalara ve rehberlere çıkış olsun diye. */
-.sitefoot{border-top:1px solid var(--line-soft);margin-top:80px;padding:44px 0 40px;
-  background:rgba(6,13,26,.5)}
-.footgrid{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.footgrid h2{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);margin:0 0 12px}
-.footgrid a{display:block;color:var(--muted);text-decoration:none;font-size:14.5px;
-  line-height:1.5;margin:0 0 8px}
-.footgrid a:hover{color:var(--amber-hi)}
-.footlang .langmenu{right:auto;left:0;top:auto;bottom:calc(100% + 6px)}
-.footbase{margin-top:34px;padding-top:22px;border-top:1px solid var(--line-soft);
-  color:var(--muted);font-size:14.5px;line-height:1.7}
-.footbase p{margin:0 0 6px}
-.footbase a{color:var(--muted);text-decoration:none}
-.footbase a:hover{color:var(--amber-hi)}
-.footbase .fine{font-size:13px;color:#8ea3bd;margin-top:12px}
-@media (max-width:1024px){
-  /* Dil kutusu menü ikonunun hemen soluna yapışsın — ortada asılı kalmasın. */
-  .topbar .barcta{margin-left:auto}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
 }
-
-main.guide{max-width:760px;margin:0 auto;padding:calc(var(--bar-h) + 48px) var(--pad) 96px}
-main.page{padding-top:calc(var(--bar-h) + 40px)}
-.guide h1,.page h1{font-size:clamp(30px,4.4vw,42px);line-height:1.15;letter-spacing:-.8px;margin:0 0 14px}
-.guide .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:0 0 12px}
-.guide .meta{font-size:13px;color:var(--dim);margin:0 0 40px}
-.guide h2{font-size:25px;letter-spacing:-.3px;margin:44px 0 12px;scroll-margin-top:90px}
-.guide h3{font-size:19px;margin:28px 0 8px}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
 .guide p{margin:0 0 17px}
-.guide h2+p,.guide h3+p{margin-top:0}
-.guide p,.guide li{font-size:17px;line-height:1.72;color:#cfdcec}
-.guide ul,.guide ol{padding-left:22px;margin:12px 0}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
 .guide li{margin:7px 0}
-.guide strong{color:var(--fg)}
-.guide pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:16px 0}
-.guide pre code{background:none;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.guide code{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14.5px}
-.callout{border:1px solid var(--line);border-left:3px solid var(--amber);background:rgba(245,158,11,.06);border-radius:10px;padding:14px 18px;margin:22px 0}
-.callout p{margin:0;font-size:16px}
-.callout b{color:var(--amber-hi)}
-.guide table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15.5px}
-.guide th,.guide td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
-.guide th{background:rgba(255,255,255,.04);font-weight:600}
-.backlink{display:inline-block;margin-top:48px;color:var(--muted);text-decoration:none;font-size:15px}
-.backlink:hover{color:var(--amber-hi)}
-.pagehead{max-width:820px;margin:0 auto 8px;padding:0 var(--pad);text-align:center}
-.pagehead .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:12px auto 0;max-width:660px}
-.crumb{font-size:13px;color:var(--dim);margin:0 0 16px}
-.crumb a{color:var(--muted);text-decoration:none}
-.crumb a:hover{color:var(--amber-hi)}
-.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:900px;margin:56px auto 0;padding:0 var(--pad)}
-.nextprev a{display:block;border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;background:var(--card)}
-.nextprev a:hover{border-color:var(--amber);background:rgba(245,158,11,.05)}
-.nextprev small{display:block;color:var(--dim);font-size:12px;margin-bottom:3px}
-.nextprev b{color:var(--fg);font-size:15.5px}
-/* Tanıtım sayfaları: başlıklar ortalı (.shead ana sayfayla aynı), gövde metni ise
-   ortalanmış 780px'lik bir sütunda sola dayalı — uzun paragraflar böyle okunuyor. */
-.page .para,.page .bullets,.page .callout,.page .sub-h,.page pre{max-width:780px;margin-left:auto;margin-right:auto}
-.page .para{font-size:17px;line-height:1.72;color:#cfdcec;margin-top:0;margin-bottom:17px}
-.page .bullets{margin-top:14px;margin-bottom:14px;padding-left:22px}
-.page .bullets li{font-size:17px;line-height:1.72;color:#cfdcec;margin:8px 0}
-.page .para b,.page .bullets b{color:var(--fg)}
-.page .note{max-width:780px;margin-left:auto;margin-right:auto}
-/* Uzun satır içi kod ("mysqldump --single-transaction …") bölünemediği için dar
-   ekranda sayfayı kendi genişliğine zorluyordu. Site CSS'i <code> için
-   white-space:nowrap veriyor — onu geçmeden overflow-wrap tek başına işe
-   yaramıyor. <pre> içindeki blok kod biçimini korur. */
-.page code,.guide code{white-space:normal;overflow-wrap:anywhere}
-.page pre code,.guide pre code{white-space:pre;overflow-wrap:normal}
-.page section:first-of-type{padding-top:8px}
-.page pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin-top:16px;margin-bottom:16px}
-.page pre code{background:none;border:0;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.page kbd{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14px}
-/* Ana sayfadaki .sub-h tablo etiketi olarak tasarlandı (13px, büyük harf, ortalı).
-   Uzun metin sayfalarında ara başlık gibi okunması gerekiyor. */
-.page .sub-h{font-size:21px;font-weight:650;letter-spacing:-.2px;text-transform:none;
-  color:var(--fg);text-align:left;margin-top:38px;margin-bottom:10px}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
 </style>
 </head>
 <body>
-<nav class="topbar is-scrolled" aria-label="Site">
-  <a class="brandmark" href="../" aria-label="BRAMPP"><img src="../assets/icon-256.png" alt="" width="26" height="26"><b>BRA<i>MPP</i></b></a>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
   <div class="navlinks" id="sitenav"><a href="../features/">Features</a><a href="../install/" aria-current="true">Install</a><a href="../mcp/">MCP</a><a href="../compare/">Compare</a><a href="../guides/">Guides</a><a href="../changelog/">Changelog</a><a href="../#faq">FAQ</a></div>
   <div class="barcta">
-    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ DMG</a>
-    <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-bar"><span aria-hidden="true">🇬🇧</span>English<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-bar" role="menu"><a href="../install/" hreflang="en" lang="en" role="menuitem" aria-current="true"><span aria-hidden="true">🇬🇧</span>English</a><a href="../tr/install/" hreflang="tr" lang="tr" role="menuitem"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
+    <div class="langs"><a href="../install/" hreflang="en" lang="en" aria-label="EN, English" aria-current="true">EN</a><a href="../tr/install/" hreflang="tr" lang="tr" aria-label="TR, Türkçe">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">Download</a>
   </div>
-  <button class="navtoggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
 </nav>
-<main class="page">
+<main id="main" class="page">
 <div class="pagehead">
   <p class="crumb"><a href="../">BRAMPP</a> → Install</p>
   <span class="eyebrow">Install</span>
-  <h1>Running in 60 seconds</h1>
-  <p class="lede">Download, drag, open, run the wizard. This page covers what each step does, how to check the app is genuine, and what to do on the rare occasion something goes wrong.</p>
+  <h1>Install BRAMPP on your Mac</h1>
+  <p class="lede">To install BRAMPP, download the DMG (about 5 MB), drag BRAMPP to the Applications folder and open it. The Setup Wizard then installs the Homebrew packages you approve and configures Apache, PHP and a certificate for HTTPS. You need a Mac with Apple Silicon and macOS 14 or later. On a new Mac, Homebrew's downloads take most of the time.</p>
+  <p class="meta"><time datetime="2026-12-31">Last updated: 31 December 2026</time></p>
 </div>
+
+<nav class="wrap" aria-label="On this page"><p class="ver"><a href="#requirements">Requirements</a><a href="#steps">Steps</a><a href="#signature">Signature</a><a href="#update">Updates</a><a href="#uninstall">Uninstall</a><a href="#source">Build from source</a><a href="#trouble">Troubleshooting</a></p></nav>
 
 <section id="requirements">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Before you start</span>
-      <h2>Requirements</h2>
+      <h2>What you need</h2>
     </div>
     <ul class="bullets">
-      <li><b>macOS 14 Sonoma or newer.</b> The app uses APIs that do not exist earlier.</li>
-      <li><b>Apple Silicon.</b> BRAMPP is a native arm64 build; so are the Homebrew services it manages.</li>
-      <li><b>Homebrew.</b> If it is missing the setup wizard offers to install it — it does not do so behind your back.</li>
-      <li><b>An administrator account.</b> Installing Homebrew and editing <code>/etc/hosts</code> need it, and you are asked at that moment. Low ports need no password. When the local certificate authority is added to your login keychain, macOS asks once for your own account password.</li>
+      <li><b>A Mac with Apple Silicon.</b> Intel Macs are not supported.</li>
+      <li><b>macOS 14 Sonoma or later.</b></li>
+      <li><b>Homebrew.</b> BRAMPP manages the servers that Homebrew installs. If Homebrew is missing, the Setup Wizard opens its official installer in Terminal when you press Install.</li>
+      <li><b>An administrator account.</b> Homebrew's installer asks for the password, and so does every change to <code>/etc/hosts</code>.</li>
+      <li><b>Disk space for the servers.</b> The installed app takes about 20 MB. Apache adds about 35 MB, each PHP version about 130 MB and MariaDB about 260 MB, plus the libraries they need.</li>
     </ul>
-    <div class="callout"><p><b>Disk space is mostly not BRAMPP's.</b> The app itself is a few tens of megabytes. What takes room is the stack you choose to install through it — Apache, PHP versions, MariaDB and the rest live under <code>/opt/homebrew</code> like any other Homebrew package, and <code>brew upgrade</code> keeps them current. Upgrading from the Services tab instead also restarts what changed and backs up MariaDB first.</p></div>
   </div>
 </section>
 
-<section class="band" id="steps">
+<section id="steps">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Setup</span>
-      <h2>Four steps</h2>
+      <h2>Install BRAMPP in four steps</h2>
     </div>
     <ol class="steps">
-      <li><b>Download and drag.</b> Grab <code>BRAMPP-&lt;version&gt;.dmg</code> from <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> and drag BRAMPP.app into Applications. Run it from Applications rather than from the mounted disk image — a few macOS protections behave differently inside a read-only volume.</li>
-      <li><b>Open it.</b> The app is Developer ID signed and notarized, so macOS launches it without an extra step. No right-click → Open, no trip to Privacy &amp; Security.</li>
-      <li><b>Run the setup wizard.</b> It works through Apache ports, PHP-FPM, the mkcert certificate authority, localhost SSL, MariaDB root access and phpMyAdmin — installing only what you approve and reporting every step in the console as it goes.</li>
-      <li><b>Create your first domain.</b> <i>+ New Domain</i> → pick a name and a platform → open <code>https://myproject.test</code>. The virtual host, hosts entry, site folder, starter project and certificate are all in place by then.</li>
+      <li><b>Download BRAMPP.</b> Get <code>BRAMPP-&lt;version&gt;.dmg</code> from the <a href="https://github.com/macitkaraca/brampp/releases/latest">latest release</a>, open it and drag BRAMPP to the Applications folder. Do not run the app from the disk image, because it cannot update itself there.</li>
+      <li><b>Open it.</b> macOS asks once whether you want to open an app from the internet and says that Apple found no malicious software in it. Press Open.</li>
+      <li><b>Follow the Setup Wizard.</b> It shows which packages are missing; press Install for the ones you want. Homebrew, Apache and PHP 8.5 are required. mkcert for HTTPS, MariaDB and phpMyAdmin are optional. On the next screen, press Configure for each part.</li>
+      <li><b>Add your first domain.</b> Press New Domain on the Domains tab, enter <code>myproject.test</code>, choose a platform and press Create. macOS asks for your administrator password, because <code>/etc/hosts</code> changes. Then open <code>https://myproject.test</code> in your browser.</li>
     </ol>
-    <p class="para">From a clean machine the wizard is the long part, and it is long mostly because Homebrew is downloading. Everything after that is seconds.</p>
+    <h3 class="sub-h">What the wizard configures</h3>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Part</th><th role="columnheader" scope="col">What BRAMPP does</th><th role="columnheader" scope="col">Required</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row">Apache</th><td role="cell" data-label="What BRAMPP does">Sets the HTTP port to 80, switches on the modules for HTTPS, HTTP/2, PHP-FPM and proxies, and includes the folder with your sites</td><td role="cell" data-label="Required">Yes</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">PHP 8.5</th><td role="cell" data-label="What BRAMPP does">Gives PHP-FPM its own port, 9085</td><td role="cell" data-label="Required">Yes</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">mkcert</th><td role="cell" data-label="What BRAMPP does">Creates a certificate authority on your Mac and adds it to your login keychain; macOS asks once for the password of your account</td><td role="cell" data-label="Required">No</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">localhost</th><td role="cell" data-label="What BRAMPP does">Prepares a folder for <code>localhost</code> and, if mkcert is ready, a certificate for <code>https://localhost</code></td><td role="cell" data-label="Required">No</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">MariaDB</th><td role="cell" data-label="What BRAMPP does">Starts the server and lets programs on this Mac connect as <code>root</code> without a password; if <code>root</code> has a password, BRAMPP asks before it removes it</td><td role="cell" data-label="Required">No</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">phpMyAdmin</th><td role="cell" data-label="What BRAMPP does">Connects phpMyAdmin to Apache; it opens at <code>http://localhost/phpmyadmin</code></td><td role="cell" data-label="Required">No</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Nginx</th><td role="cell" data-label="What BRAMPP does">Appears only if Nginx is installed. Writes <code>nginx.conf</code> again with the ports 8080 and 8443 and keeps a dated copy of your file</td><td role="cell" data-label="Required">No</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">When the wizard changes Apache's main file, it checks the result and puts the old file back if Apache does not accept it. Nginx, PostgreSQL, Redis and the other PHP versions are installed later on the Services tab, with the button Show installable services.</p>
   </div>
 </section>
 
 <section id="signature">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Trust</span>
-      <h2>Signed, and verifiable by you</h2>
-      <p class="lede">You should not have to take a download's word for what it is. Here is how to check.</p>
+      <h2>Check the signature</h2>
     </div>
-    <p class="para">Every release is signed with a <b>Developer ID Application</b> certificate and submitted to Apple. The resulting ticket is stapled both to the DMG and to the app inside it, which is the part that matters if your first launch happens without a network — Gatekeeper can verify a stapled ticket offline, and cannot verify an unstapled one.</p>
-    <p class="para">After installing, confirm it yourself:</p>
-    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app
-# accepted
-# source=Notarized Developer ID</code></pre>
-    <p class="para">To see who signed it and with which team identifier:</p>
-    <pre><code>codesign -dv --verbose=4 /Applications/BRAMPP.app 2>&amp;1 | grep -E 'Authority|TeamIdentifier'</code></pre>
-    <p class="note">Building from source produces an unsigned local build instead. That is expected — an app you compiled yourself is never quarantined, because it never passed through the download path that applies the quarantine flag.</p>
+    <p class="para">Every release since 1.2 is signed with a Developer ID certificate and notarized by Apple. Apple's ticket is attached to the DMG and to the app, so macOS can check both without an internet connection. To check the installed app yourself, run this in Terminal:</p>
+    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code></pre>
+    <p class="para">The answer must contain these lines:</p>
+    <pre><code>/Applications/BRAMPP.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: Macit Karaca (HK873WVS2H)</code></pre>
+    <p class="para">You can also check the DMG before you open it. Compare its SHA-256 value with the one in <code>checksums.txt</code> on the release page:</p>
+    <pre><code>shasum -a 256 ~/Downloads/BRAMPP-*.dmg</code></pre>
   </div>
 </section>
 
-<section class="band" id="source">
+<section id="update">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Alternative</span>
-      <h2>Building from source</h2>
+      <h2>Update BRAMPP and your servers</h2>
     </div>
-    <p class="para">The repository is MIT licensed and builds with Xcode 26 or newer:</p>
+    <p class="para">BRAMPP looks for a new release each time it opens. You can switch this off under Settings → Updates. If there is one, a window shows the release notes, and by default nothing is downloaded until you press <b>Download and verify</b>.</p>
+    <p class="para">BRAMPP then checks the SHA-256 value of the file, its signature, the developer and Apple's notarization. If one check fails, the file is deleted. After that, <b>Update and restart</b> replaces the app. If the new version does not stay open, the old one is put back.</p>
+    <p class="para">The update needs no administrator password, and your Homebrew services keep running. Open shares close, because BRAMPP restarts. If BRAMPP may not write to the folder it is in, it opens the verified disk image and you drag the app to Applications yourself.</p>
+    <p class="para">Apache, PHP, MariaDB and the other packages are upgraded separately. <b>Check versions</b> on the Services tab shows what is new. Before an upgrade, BRAMPP lists every package that will change, and if MariaDB is among them, it backs up the databases first. Afterwards it restarts the upgraded servers that were running. You can also use <code>brew upgrade</code> in Terminal; you then restart the servers yourself.</p>
+  </div>
+</section>
+
+<section id="uninstall">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Uninstall BRAMPP</h2>
+    </div>
+    <ol class="steps">
+      <li><b>Delete your domains on the Domains tab.</b> BRAMPP removes their server configuration, certificate, <code>/etc/hosts</code> lines and logs. The site folders stay. Skip this step if you want to keep the sites running without BRAMPP.</li>
+      <li><b>Remove the entries for AI clients.</b> If you added Claude Desktop, Codex or the skill under Settings → MCP, remove them there.</li>
+      <li><b>Quit BRAMPP and delete the app</b> from the Applications folder.</li>
+      <li><b>Delete the folder</b> <code>~/Library/Application Support/BRAMPP</code>. It holds your settings, your backups and the certificates. If you go on using Homebrew's Apache or Nginx, keep its <code>ssl</code> folder: the configuration of <code>localhost</code> and of your sites points to it, and the servers do not start without these files.</li>
+      <li><b>Remove the servers if you no longer need them.</b> They are ordinary Homebrew packages; <code>brew uninstall httpd</code> removes Apache, for example.</li>
+    </ol>
+    <p class="para">The certificate authority stays in your login keychain. To remove it, open Keychain Access and delete the certificate whose name starts with <code>mkcert</code>. Its files are in the folder that <code>mkcert -CAROOT</code> prints. macOS also keeps a small preferences file for BRAMPP, <code>~/Library/Preferences/Karaca.BRAMPP.plist</code>, which you can delete too.</p>
+  </div>
+</section>
+
+<section id="source">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Build from source</h2>
+    </div>
+    <p class="para">The code is open under the MIT license and builds with Xcode 26 or later:</p>
     <pre><code>git clone https://github.com/macitkaraca/brampp.git
 cd brampp/macos
 open BRAMPP.xcodeproj</code></pre>
-    <p class="para">Select the BRAMPP scheme and run. The unit tests live in the <code>BRAMPPTests</code> target and run with <kbd>⌘U</kbd> — they cover the pure logic (version comparison, config parsing, dependency ordering, path validation) rather than anything that would touch your actual services.</p>
+    <p class="para">Choose the scheme BRAMPP and press <kbd>⌘R</kbd>. <kbd>⌘U</kbd> runs the unit tests; they do not touch your servers.</p>
+    <p class="para">A copy that you build yourself has no Developer ID signature, so BRAMPP cannot update it. To get a newer version, pull the code and build it again.</p>
   </div>
 </section>
 
 <section id="trouble">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Troubleshooting</span>
-      <h2>When something does go wrong</h2>
+      <h2>Troubleshooting</h2>
     </div>
-    <h3 class="sub-h">"BRAMPP can't be opened"</h3>
-    <p class="para">Almost always an older download. Signing and notarization landed in a specific release; a DMG saved before that will still trip Gatekeeper. Delete the copy in Applications, empty the Trash, and download the current DMG from <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> again. If it persists, check what macOS actually objects to:</p>
-    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code></pre>
-    <h3 class="sub-h">A port is already taken</h3>
-    <p class="para">macOS ships its own Apache, and it is occasionally running. BRAMPP tells you the port is in use and does not start the service. To see who holds it, run <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code>; <b>Services → Diagnostics</b> only sees processes running as your own user. If it is the system copy, stop it:</p>
-    <pre><code>sudo launchctl unload -w /System/Library/LaunchDaemons/org.apache.httpd.plist</code></pre>
-    <h3 class="sub-h">A new domain is not being served</h3>
-    <p class="para">If the browser cannot find the address at all, its <code>/etc/hosts</code> entry may be missing: <b>Services → Diagnostics</b> lists such domains. Disabling the domain and enabling it again adds the entry; that also regenerates its vhost file and stops its running app.</p>
-    <p class="para">If a domain seems invisible to the web server, restart that service from the Services tab — and if it keeps happening on a current build, please open an issue with the domain's platform and web server, because that is a bug rather than something you should have to work around.</p>
-    <h3 class="sub-h">The browser still complains about the certificate</h3>
-    <p class="para">Check the wizard finished the mkcert step; the CA has to be trusted in your login keychain, not just generated. <b>Services → Diagnostics</b> shows whether it is. The <a href="../guides/local-https/">local HTTPS guide</a> explains what to look for and why <code>.local</code> can fail even when everything else is correct.</p>
+
+    <h3 class="sub-h" id="cannot-verify">"Apple could not verify BRAMPP is free of malware"</h3>
+    <p class="para"><b>Cause:</b> The file is older than release 1.2 of 8 August 2026, the first one that Apple notarized, or it was damaged or changed on the way.</p>
+    <p class="para"><b>Fix:</b> Delete the copy in the Applications folder and download the DMG again from the <a href="https://github.com/macitkaraca/brampp/releases/latest">latest release</a>. If the message comes back, the <code>spctl</code> command under <a href="#signature">Check the signature</a> shows the reason.</p>
+
+    <h3 class="sub-h" id="homebrew-missing">The wizard says that Homebrew is not installed</h3>
+    <p class="para"><b>Cause:</b> There is no <code>/opt/homebrew/bin/brew</code> on this Mac. Homebrew's installer asks for the administrator password in Terminal, so BRAMPP does not run it in the background.</p>
+    <p class="para"><b>Fix:</b> Press Install next to Homebrew. Terminal opens with the official script; enter your password there and wait until it has finished. Then return to BRAMPP and press Re-check. You can also run the script yourself:</p>
+    <pre><code>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</code></pre>
+
+    <h3 class="sub-h" id="port-in-use">Apache or Nginx does not start because the port is in use</h3>
+    <p class="para"><b>Cause:</b> Another program listens on port 80, 443, 8080 or 8443, for example another local server or a container. A window gives the port and the name of the program. BRAMPP can see the name only if the program runs under your user account. For programs that run as root, such as the Apache that comes with macOS, this command shows it:</p>
+    <pre><code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code></pre>
+    <p class="para"><b>Fix:</b> Quit that program. The Apache of macOS is off by default; if it is running, this command stops it and keeps it off:</p>
+    <pre><code>sudo /usr/sbin/apachectl stop</code></pre>
+    <p class="para">If you need the other program, give Apache another port: press the gear button in the Apache row on the Services tab, change HTTP Port or HTTPS Port and press Save &amp; Restart. Nginx has the same button. If the two servers want the same port, check both there. Homebrew installs both with port 8080; in BRAMPP, Apache uses 80 and 443, and Nginx uses 8080 and 8443.</p>
+
+    <h3 class="sub-h" id="config-error">Apache or Nginx is not restarted, and a window names a line in a file</h3>
+    <p class="para"><b>Cause:</b> The configuration contains a mistake, usually in a file that was edited by hand. BRAMPP checks the configuration before a restart and leaves the running server alone, so your sites stay up.</p>
+    <p class="para"><b>Fix:</b> Correct the line that the window names, then restart the server. These commands check the files in Terminal without touching the server:</p>
+    <pre><code>/opt/homebrew/bin/apachectl configtest
+/opt/homebrew/bin/nginx -t</code></pre>
+
+    <h3 class="sub-h" id="password">macOS asks for the administrator password when I create a domain</h3>
+    <p class="para"><b>Cause:</b> The name of the domain is written to <code>/etc/hosts</code>, so that it leads to your own Mac. Only an administrator may change this file. The password window comes from macOS. BRAMPP does not see the password and leaves no helper with administrator rights running.</p>
+    <p class="para"><b>Fix:</b> Enter the password. If you cancel the prompt three times, BRAMPP asks how to go on: <b>Skip and continue</b> creates the domain without the entry, <b>Cancel</b> creates nothing. Without the entry, the domain does not open in the browser.</p>
+
+    <h3 class="sub-h" id="domain-not-found">The browser cannot find the new domain</h3>
+    <p class="para"><b>Cause:</b> The lines for the domain are missing in <code>/etc/hosts</code>, for example because the password prompt was cancelled. <b>Services → Diagnostics</b> lists such domains.</p>
+    <p class="para"><b>Fix:</b> Add both lines in Terminal, with the name of your domain:</p>
+    <pre><code>printf '127.0.0.1\tmyproject.test\n::1\tmyproject.test\n' | sudo tee -a /etc/hosts</code></pre>
+    <p class="para">Or right-click the domain in BRAMPP, choose Disable and then Enable. BRAMPP then writes the missing lines of all enabled domains at once. It also writes the server configuration of this domain again, stops its app and closes its share, so use the command if you edited that configuration by hand.</p>
+
+    <h3 class="sub-h" id="wrong-page">The address opens another page</h3>
+    <p class="para"><b>Cause:</b> The web server has not loaded the file of this domain, so it answers with its default page or another site.</p>
+    <p class="para"><b>Fix:</b> Restart the web server of the domain on the Services tab. If this happens again with the current release, please <a href="https://github.com/macitkaraca/brampp/issues">report it</a> with the platform and the web server of the domain.</p>
+
+    <h3 class="sub-h" id="certificate-warning">The browser warns about the certificate</h3>
+    <p class="para"><b>Cause:</b> The browser does not trust the certificate authority on your Mac. The mkcert step of the wizard was skipped, or the browser was already open when the authority was added.</p>
+    <p class="para"><b>Fix:</b> Open Settings → SSL. If it does not say "Trusted by the system", press Install next to Install Certificate Authority. Then quit the browser completely and open it again. If the domain was created without a certificate, switch on SSL (HTTPS) in its settings and save. The guide <a href="../guides/local-https/">HTTPS on localhost</a> explains the messages of the browsers.</p>
+
+    <h3 class="sub-h" id="answers-503">The site answers 502 or 503</h3>
+    <p class="para"><b>Cause:</b> The web server is running, but the program behind it is not. For a PHP site that is PHP-FPM, for Node.js, Python and .NET it is your app.</p>
+    <p class="para"><b>Fix:</b> For a PHP site, start its PHP version on the Services tab. For an app, press ▶ in the domain's row. If the app stops again, open its log from the same row; the reason is usually in the last lines.</p>
+
+    <h3 class="sub-h" id="mcp-missing">Claude or Codex does not see BRAMPP</h3>
+    <p class="para"><b>Cause:</b> The MCP server is switched off, the client uses another port, or the client has not connected again since the last change.</p>
+    <p class="para"><b>Fix:</b> Switch on Settings → MCP → Enable MCP server and keep BRAMPP open. This command prints <code>405</code> if the server answers:</p>
+    <pre><code>curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/mcp</code></pre>
+    <p class="para">Then restart the client. Claude Desktop must be quit completely and needs Node.js. If only some tools are missing, look at the permissions: an area with No access hides its tools. The MCP page describes <a href="../mcp/#trouble">what to check when the tools do not appear</a>.</p>
   </div>
 </section>
 
 <div class="nextprev">
-  <a href="../features/"><small>Next</small><b>What BRAMPP manages →</b></a>
-  <a href="../guides/"><small>Also</small><b>Guides →</b></a>
+  <a href="../features/"><small>Details</small><b>What BRAMPP manages</b></a>
+  <a href="../guides/"><small>With the commands</small><b>Guides for local development</b></a>
 </div>
-
 </main>
 <footer class="sitefoot">
   <div class="wrap footgrid">
-    <div>
-      <h2>Pages</h2>
-      <a href="../">Home</a>
-      <a href="../features/">Features</a>
-      <a href="../install/">Install</a>
-      <a href="../mcp/">MCP</a>
-      <a href="../compare/">Compare</a>
-    </div>
-    <div>
-      <h2>Guides</h2>
-      <a href="../guides/">Guides</a>
-      <a href="../guides/local-https/">Local HTTPS</a>
-      <a href="../guides/apache-nginx-together/">Apache and Nginx together</a>
-      <a href="../guides/mcp-local-dev/">MCP for local development</a>
-    </div>
-    <div>
-      <h2>Project</h2>
-      <a href="https://github.com/macitkaraca/brampp">Repository</a>
-      <a href="https://github.com/macitkaraca/brampp/releases/latest">Latest release</a>
-      <a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">License</a>
-    </div>
-    <div class="footlang">
-      <h2>Language</h2>
-      <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-foot"><span aria-hidden="true">🇬🇧</span>English<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-foot" role="menu"><a href="../install/" hreflang="en" lang="en" role="menuitem" aria-current="true"><span aria-hidden="true">🇬🇧</span>English</a><a href="../tr/install/" hreflang="tr" lang="tr" role="menuitem"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
-    </div>
+    <div><h2>Pages</h2><a href="../">Home</a><a href="../features/">Features</a><a href="../install/">Install</a><a href="../mcp/">MCP</a><a href="../compare/">Compare</a><a href="../changelog/">Changelog</a></div>
+    <div><h2>Guides</h2><a href="../guides/">All guides</a><a href="../guides/phpmyadmin-large-sql/">Large SQL files in phpMyAdmin</a><a href="../guides/php-versions/">Several PHP versions</a><a href="../guides/phpmyadmin-mac/">phpMyAdmin on a Mac</a><a href="../guides/local-site-on-phone/">Local site on a phone</a><a href="../guides/local-https/">Local HTTPS</a><a href="../guides/apache-nginx-together/">Apache and Nginx together</a><a href="../guides/mcp-local-dev/">MCP for MySQL</a></div>
+    <div><h2>Project</h2><a href="https://github.com/macitkaraca/brampp">Repository</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Latest release</a><a href="https://github.com/macitkaraca/brampp/issues">Report a problem</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">License</a></div>
+    <div><h2>Language</h2><div class="langs"><a href="../install/" hreflang="en" lang="en" aria-label="EN, English" aria-current="true">EN</a><a href="../tr/install/" hreflang="tr" lang="tr" aria-label="TR, Türkçe">TR</a></div></div>
   </div>
   <div class="wrap footbase">
     <p>Built by <a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> at <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> · MIT © 2023–2026 Karaca Teknoloji</p>
-    <p class="fine">Pronounced "bremp". Free and open source, MIT licensed.</p>
+    <p>Pronounced "bremp".</p>
   </div>
 </footer>
 <script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
 (function () {
-  // Açılır her şey (menü paneli + dil kutuları) tek bir listeden yönetiliyor:
-  // biri açılırken diğerleri kapanmalı, sayfa boşluğuna tıklamak hepsini kapatmalı.
-  var groups = [];
-  var btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
-  if (btn && nav) groups.push([btn, nav]);
-  document.querySelectorAll('.langsel').forEach(function (sel) {
-    var b = sel.querySelector('.langbtn'), m = sel.querySelector('.langmenu');
-    if (b && m) groups.push([b, m]);
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
   });
-  function closeAll() {
-    groups.forEach(function (g) { g[1].classList.remove('open'); g[0].setAttribute('aria-expanded', 'false'); });
-  }
-  groups.forEach(function (g) {
-    g[0].addEventListener('click', function (e) {
-      e.stopPropagation();
-      var wasOpen = g[1].classList.contains('open');
-      closeAll();
-      if (!wasOpen) { g[1].classList.add('open'); g[0].setAttribute('aria-expanded', 'true'); }
-    });
-    g[1].addEventListener('click', function (e) { if (e.target.closest('a')) closeAll(); });
-  });
-  document.addEventListener('click', closeAll);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
-  addEventListener('resize', function () { if (innerWidth > 1024) closeAll(); });
 })();
 </script>
 </body>

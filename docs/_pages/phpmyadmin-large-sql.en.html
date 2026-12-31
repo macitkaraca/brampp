@@ -1,0 +1,85 @@
+<h1>Import a large SQL file in phpMyAdmin on a Mac with Homebrew</h1>
+<p class="lede">Homebrew's PHP accepts files of up to 2 MB, and Nginx stops requests above 1 MB with error 413. The web server waits only 60 seconds for a long import, and phpMyAdmin stops it after five minutes. Raise the limits for phpMyAdmin alone with a <code>[PATH=/opt/homebrew/share/phpmyadmin]</code> section in PHP's <code>conf.d</code> folder, then restart PHP-FPM; Nginx also needs <code>client_max_body_size</code>. In Terminal, <code>mariadb shop &lt; shop.sql</code> imports the file without any of these limits.</p>
+<p class="meta">Tested with: phpMyAdmin 5.2.3, PHP 8.5.14, Nginx 1.31.11, Apache 2.4.72 and MariaDB 13.1.2 from Homebrew, on macOS 27.2.1 with Apple Silicon. The <code>[PATH=]</code> section also with PHP 8.3.38, 8.4.29 and 8.6.1.</p>
+
+<h2>File too large, 413, 504: what each message means</h2>
+<p>A large file meets several limits. Each one shows itself in its own way:</p>
+<table>
+<thead><tr><th scope="col">What you see</th><th scope="col">Limit and default</th><th scope="col">Where to change it</th></tr></thead>
+<tbody>
+<tr><td>“No data was received to import. Either no file name was submitted, or the file size exceeded the maximum size permitted by your PHP configuration.”</td><td>PHP: <code>upload_max_filesize</code>, 2M</td><td><code>[PATH=]</code> section or <code>php.ini</code></td></tr>
+<tr><td>“You probably tried to upload a file that is too large.” With Nginx: an empty page, or an endless “Please be patient, the file is being uploaded”</td><td>PHP: <code>post_max_size</code>, 8M</td><td><code>[PATH=]</code> section or <code>php.ini</code></td></tr>
+<tr><td>“413 Request Entity Too Large”</td><td>Nginx: <code>client_max_body_size</code>, 1&nbsp;MB</td><td>Nginx configuration</td></tr>
+<tr><td>After 60 seconds: “504 Gateway Time-out” or “An error occurred.” (Nginx), “Gateway Timeout” (Apache)</td><td>Nginx: <code>fastcgi_read_timeout</code>, 60 seconds. Apache: <code>ProxyTimeout</code>, 60 seconds</td><td>Web server configuration</td></tr>
+<tr><td>After five minutes: “Script timeout passed” or “Maximum execution time of 300 seconds exceeded”. If one SQL statement alone takes that long: 502 or “An error occurred.” (Nginx), 503 (Apache)</td><td>phpMyAdmin: <code>$cfg['ExecTimeLimit']</code>, 300 seconds</td><td><code>[PATH=]</code> section or <code>phpmyadmin.config.inc.php</code></td></tr>
+<tr><td>“#1153 - Got a packet bigger than 'max_allowed_packet' bytes” or “#2006 - MySQL server has gone away”</td><td>MariaDB: <code>max_allowed_packet</code>, 16M per statement</td><td>MariaDB, with <code>SET GLOBAL</code> (see below)</td></tr>
+</tbody>
+</table>
+<p>“An error occurred.” is the page that Homebrew's <code>nginx.conf</code> shows instead of 502 and 504. If that page is missing, you see “404 Not Found”. The real reason is in the error log of Nginx, <code>/opt/homebrew/var/log/nginx/error.log</code>. After 60 seconds it says “upstream timed out”. In the second case of the table it says “POST Content-Length of … bytes exceeds the limit of 8388608 bytes”.</p>
+<p>PHP's <code>memory_limit</code> of 128M is no obstacle by default. phpMyAdmin lifts it by itself for the import (<code>$cfg['MemoryLimit']</code>).</p>
+<p>If the file is only a little too large, compress it with <code>gzip -k shop.sql</code> and upload <code>shop.sql.gz</code>. Only the compressed size counts. A test file of 3.1 MB shrank to 1.4 MB and passed PHP's limit of 2 MB. With Nginx, the compressed file must be smaller than 1 MB.</p>
+
+<h2>Find the php.ini that phpMyAdmin uses</h2>
+<p>Homebrew keeps a separate folder for each PHP version, for example <code>/opt/homebrew/etc/php/8.5/</code>. It contains <code>php.ini</code> and the folder <code>conf.d</code> for additional <code>.ini</code> files. If your Homebrew is in another folder, <code>brew --prefix</code> prints the beginning of these paths.</p>
+<p>The start page of phpMyAdmin shows which PHP version it uses. Look under “Web server” for a line such as “PHP version: 8.5.14”. If you see another version, write its number in place of 8.5 in the paths and commands on this page. The newest version, 8.6 at present, is the Homebrew package <code>php</code>. Its folder is called <code>8.6</code>, but in the commands you write <code>php</code> in place of <code>php@8.5</code>.</p>
+<p>The command <code>php --ini</code> can mislead you. It describes the <code>php</code> command in Terminal, which may be <a href="{{UP}}guides/php-versions/">another version</a>. Ask PHP-FPM, the service that runs PHP for the web server:</p>
+<pre><code>$ /opt/homebrew/opt/php@8.5/sbin/php-fpm -i | grep "Loaded Configuration File"
+Loaded Configuration File =&gt; /opt/homebrew/etc/php/8.5/php.ini</code></pre>
+<p>PHP-FPM reads these files only when it starts. After every change, run <code>brew services restart php@8.5</code>.</p>
+
+<h2>Raise the upload limit only for phpMyAdmin</h2>
+<p>A change in <code>php.ini</code> applies to every site of that PHP version. PHP can also bind settings to one folder, with a <a href="https://www.php.net/manual/en/ini.sections.php"><code>[PATH=]</code> section</a>. Create the file <code>/opt/homebrew/etc/php/8.5/conf.d/phpmyadmin.ini</code>:</p>
+<pre><code>[PATH=/opt/homebrew/share/phpmyadmin]
+upload_max_filesize = 2048M
+post_max_size = 2064M
+memory_limit = 2048M
+max_execution_time = 3600</code></pre>
+<p>Restart PHP-FPM and open the Import tab. The text next to the file field changes from “(Max: 2,048KiB)” to “(Max: 2,048MiB)”. In the test, another site in the same PHP-FPM kept its limits of 2M and 8M.</p>
+<p>Three details decide whether it works:</p>
+<ul>
+<li><b>The path.</b> PHP compares the text of the path that the web server passes to it. Apache's <code>Alias</code> and the usual Nginx blocks pass <code>/opt/homebrew/share/phpmyadmin</code>, although this is a symbolic link, a pointer to another folder. If the text in the Import tab does not change, your server may pass the real folder, for example because of <code>$realpath_root</code> in Nginx. Then write the path that <code>readlink -f /opt/homebrew/share/phpmyadmin</code> prints. It contains the version number and changes with every phpMyAdmin update.</li>
+<li><b>The two sizes.</b> <code>post_max_size</code> covers the whole form, so it must be <a href="https://docs.phpmyadmin.net/en/latest/faq.html#faq1-16">larger than <code>upload_max_filesize</code></a>.</li>
+<li><b>The memory.</b> Set <code>memory_limit</code> high or leave the line out. A script cannot change values from a <code>[PATH=]</code> section, so phpMyAdmin can no longer lift this limit. With 128M in the section, a single statement of 14 MB failed. The page still said “Import has been successfully finished”, but the table was empty.</li>
+</ul>
+<h3>If Apache loads PHP as a module</h3>
+<p><code>[PATH=]</code> sections work only with PHP-FPM. Apache's PHP module ignores them. You use the module if the start page shows PHP in the server line, for example “Apache/2.4.72 (Unix) PHP/8.5.14”. Put the limits into the Apache block of phpMyAdmin, then run <code>brew services restart httpd</code>:</p>
+<pre><code>&lt;Directory /opt/homebrew/share/phpmyadmin/&gt;
+    php_admin_value upload_max_filesize 2048M
+    php_admin_value post_max_size 2064M
+    php_admin_value memory_limit 2048M
+    php_admin_value max_execution_time 3600
+    LimitRequestBody 0
+&lt;/Directory&gt;</code></pre>
+<p>The last line switches off <a href="https://httpd.apache.org/docs/2.4/mod/core.html#limitrequestbody">Apache's own limit</a> of 1 GB per request. Without it, a test file of 1.15 GB ended with “Request Entity Too Large”.</p>
+
+<h2>Nginx: 413 Request Entity Too Large and 504 Gateway Time-out</h2>
+<p>Nginx needs two lines of its own. If the block for <code>.php</code> files is inside the <code>location</code> block of phpMyAdmin, put them into that <code>location</code> block. Otherwise put them into the <code>server</code> block.</p>
+<pre><code>client_max_body_size 2064m;
+fastcgi_read_timeout 3600s;</code></pre>
+<p>Check with <code>nginx -t</code>, then run <code>brew services restart nginx</code>. The first line sets the <a href="https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size">largest request</a>, the second how long Nginx waits for PHP.</p>
+<p>Apache with PHP-FPM has no size limit to raise, but it also waits only 60 seconds. Add <a href="https://httpd.apache.org/docs/2.4/mod/mod_proxy.html#proxytimeout"><code>ProxyTimeout 3600</code></a> to <code>httpd.conf</code>, then run <code>brew services restart httpd</code>.</p>
+<div class="callout"><p><b>After a 504, the import continues.</b> The web server has stopped waiting, but PHP runs the remaining statements in the background. Enter <code>SHOW PROCESSLIST</code> in the SQL tab to see whether it is still working, and wait for it before you import the file again.</p></div>
+
+<h2>The import stops after five minutes</h2>
+<p>phpMyAdmin sets a limit of its own for each import: <a href="https://docs.phpmyadmin.net/en/latest/config.html#cfg_ExecTimeLimit"><code>$cfg['ExecTimeLimit']</code></a>, 300 seconds. A higher <code>max_execution_time</code> in <code>php.ini</code> does not help, because phpMyAdmin replaces it. Two things do help:</p>
+<ul>
+<li>The <code>[PATH=]</code> section above. phpMyAdmin cannot replace its values. An import of 400 seconds finished in the test.</li>
+<li>The line <code>$cfg['ExecTimeLimit'] = 0;</code> in <code>/opt/homebrew/etc/phpmyadmin.config.inc.php</code>. It removes the limit and needs no restart.</li>
+</ul>
+<p>If phpMyAdmin asks you to “resubmit the same file”, follow the link in the message and choose the file again. The import then continues where it stopped. In the test, no row was missing or doubled.</p>
+
+<h2>Import a large SQL file without the browser</h2>
+<p>The <code>mariadb</code> client reads the file directly, without a web server and without PHP. In Terminal, go to the folder of the file, for example with <code>cd ~/Downloads</code>, and run:</p>
+<pre><code>mariadb -e "CREATE DATABASE IF NOT EXISTS shop CHARACTER SET utf8mb4"
+mariadb shop &lt; shop.sql</code></pre>
+<p>For a compressed file, replace the second command with this one:</p>
+<pre><code>gunzip -c shop.sql.gz | mariadb shop</code></pre>
+<p>These commands sign in with your macOS account, which has all rights in Homebrew's MariaDB. For root, write <code>mariadb -u root -p shop &lt; shop.sql</code>, without <code>-p</code> if root has no password. A fresh installation refuses root with <a href="{{UP}}guides/phpmyadmin-mac/">error 1698</a>.</p>
+<p>The client prints nothing when the import succeeds. At the first error it stops and prints the failed statement, then the error with the line number. Use it for files of several hundred megabytes and for imports that you repeat. In two runs, a 1.1 GB dump with six million rows took just under 3 minutes this way and about 4 to 5 minutes in phpMyAdmin.</p>
+<p>One limit applies here too, <code>max_allowed_packet</code>. If a statement is larger, the client says “Server has gone away”. This command raises the limit, also for phpMyAdmin, until MariaDB restarts:</p>
+<pre><code>mariadb -e "SET GLOBAL max_allowed_packet = 64 * 1024 * 1024"</code></pre>
+<div class="callout"><p><b>If the file comes from someone else, write <code>mariadb --binary-mode shop &lt; shop.sql</code>.</b> Without this option, the file can run commands in your shell, for example with a line that starts with <code>\!</code>.</p></div>
+
+<h2>How BRAMPP does it</h2>
+<p>Since version 2.10, <a href="{{UP}}">BRAMPP</a> writes the <code>[PATH=]</code> section itself, for phpMyAdmin and for Adminer, a similar tool. The file is <code>brampp.ini</code> in <code>conf.d</code>, with 2048M per file, 2064M per request and 3600 seconds. Adminer loads the whole file into memory, so in practice it stops at about 1 GB. <code>php.ini</code> and your sites keep their values. BRAMPP also adds <code>client_max_body_size 0</code> (no limit) and <code>fastcgi_read_timeout 3600s</code> to its <code>nginx.conf</code>, unless one of them is already there, and sets <code>ProxyTimeout 3600</code> in Apache. “Restore…” on the Database tab passes the <code>.sql</code> file to MariaDB's command-line client with <code>--binary-mode</code>, so no browser is involved.</p>
+<a class="backlink" href="{{UP}}guides/">← All guides</a>

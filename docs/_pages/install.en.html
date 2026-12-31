@@ -1,95 +1,174 @@
 <div class="pagehead">
   <p class="crumb"><a href="{{UP}}">BRAMPP</a> → Install</p>
   <span class="eyebrow">Install</span>
-  <h1>Running in 60 seconds</h1>
-  <p class="lede">Download, drag, open, run the wizard. This page covers what each step does, how to check the app is genuine, and what to do on the rare occasion something goes wrong.</p>
+  <h1>Install BRAMPP on your Mac</h1>
+  <p class="lede">To install BRAMPP, download the DMG (about 5 MB), drag BRAMPP to the Applications folder and open it. The Setup Wizard then installs the Homebrew packages you approve and configures Apache, PHP and a certificate for HTTPS. You need a Mac with Apple Silicon and macOS 14 or later. On a new Mac, Homebrew's downloads take most of the time.</p>
 </div>
+
+<nav class="wrap" aria-label="On this page"><p class="ver"><a href="#requirements">Requirements</a><a href="#steps">Steps</a><a href="#signature">Signature</a><a href="#update">Updates</a><a href="#uninstall">Uninstall</a><a href="#source">Build from source</a><a href="#trouble">Troubleshooting</a></p></nav>
 
 <section id="requirements">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Before you start</span>
-      <h2>Requirements</h2>
+      <h2>What you need</h2>
     </div>
     <ul class="bullets">
-      <li><b>macOS 14 Sonoma or newer.</b> The app uses APIs that do not exist earlier.</li>
-      <li><b>Apple Silicon.</b> BRAMPP is a native arm64 build; so are the Homebrew services it manages.</li>
-      <li><b>Homebrew.</b> If it is missing the setup wizard offers to install it — it does not do so behind your back.</li>
-      <li><b>An administrator account.</b> Installing Homebrew and editing <code>/etc/hosts</code> need it, and you are asked at that moment. Low ports need no password. When the local certificate authority is added to your login keychain, macOS asks once for your own account password.</li>
+      <li><b>A Mac with Apple Silicon.</b> Intel Macs are not supported.</li>
+      <li><b>macOS 14 Sonoma or later.</b></li>
+      <li><b>Homebrew.</b> BRAMPP manages the servers that Homebrew installs. If Homebrew is missing, the Setup Wizard opens its official installer in Terminal when you press Install.</li>
+      <li><b>An administrator account.</b> Homebrew's installer asks for the password, and so does every change to <code>/etc/hosts</code>.</li>
+      <li><b>Disk space for the servers.</b> The installed app takes about 20 MB. Apache adds about 35 MB, each PHP version about 130 MB and MariaDB about 260 MB, plus the libraries they need.</li>
     </ul>
-    <div class="callout"><p><b>Disk space is mostly not BRAMPP's.</b> The app itself is a few tens of megabytes. What takes room is the stack you choose to install through it — Apache, PHP versions, MariaDB and the rest live under <code>/opt/homebrew</code> like any other Homebrew package, and <code>brew upgrade</code> keeps them current. Upgrading from the Services tab instead also restarts what changed and backs up MariaDB first.</p></div>
   </div>
 </section>
 
-<section class="band" id="steps">
+<section id="steps">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Setup</span>
-      <h2>Four steps</h2>
+      <h2>Install BRAMPP in four steps</h2>
     </div>
     <ol class="steps">
-      <li><b>Download and drag.</b> Grab <code>BRAMPP-&lt;version&gt;.dmg</code> from <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> and drag BRAMPP.app into Applications. Run it from Applications rather than from the mounted disk image — a few macOS protections behave differently inside a read-only volume.</li>
-      <li><b>Open it.</b> The app is Developer ID signed and notarized, so macOS launches it without an extra step. No right-click → Open, no trip to Privacy &amp; Security.</li>
-      <li><b>Run the setup wizard.</b> It works through Apache ports, PHP-FPM, the mkcert certificate authority, localhost SSL, MariaDB root access and phpMyAdmin — installing only what you approve and reporting every step in the console as it goes.</li>
-      <li><b>Create your first domain.</b> <i>+ New Domain</i> → pick a name and a platform → open <code>https://myproject.test</code>. The virtual host, hosts entry, site folder, starter project and certificate are all in place by then.</li>
+      <li><b>Download BRAMPP.</b> Get <code>BRAMPP-&lt;version&gt;.dmg</code> from the <a href="https://github.com/macitkaraca/brampp/releases/latest">latest release</a>, open it and drag BRAMPP to the Applications folder. Do not run the app from the disk image, because it cannot update itself there.</li>
+      <li><b>Open it.</b> macOS asks once whether you want to open an app from the internet and says that Apple found no malicious software in it. Press Open.</li>
+      <li><b>Follow the Setup Wizard.</b> It shows which packages are missing; press Install for the ones you want. Homebrew, Apache and PHP 8.5 are required. mkcert for HTTPS, MariaDB and phpMyAdmin are optional. On the next screen, press Configure for each part.</li>
+      <li><b>Add your first domain.</b> Press New Domain on the Domains tab, enter <code>myproject.test</code>, choose a platform and press Create. macOS asks for your administrator password, because <code>/etc/hosts</code> changes. Then open <code>https://myproject.test</code> in your browser.</li>
     </ol>
-    <p class="para">From a clean machine the wizard is the long part, and it is long mostly because Homebrew is downloading. Everything after that is seconds.</p>
+    <h3 class="sub-h">What the wizard configures</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Part</th><th scope="col">What BRAMPP does</th><th scope="col">Required</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Apache</th><td>Sets the HTTP port to 80, switches on the modules for HTTPS, HTTP/2, PHP-FPM and proxies, and includes the folder with your sites</td><td>Yes</td></tr>
+          <tr><th scope="row">PHP 8.5</th><td>Gives PHP-FPM its own port, 9085</td><td>Yes</td></tr>
+          <tr><th scope="row">mkcert</th><td>Creates a certificate authority on your Mac and adds it to your login keychain; macOS asks once for the password of your account</td><td>No</td></tr>
+          <tr><th scope="row">localhost</th><td>Prepares a folder for <code>localhost</code> and, if mkcert is ready, a certificate for <code>https://localhost</code></td><td>No</td></tr>
+          <tr><th scope="row">MariaDB</th><td>Starts the server and lets programs on this Mac connect as <code>root</code> without a password; if <code>root</code> has a password, BRAMPP asks before it removes it</td><td>No</td></tr>
+          <tr><th scope="row">phpMyAdmin</th><td>Connects phpMyAdmin to Apache; it opens at <code>http://localhost/phpmyadmin</code></td><td>No</td></tr>
+          <tr><th scope="row">Nginx</th><td>Appears only if Nginx is installed. Writes <code>nginx.conf</code> again with the ports 8080 and 8443 and keeps a dated copy of your file</td><td>No</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">When the wizard changes Apache's main file, it checks the result and puts the old file back if Apache does not accept it. Nginx, PostgreSQL, Redis and the other PHP versions are installed later on the Services tab, with the button Show installable services.</p>
   </div>
 </section>
 
 <section id="signature">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Trust</span>
-      <h2>Signed, and verifiable by you</h2>
-      <p class="lede">You should not have to take a download's word for what it is. Here is how to check.</p>
+      <h2>Check the signature</h2>
     </div>
-    <p class="para">Every release is signed with a <b>Developer ID Application</b> certificate and submitted to Apple. The resulting ticket is stapled both to the DMG and to the app inside it, which is the part that matters if your first launch happens without a network — Gatekeeper can verify a stapled ticket offline, and cannot verify an unstapled one.</p>
-    <p class="para">After installing, confirm it yourself:</p>
-    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app
-# accepted
-# source=Notarized Developer ID</code></pre>
-    <p class="para">To see who signed it and with which team identifier:</p>
-    <pre><code>codesign -dv --verbose=4 /Applications/BRAMPP.app 2>&amp;1 | grep -E 'Authority|TeamIdentifier'</code></pre>
-    <p class="note">Building from source produces an unsigned local build instead. That is expected — an app you compiled yourself is never quarantined, because it never passed through the download path that applies the quarantine flag.</p>
+    <p class="para">Every release since 1.2 is signed with a Developer ID certificate and notarized by Apple. Apple's ticket is attached to the DMG and to the app, so macOS can check both without an internet connection. To check the installed app yourself, run this in Terminal:</p>
+    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code></pre>
+    <p class="para">The answer must contain these lines:</p>
+    <pre><code>/Applications/BRAMPP.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: Macit Karaca (HK873WVS2H)</code></pre>
+    <p class="para">You can also check the DMG before you open it. Compare its SHA-256 value with the one in <code>checksums.txt</code> on the release page:</p>
+    <pre><code>shasum -a 256 ~/Downloads/BRAMPP-*.dmg</code></pre>
   </div>
 </section>
 
-<section class="band" id="source">
+<section id="update">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Alternative</span>
-      <h2>Building from source</h2>
+      <h2>Update BRAMPP and your servers</h2>
     </div>
-    <p class="para">The repository is MIT licensed and builds with Xcode 26 or newer:</p>
+    <p class="para">BRAMPP looks for a new release each time it opens. You can switch this off under Settings → Updates. If there is one, a window shows the release notes, and by default nothing is downloaded until you press <b>Download and verify</b>.</p>
+    <p class="para">BRAMPP then checks the SHA-256 value of the file, its signature, the developer and Apple's notarization. If one check fails, the file is deleted. After that, <b>Update and restart</b> replaces the app. If the new version does not stay open, the old one is put back.</p>
+    <p class="para">The update needs no administrator password, and your Homebrew services keep running. Open shares close, because BRAMPP restarts. If BRAMPP may not write to the folder it is in, it opens the verified disk image and you drag the app to Applications yourself.</p>
+    <p class="para">Apache, PHP, MariaDB and the other packages are upgraded separately. <b>Check versions</b> on the Services tab shows what is new. Before an upgrade, BRAMPP lists every package that will change, and if MariaDB is among them, it backs up the databases first. Afterwards it restarts the upgraded servers that were running. You can also use <code>brew upgrade</code> in Terminal; you then restart the servers yourself.</p>
+  </div>
+</section>
+
+<section id="uninstall">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Uninstall BRAMPP</h2>
+    </div>
+    <ol class="steps">
+      <li><b>Delete your domains on the Domains tab.</b> BRAMPP removes their server configuration, certificate, <code>/etc/hosts</code> lines and logs. The site folders stay. Skip this step if you want to keep the sites running without BRAMPP.</li>
+      <li><b>Remove the entries for AI clients.</b> If you added Claude Desktop, Codex or the skill under Settings → MCP, remove them there.</li>
+      <li><b>Quit BRAMPP and delete the app</b> from the Applications folder.</li>
+      <li><b>Delete the folder</b> <code>~/Library/Application Support/BRAMPP</code>. It holds your settings, your backups and the certificates. If you go on using Homebrew's Apache or Nginx, keep its <code>ssl</code> folder: the configuration of <code>localhost</code> and of your sites points to it, and the servers do not start without these files.</li>
+      <li><b>Remove the servers if you no longer need them.</b> They are ordinary Homebrew packages; <code>brew uninstall httpd</code> removes Apache, for example.</li>
+    </ol>
+    <p class="para">The certificate authority stays in your login keychain. To remove it, open Keychain Access and delete the certificate whose name starts with <code>mkcert</code>. Its files are in the folder that <code>mkcert -CAROOT</code> prints. macOS also keeps a small preferences file for BRAMPP, <code>~/Library/Preferences/Karaca.BRAMPP.plist</code>, which you can delete too.</p>
+  </div>
+</section>
+
+<section id="source">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Build from source</h2>
+    </div>
+    <p class="para">The code is open under the MIT license and builds with Xcode 26 or later:</p>
     <pre><code>git clone https://github.com/macitkaraca/brampp.git
 cd brampp/macos
 open BRAMPP.xcodeproj</code></pre>
-    <p class="para">Select the BRAMPP scheme and run. The unit tests live in the <code>BRAMPPTests</code> target and run with <kbd>⌘U</kbd> — they cover the pure logic (version comparison, config parsing, dependency ordering, path validation) rather than anything that would touch your actual services.</p>
+    <p class="para">Choose the scheme BRAMPP and press <kbd>⌘R</kbd>. <kbd>⌘U</kbd> runs the unit tests; they do not touch your servers.</p>
+    <p class="para">A copy that you build yourself has no Developer ID signature, so BRAMPP cannot update it. To get a newer version, pull the code and build it again.</p>
   </div>
 </section>
 
 <section id="trouble">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Troubleshooting</span>
-      <h2>When something does go wrong</h2>
+      <h2>Troubleshooting</h2>
     </div>
-    <h3 class="sub-h">"BRAMPP can't be opened"</h3>
-    <p class="para">Almost always an older download. Signing and notarization landed in a specific release; a DMG saved before that will still trip Gatekeeper. Delete the copy in Applications, empty the Trash, and download the current DMG from <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> again. If it persists, check what macOS actually objects to:</p>
-    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code></pre>
-    <h3 class="sub-h">A port is already taken</h3>
-    <p class="para">macOS ships its own Apache, and it is occasionally running. BRAMPP tells you the port is in use and does not start the service. To see who holds it, run <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code>; <b>Services → Diagnostics</b> only sees processes running as your own user. If it is the system copy, stop it:</p>
-    <pre><code>sudo launchctl unload -w /System/Library/LaunchDaemons/org.apache.httpd.plist</code></pre>
-    <h3 class="sub-h">A new domain is not being served</h3>
-    <p class="para">If the browser cannot find the address at all, its <code>/etc/hosts</code> entry may be missing: <b>Services → Diagnostics</b> lists such domains. Disabling the domain and enabling it again adds the entry; that also regenerates its vhost file and stops its running app.</p>
-    <p class="para">If a domain seems invisible to the web server, restart that service from the Services tab — and if it keeps happening on a current build, please open an issue with the domain's platform and web server, because that is a bug rather than something you should have to work around.</p>
-    <h3 class="sub-h">The browser still complains about the certificate</h3>
-    <p class="para">Check the wizard finished the mkcert step; the CA has to be trusted in your login keychain, not just generated. <b>Services → Diagnostics</b> shows whether it is. The <a href="{{UP}}guides/local-https/">local HTTPS guide</a> explains what to look for and why <code>.local</code> can fail even when everything else is correct.</p>
+
+    <h3 class="sub-h" id="cannot-verify">"Apple could not verify BRAMPP is free of malware"</h3>
+    <p class="para"><b>Cause:</b> The file is older than release 1.2 of 8 August 2026, the first one that Apple notarized, or it was damaged or changed on the way.</p>
+    <p class="para"><b>Fix:</b> Delete the copy in the Applications folder and download the DMG again from the <a href="https://github.com/macitkaraca/brampp/releases/latest">latest release</a>. If the message comes back, the <code>spctl</code> command under <a href="#signature">Check the signature</a> shows the reason.</p>
+
+    <h3 class="sub-h" id="homebrew-missing">The wizard says that Homebrew is not installed</h3>
+    <p class="para"><b>Cause:</b> There is no <code>/opt/homebrew/bin/brew</code> on this Mac. Homebrew's installer asks for the administrator password in Terminal, so BRAMPP does not run it in the background.</p>
+    <p class="para"><b>Fix:</b> Press Install next to Homebrew. Terminal opens with the official script; enter your password there and wait until it has finished. Then return to BRAMPP and press Re-check. You can also run the script yourself:</p>
+    <pre><code>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</code></pre>
+
+    <h3 class="sub-h" id="port-in-use">Apache or Nginx does not start because the port is in use</h3>
+    <p class="para"><b>Cause:</b> Another program listens on port 80, 443, 8080 or 8443, for example another local server or a container. A window gives the port and the name of the program. BRAMPP can see the name only if the program runs under your user account. For programs that run as root, such as the Apache that comes with macOS, this command shows it:</p>
+    <pre><code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code></pre>
+    <p class="para"><b>Fix:</b> Quit that program. The Apache of macOS is off by default; if it is running, this command stops it and keeps it off:</p>
+    <pre><code>sudo /usr/sbin/apachectl stop</code></pre>
+    <p class="para">If you need the other program, give Apache another port: press the gear button in the Apache row on the Services tab, change HTTP Port or HTTPS Port and press Save &amp; Restart. Nginx has the same button. If the two servers want the same port, check both there. Homebrew installs both with port 8080; in BRAMPP, Apache uses 80 and 443, and Nginx uses 8080 and 8443.</p>
+
+    <h3 class="sub-h" id="config-error">Apache or Nginx is not restarted, and a window names a line in a file</h3>
+    <p class="para"><b>Cause:</b> The configuration contains a mistake, usually in a file that was edited by hand. BRAMPP checks the configuration before a restart and leaves the running server alone, so your sites stay up.</p>
+    <p class="para"><b>Fix:</b> Correct the line that the window names, then restart the server. These commands check the files in Terminal without touching the server:</p>
+    <pre><code>/opt/homebrew/bin/apachectl configtest
+/opt/homebrew/bin/nginx -t</code></pre>
+
+    <h3 class="sub-h" id="password">macOS asks for the administrator password when I create a domain</h3>
+    <p class="para"><b>Cause:</b> The name of the domain is written to <code>/etc/hosts</code>, so that it leads to your own Mac. Only an administrator may change this file. The password window comes from macOS. BRAMPP does not see the password and leaves no helper with administrator rights running.</p>
+    <p class="para"><b>Fix:</b> Enter the password. If you cancel the prompt three times, BRAMPP asks how to go on: <b>Skip and continue</b> creates the domain without the entry, <b>Cancel</b> creates nothing. Without the entry, the domain does not open in the browser.</p>
+
+    <h3 class="sub-h" id="domain-not-found">The browser cannot find the new domain</h3>
+    <p class="para"><b>Cause:</b> The lines for the domain are missing in <code>/etc/hosts</code>, for example because the password prompt was cancelled. <b>Services → Diagnostics</b> lists such domains.</p>
+    <p class="para"><b>Fix:</b> Add both lines in Terminal, with the name of your domain:</p>
+    <pre><code>printf '127.0.0.1\tmyproject.test\n::1\tmyproject.test\n' | sudo tee -a /etc/hosts</code></pre>
+    <p class="para">Or right-click the domain in BRAMPP, choose Disable and then Enable. BRAMPP then writes the missing lines of all enabled domains at once. It also writes the server configuration of this domain again, stops its app and closes its share, so use the command if you edited that configuration by hand.</p>
+
+    <h3 class="sub-h" id="wrong-page">The address opens another page</h3>
+    <p class="para"><b>Cause:</b> The web server has not loaded the file of this domain, so it answers with its default page or another site.</p>
+    <p class="para"><b>Fix:</b> Restart the web server of the domain on the Services tab. If this happens again with the current release, please <a href="https://github.com/macitkaraca/brampp/issues">report it</a> with the platform and the web server of the domain.</p>
+
+    <h3 class="sub-h" id="certificate-warning">The browser warns about the certificate</h3>
+    <p class="para"><b>Cause:</b> The browser does not trust the certificate authority on your Mac. The mkcert step of the wizard was skipped, or the browser was already open when the authority was added.</p>
+    <p class="para"><b>Fix:</b> Open Settings → SSL. If it does not say "Trusted by the system", press Install next to Install Certificate Authority. Then quit the browser completely and open it again. If the domain was created without a certificate, switch on SSL (HTTPS) in its settings and save. The guide <a href="{{UP}}guides/local-https/">HTTPS on localhost</a> explains the messages of the browsers.</p>
+
+    <h3 class="sub-h" id="answers-503">The site answers 502 or 503</h3>
+    <p class="para"><b>Cause:</b> The web server is running, but the program behind it is not. For a PHP site that is PHP-FPM, for Node.js, Python and .NET it is your app.</p>
+    <p class="para"><b>Fix:</b> For a PHP site, start its PHP version on the Services tab. For an app, press ▶ in the domain's row. If the app stops again, open its log from the same row; the reason is usually in the last lines.</p>
+
+    <h3 class="sub-h" id="mcp-missing">Claude or Codex does not see BRAMPP</h3>
+    <p class="para"><b>Cause:</b> The MCP server is switched off, the client uses another port, or the client has not connected again since the last change.</p>
+    <p class="para"><b>Fix:</b> Switch on Settings → MCP → Enable MCP server and keep BRAMPP open. This command prints <code>405</code> if the server answers:</p>
+    <pre><code>curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/mcp</code></pre>
+    <p class="para">Then restart the client. Claude Desktop must be quit completely and needs Node.js. If only some tools are missing, look at the permissions: an area with No access hides its tools. The MCP page describes <a href="{{UP}}mcp/#trouble">what to check when the tools do not appear</a>.</p>
   </div>
 </section>
 
 <div class="nextprev">
-  <a href="{{UP}}features/"><small>Next</small><b>What BRAMPP manages →</b></a>
-  <a href="{{UP}}guides/"><small>Also</small><b>Guides →</b></a>
+  <a href="{{UP}}features/"><small>Details</small><b>What BRAMPP manages</b></a>
+  <a href="{{UP}}guides/"><small>With the commands</small><b>Guides for local development</b></a>
 </div>

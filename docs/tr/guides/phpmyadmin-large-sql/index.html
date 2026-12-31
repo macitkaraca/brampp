@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>phpMyAdmin&#x27;de büyük SQL dosyası yükleme (Mac)</title>
+<meta name="description" content="phpMyAdmin&#x27;de “dosya çok büyük”, 413 ve 504 hatalarının nedeni, sınırı Homebrew&#x27;da yalnızca phpMyAdmin için yükseltme ve Terminal&#x27;den içe aktarma.">
+<link rel="canonical" href="https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-large-sql/">
+<link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/guides/phpmyadmin-large-sql/">
+<link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-large-sql/">
+<link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/guides/phpmyadmin-large-sql/">
+<link rel="icon" type="image/png" href="../../../assets/icon-256.png">
+<link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="phpMyAdmin&#x27;de büyük SQL dosyası yükleme (Mac)">
+<meta property="og:description" content="phpMyAdmin&#x27;de “dosya çok büyük”, 413 ve 504 hatalarının nedeni, sınırı Homebrew&#x27;da yalnızca phpMyAdmin için yükseltme ve Terminal&#x27;den içe aktarma.">
+<meta property="og:url" content="https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-large-sql/">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-tr.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"phpMyAdmin'de büyük SQL dosyası yükleme (Mac)","description":"phpMyAdmin'de “dosya çok büyük”, 413 ve 504 hatalarının nedeni, sınırı Homebrew'da yalnızca phpMyAdmin için yükseltme ve Terminal'den içe aktarma.","inLanguage":"tr","datePublished":"2026-12-31","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-large-sql/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"Rehberler","item":"https://macitkaraca.github.io/brampp/tr/guides/"},{"@type":"ListItem","position":3,"name":"phpMyAdmin'de büyük SQL dosyası yükleme (Mac)","item":"https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-large-sql/"}]}</script>
+<style>
+:root{
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+body{
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
+}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
+}
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
+}
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
+}
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
+}
+.btn{
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
+}
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
+.btn-primary{
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
+}
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
+}
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
+}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
+}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
+}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
+}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
+}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
+.guide p{margin:0 0 17px}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
+.guide li{margin:7px 0}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../../../tr/"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
+  <div class="navlinks" id="sitenav"><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/guides/" aria-current="true">Rehberler</a><a href="../../../tr/changelog/">Değişiklikler</a><a href="../../../tr/#faq">SSS</a></div>
+  <div class="barcta">
+    <div class="langs"><a href="../../../guides/phpmyadmin-large-sql/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/phpmyadmin-large-sql/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">İndir</a>
+  </div>
+</nav>
+<main id="main">
+<div class="pagehead">
+<p class="crumb"><a href="../../../tr/">BRAMPP</a> → <a href="../../../tr/guides/">Rehberler</a></p>
+<h1>Mac'te phpMyAdmin ile büyük SQL dosyası yükleme (Homebrew)</h1>
+<p class="lede">Homebrew'un PHP'si en çok 2 MB'lık dosya alır, Nginx ise 1 MB'ı geçen isteği 413 hatasıyla durdurur. Web sunucusu uzun bir içe aktarmayı yalnızca 60 saniye bekler, phpMyAdmin de beş dakikada durdurur. Sınırları yalnızca phpMyAdmin için yükseltmek üzere PHP'nin <code>conf.d</code> klasöründeki bir dosyaya <code>[PATH=/opt/homebrew/share/phpmyadmin]</code> bölümü yazın, sonra PHP-FPM'i yeniden başlatın; Nginx'te <code>client_max_body_size</code> da gerekir. Terminal'deki <code>mariadb magaza &lt; magaza.sql</code> komutu bu sınırların hiçbirine takılmaz.</p>
+<p class="meta">Denendi: Homebrew'dan phpMyAdmin 5.2.3, PHP 8.5.14, Nginx 1.31.11, Apache 2.4.72 ve MariaDB 13.1.2; macOS 27.2.1 yüklü Apple Silicon bir Mac'te. <code>[PATH=]</code> bölümü PHP 8.3.38, 8.4.29 ve 8.6.1 ile de denendi.</p>
+  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2026-12-31">Son güncelleme: 31 Aralık 2026</time></p>
+</div>
+<div class="guide">
+<h2>Dosya çok büyük, 413, 504: iletilerin anlamı</h2>
+<p>Büyük bir dosya birkaç sınıra takılır. Her birinin belirtisi farklıdır:</p>
+<div class="tscroll"><table role="table">
+<thead><tr role="row"><th role="columnheader" scope="col">Ne görüyorsunuz</th><th role="columnheader" scope="col">Sınır ve varsayılan değeri</th><th role="columnheader" scope="col">Nerede değiştirilir</th></tr></thead>
+<tbody>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">“İçe aktarmak için veri alınmadı. Ya gönderilen dosya adı yok ya da dosya boyutu PHP yapılandırmanız tarafından izin verilen en fazla boyutu aştı.” İngilizcesi: “No data was received to import”</td><td role="cell" data-label="Sınır ve varsayılan değeri">PHP: <code>upload_max_filesize</code>, 2M</td><td role="cell" data-label="Nerede değiştirilir"><code>[PATH=]</code> bölümü ya da <code>php.ini</code></td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">“Muhtemelen çok büyük dosya göndermeyi denediniz.” İngilizcesi: “You probably tried to upload a file that is too large”. Nginx'te boş bir sayfa ya da hiç bitmeyen “Lütfen sabırlı olun, dosya gönderilmekte”</td><td role="cell" data-label="Sınır ve varsayılan değeri">PHP: <code>post_max_size</code>, 8M</td><td role="cell" data-label="Nerede değiştirilir"><code>[PATH=]</code> bölümü ya da <code>php.ini</code></td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">“413 Request Entity Too Large”</td><td role="cell" data-label="Sınır ve varsayılan değeri">Nginx: <code>client_max_body_size</code>, 1&nbsp;MB</td><td role="cell" data-label="Nerede değiştirilir">Nginx yapılandırması</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">60 saniye sonra Nginx'te “504 Gateway Time-out” ya da “An error occurred.”, Apache'de “Gateway Timeout”</td><td role="cell" data-label="Sınır ve varsayılan değeri">Nginx: <code>fastcgi_read_timeout</code>, 60 saniye. Apache: <code>ProxyTimeout</code>, 60 saniye</td><td role="cell" data-label="Nerede değiştirilir">Web sunucusunun yapılandırması</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">Beş dakika sonra “Betik zaman aşımı geçti” (“Script timeout passed”) ya da “Maximum execution time of 300 seconds exceeded”. Tek bir SQL komutu bu kadar sürerse Nginx'te 502 ya da “An error occurred.”, Apache'de 503</td><td role="cell" data-label="Sınır ve varsayılan değeri">phpMyAdmin: <code>$cfg['ExecTimeLimit']</code>, 300 saniye</td><td role="cell" data-label="Nerede değiştirilir"><code>[PATH=]</code> bölümü ya da <code>phpmyadmin.config.inc.php</code></td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">“#1153 - Got a packet bigger than 'max_allowed_packet' bytes” ya da “#2006 - MySQL server has gone away”</td><td role="cell" data-label="Sınır ve varsayılan değeri">MariaDB: <code>max_allowed_packet</code>, komut başına 16M</td><td role="cell" data-label="Nerede değiştirilir">MariaDB'de, <code>SET GLOBAL</code> ile (aşağıda)</td></tr>
+</tbody>
+</table></div>
+<p>“An error occurred.”, Homebrew'un <code>nginx.conf</code> dosyasının 502 ve 504 yerine gösterdiği sayfadır. Bu sayfa yoksa “404 Not Found” görürsünüz. Asıl neden Nginx'in hata günlüğünde, <code>/opt/homebrew/var/log/nginx/error.log</code> dosyasında yazar. 60 saniyelik sınırda “upstream timed out” satırını, tablodaki ikinci durumda “POST Content-Length of … bytes exceeds the limit of 8388608 bytes” satırını arayın.</p>
+<p>PHP'nin 128M olan <code>memory_limit</code> değeri varsayılan ayarlarda engel olmaz. phpMyAdmin içe aktarırken bu sınırı kendisi kaldırır (<code>$cfg['MemoryLimit']</code>).</p>
+<p>Dosya sınırı az farkla geçiyorsa <code>gzip -k magaza.sql</code> ile sıkıştırın ve <code>magaza.sql.gz</code> dosyasını yükleyin. Yalnızca sıkıştırılmış boyut sayılır. 3,1 MB'lık bir deneme dosyası 1,4 MB'a indi ve PHP'nin 2 MB sınırından geçti. Nginx'te sıkıştırılmış dosya 1 MB'tan küçük olmalıdır.</p>
+
+<h2>phpMyAdmin'in kullandığı php.ini dosyasını bulma</h2>
+<p>Homebrew her PHP sürümü için ayrı bir klasör tutar, örneğin <code>/opt/homebrew/etc/php/8.5/</code>. İçinde <code>php.ini</code> dosyası ve ek <code>.ini</code> dosyaları için <code>conf.d</code> klasörü vardır. Homebrew sizde başka bir klasördeyse bu yolların başını <code>brew --prefix</code> komutu yazar.</p>
+<p>phpMyAdmin'in hangi PHP sürümünü kullandığı ana sayfasında yazar. “Web sunucusu” başlığının altında “PHP sürümü: 8.5.14” gibi bir satır arayın. Başka bir sürüm görüyorsanız bu sayfadaki yollarda ve komutlarda 8.5 yerine onun numarasını yazın. En yeni sürümün (şu anda 8.6) Homebrew'daki paketi <code>php</code> adını taşır. Klasörünün adı <code>8.6</code>'dır, komutlarda ise <code>php@8.5</code> yerine <code>php</code> yazılır.</p>
+<p><code>php --ini</code> komutu sizi yanıltabilir. Bu komut Terminal'deki <code>php</code> komutunu anlatır, o da <a href="../../../tr/guides/php-versions/">başka bir sürüm</a> olabilir. PHP-FPM'e, yani web sunucusu için PHP'yi çalıştıran servise sorun:</p>
+<pre><code>$ /opt/homebrew/opt/php@8.5/sbin/php-fpm -i | grep "Loaded Configuration File"
+Loaded Configuration File =&gt; /opt/homebrew/etc/php/8.5/php.ini</code></pre>
+<p>PHP-FPM bu dosyaları yalnızca başlarken okur. Her değişiklikten sonra <code>brew services restart php@8.5</code> komutunu çalıştırın.</p>
+
+<h2>Yükleme sınırını yalnızca phpMyAdmin için yükseltme</h2>
+<p><code>php.ini</code> içindeki bir değişiklik o PHP sürümünü kullanan bütün siteleri etkiler. PHP, ayarları <a href="https://www.php.net/manual/tr/ini.sections.php"><code>[PATH=]</code> bölümüyle</a> tek bir klasöre de bağlayabilir. <code>/opt/homebrew/etc/php/8.5/conf.d/phpmyadmin.ini</code> dosyasını oluşturun:</p>
+<pre><code>[PATH=/opt/homebrew/share/phpmyadmin]
+upload_max_filesize = 2048M
+post_max_size = 2064M
+memory_limit = 2048M
+max_execution_time = 3600</code></pre>
+<p>PHP-FPM'i yeniden başlatın ve İçe aktar sekmesini açın. Dosya alanının yanındaki “(En fazla: 2,048KiB)” yazısı “(En fazla: 2,048MiB)” olur. Denemede aynı PHP-FPM'i kullanan başka bir site 2M ve 8M sınırlarını korudu.</p>
+<p>Çalışıp çalışmayacağını üç ayrıntı belirler:</p>
+<ul>
+<li><b>Yol.</b> PHP, web sunucusundan gelen yolun yazılışına bakar. Apache'deki <code>Alias</code> ve Nginx'te yaygın kullanılan bloklar <code>/opt/homebrew/share/phpmyadmin</code> yolunu gönderir. Bu yol aslında bir sembolik bağlantıdır, yani başka bir klasörü gösterir. İçe aktar sekmesindeki yazı değişmediyse sunucunuz gerçek klasörü gönderiyor olabilir, örneğin Nginx ayarında <code>$realpath_root</code> geçtiği için. O durumda <code>readlink -f /opt/homebrew/share/phpmyadmin</code> komutunun verdiği yolu yazın. İçinde sürüm numarası olduğu için bu yol her phpMyAdmin güncellemesinde değişir.</li>
+<li><b>İki boyut.</b> <code>post_max_size</code> bütün formu kapsar, bu yüzden <a href="https://docs.phpmyadmin.net/tr/latest/faq.html#faq1-16"><code>upload_max_filesize</code> değerinden büyük</a> olmalıdır.</li>
+<li><b>Bellek.</b> <code>memory_limit</code> değerini yüksek tutun ya da bu satırı yazmayın. Bir betik <code>[PATH=]</code> bölümündeki değerleri değiştiremez, bu yüzden phpMyAdmin bu sınırı artık kendisi kaldıramaz. Bölümde 128M varken 14 MB'lık tek bir SQL komutu başarısız oldu. Sayfa yine “İçe aktarma başarılı olarak tamamlandı” dedi, ama tablo boştu.</li>
+</ul>
+<h3>Apache, PHP'yi modül olarak yüklüyorsa</h3>
+<p><code>[PATH=]</code> bölümleri yalnızca PHP-FPM ile çalışır, Apache'nin PHP modülü onları dikkate almaz. Ana sayfadaki sunucu satırında PHP de yazıyorsa, örneğin “Apache/2.4.72 (Unix) PHP/8.5.14”, modülü kullanıyorsunuz. Sınırları phpMyAdmin'in Apache bloğuna yazın, sonra <code>brew services restart httpd</code> komutunu çalıştırın:</p>
+<pre><code>&lt;Directory /opt/homebrew/share/phpmyadmin/&gt;
+    php_admin_value upload_max_filesize 2048M
+    php_admin_value post_max_size 2064M
+    php_admin_value memory_limit 2048M
+    php_admin_value max_execution_time 3600
+    LimitRequestBody 0
+&lt;/Directory&gt;</code></pre>
+<p>Son satır, Apache'nin istek başına 1 GB olan <a href="https://httpd.apache.org/docs/2.4/tr/mod/core.html#limitrequestbody">kendi sınırını</a> kaldırır. O satır olmadan 1,15 GB'lık bir deneme dosyası “Request Entity Too Large” hatasıyla geri döndü.</p>
+
+<h2>Nginx: 413 Request Entity Too Large ve 504 Gateway Time-out</h2>
+<p>Nginx için iki satır daha gerekir. <code>.php</code> dosyalarının bloğu phpMyAdmin'in <code>location</code> bloğunun içindeyse satırları o <code>location</code> bloğuna yazın. Değilse <code>server</code> bloğuna yazın.</p>
+<pre><code>client_max_body_size 2064m;
+fastcgi_read_timeout 3600s;</code></pre>
+<p><code>nginx -t</code> ile denetleyin, sonra <code>brew services restart nginx</code> komutunu çalıştırın. İlk satır <a href="https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size">en büyük isteği</a>, ikincisi Nginx'in PHP'yi ne kadar bekleyeceğini belirler.</p>
+<p>PHP-FPM kullanan Apache'de yükseltilecek bir boyut sınırı yoktur, ama Apache de yalnızca 60 saniye bekler. <code>httpd.conf</code> dosyasına <a href="https://httpd.apache.org/docs/2.4/mod/mod_proxy.html#proxytimeout"><code>ProxyTimeout 3600</code></a> satırını ekleyin, sonra <code>brew services restart httpd</code> komutunu çalıştırın.</p>
+<div class="callout"><p><b>504'ten sonra içe aktarma sürer.</b> Web sunucusu beklemeyi bırakmıştır, ama PHP kalan komutları arka planda çalıştırır. Sürüp sürmediğini görmek için SQL sekmesine <code>SHOW PROCESSLIST</code> yazın. Dosyayı yeniden yüklemeden önce bitmesini bekleyin.</p></div>
+
+<h2>İçe aktarma beş dakikada kesiliyor</h2>
+<p>phpMyAdmin her içe aktarma için kendi sınırını koyar: <a href="https://docs.phpmyadmin.net/tr/latest/config.html#cfg_ExecTimeLimit"><code>$cfg['ExecTimeLimit']</code></a>, 300 saniye. <code>php.ini</code> içindeki <code>max_execution_time</code> değerini yükseltmek işe yaramaz, çünkü phpMyAdmin onun yerine kendi değerini koyar. Şu iki yoldan biri sorunu çözer:</p>
+<ul>
+<li>Yukarıdaki <code>[PATH=]</code> bölümü. phpMyAdmin oradaki değerleri değiştiremez. Denemede 400 saniyelik bir içe aktarma tamamlandı.</li>
+<li><code>/opt/homebrew/etc/phpmyadmin.config.inc.php</code> dosyasında <code>$cfg['ExecTimeLimit'] = 0;</code> satırı. Sınırı kaldırır, yeniden başlatma gerektirmez.</li>
+</ul>
+<p>phpMyAdmin “aynı dosyayı yeniden gönderin” diyorsa iletideki bağlantıya tıklayıp aynı dosyayı yeniden seçin. İçe aktarma kaldığı yerden sürer. Denemede eksik ya da çift kayıt çıkmadı.</p>
+
+<h2>Büyük SQL dosyasını tarayıcı olmadan içe aktarma</h2>
+<p><code>mariadb</code> istemcisi dosyayı doğrudan okur, web sunucusu ve PHP kullanmaz. Terminal'de dosyanın bulunduğu klasöre geçin (örneğin <code>cd ~/Downloads</code>) ve şu komutları çalıştırın:</p>
+<pre><code>mariadb -e "CREATE DATABASE IF NOT EXISTS magaza CHARACTER SET utf8mb4"
+mariadb magaza &lt; magaza.sql</code></pre>
+<p>Dosya sıkıştırılmışsa ikinci komutun yerine şunu yazın:</p>
+<pre><code>gunzip -c magaza.sql.gz | mariadb magaza</code></pre>
+<p>Bu komutlar macOS hesabınızla bağlanır. Homebrew'un MariaDB'sinde bu hesabın bütün yetkileri vardır. root ile bağlanmak için <code>mariadb -u root -p magaza &lt; magaza.sql</code> yazın; root'un parolası yoksa <code>-p</code> gerekmez. Yeni kurulan MariaDB, root'u <a href="../../../tr/guides/phpmyadmin-mac/">1698 hatasıyla</a> reddeder.</p>
+<p>İçe aktarma başarılıysa istemci hiçbir şey yazmaz. İlk hatada durur; önce hatalı komutu, altına da satır numarasıyla birlikte hatayı yazar. Bu yolu birkaç yüz MB'lık dosyalarda ve sık yinelediğiniz içe aktarmalarda kullanın. Altı milyon kayıtlı 1,1 GB'lık bir dosyayı içe aktarmak iki denemede bu yolla 3 dakikadan biraz kısa, phpMyAdmin'de yaklaşık 4 ile 5 dakika sürdü.</p>
+<p>Bir sınır burada da geçerlidir: <code>max_allowed_packet</code>. Bir SQL komutu bundan büyükse istemci “Server has gone away” yazar. Şu komut, MariaDB yeniden başlayana kadar sınırı yükseltir; bu phpMyAdmin için de geçerlidir:</p>
+<pre><code>mariadb -e "SET GLOBAL max_allowed_packet = 64 * 1024 * 1024"</code></pre>
+<div class="callout"><p><b>Dosya başkasından geldiyse <code>mariadb --binary-mode magaza &lt; magaza.sql</code> yazın.</b> Bu seçenek olmadan dosya, örneğin <code>\!</code> ile başlayan bir satırla, Mac'inizde kabuk komutu çalıştırabilir.</p></div>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p><a href="../../../tr/">BRAMPP</a>, 2.10 sürümünden beri <code>[PATH=]</code> bölümünü kendisi yazıyor; hem phpMyAdmin hem de benzer bir araç olan Adminer için. Dosya, <code>conf.d</code> klasöründeki <code>brampp.ini</code>. İçinde dosya başına 2048M, istek başına 2064M ve 3600 saniye yazılı. Adminer dosyanın tamamını belleğe aldığı için pratikte yaklaşık 1 GB'ta durur. <code>php.ini</code> ve siteleriniz kendi değerlerini koruyor. BRAMPP, hazırladığı <code>nginx.conf</code> dosyasına <code>client_max_body_size 0</code> (sınırsız) ve <code>fastcgi_read_timeout 3600s</code> satırlarını da ekliyor; ikisinden biri zaten varsa dosyaya dokunmuyor. Apache için <code>ProxyTimeout 3600</code> yazıyor. Veritabanı sekmesindeki “Geri Yükle…”, <code>.sql</code> dosyasını <code>--binary-mode</code> ile MariaDB'nin komut satırı istemcisine veriyor; araya tarayıcı girmiyor.</p>
+<a class="backlink" href="../../../tr/guides/">← Bütün rehberler</a>
+</div>
+</main>
+<footer class="sitefoot">
+  <div class="wrap footgrid">
+    <div><h2>Sayfalar</h2><a href="../../../tr/">Ana sayfa</a><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/changelog/">Değişiklikler</a></div>
+    <div><h2>Rehberler</h2><a href="../../../tr/guides/">Bütün rehberler</a><a href="../../../tr/guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL</a><a href="../../../tr/guides/php-versions/">Birden çok PHP sürümü</a><a href="../../../tr/guides/phpmyadmin-mac/">phpMyAdmin kurulumu</a><a href="../../../tr/guides/local-site-on-phone/">Yerel site telefonda</a><a href="../../../tr/guides/local-https/">Yerel HTTPS</a><a href="../../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a><a href="../../../tr/guides/mcp-local-dev/">MySQL için MCP</a></div>
+    <div><h2>Proje</h2><a href="https://github.com/macitkaraca/brampp">Depo</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a><a href="https://github.com/macitkaraca/brampp/issues">Sorun bildir</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a></div>
+    <div><h2>Dil</h2><div class="langs"><a href="../../../guides/phpmyadmin-large-sql/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/phpmyadmin-large-sql/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div></div>
+  </div>
+  <div class="wrap footbase">
+    <p><a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> tarafından <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> bünyesinde geliştirildi · MIT © 2023–2026 Karaca Teknoloji</p>
+    <p>"bremp" diye okunur.</p>
+  </div>
+</footer>
+<script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
+(function () {
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
+  });
+})();
+</script>
+</body>
+</html>

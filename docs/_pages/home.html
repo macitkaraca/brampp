@@ -1,0 +1,402 @@
+<!-- Ana sayfanın tek kaynağı. İki dil yan yana durur: çift süslü parantez içinde önce Türkçe, iki dikey çizgiden sonra İngilizce.
+     Pencerelerdeki metinler uygulamanın kendi etiketleridir (macos/BRAMPP/Core/Localization.swift); uygulamada değişen burada da değişmeli.
+     data-in / data-out / data-on / data-type: sahnenin kaçıncı adımında belirir, kaybolur, açılır, yazılır (home.js).
+     JavaScript yoksa her sahne son hâliyle durur. -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-top">
+      <h1><span class="kicker">{{Mac için ücretsiz XAMPP ve MAMP alternatifi||A free XAMPP and MAMP alternative for Mac}}</span> {{Mac'inizdeki yerel sunucular tek pencerede||Your Mac's local servers in one window}}</h1>
+      <div class="hero-side">
+        <p>{{Servisleri açıp kapatın, projenize HTTPS'li bir <code>.test</code> adresi verin, istediğinizde siteyi müşterinize gösterin. Sunucular Homebrew'dan gelir, uygulama ücretsizdir.||Switch services on and off, give your project a <code>.test</code> address with HTTPS, and show the site to a client when you want. The servers come from Homebrew, and the app is free.}}</p>
+        <div class="cta" id="heroCta">
+          <a class="btn btn-primary" href="https://github.com/macitkaraca/brampp/releases/latest"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m-4.5-4L10 13.5 14.5 9M4 17h12"/></svg>{{BRAMPP'i indir||Download BRAMPP}}</a>
+          <a class="btn btn-ghost" href="https://github.com/macitkaraca/brampp">{{Kaynak kodu GitHub'da||Source on GitHub}}</a>
+        </div>
+        <p class="facts">{{macOS 14 ve üstü · Apple Silicon · Apple noter onaylı · MIT lisansı||macOS 14 or later · Apple Silicon · Notarized by Apple · MIT license}}</p>
+      </div>
+    </div>
+
+    <div class="bench" data-state="ok">
+      <div class="rack" role="group" aria-label="{{Örnek servisler: açıp kapatın||Sample services: switch them on and off}}">
+        <button class="unit" type="button" aria-pressed="true" data-unit="apache"><span class="vents" aria-hidden="true"></span><span class="unit-n">Apache <small>{{isteği karşılar||answers the request}}</small></span><span class="unit-p">:443</span><i class="led" aria-hidden="true"></i></button>
+        <button class="unit" type="button" aria-pressed="true" data-unit="php"><span class="vents" aria-hidden="true"></span><span class="unit-n">PHP 8.5 <small>{{sayfayı hazırlar||builds the page}}</small></span><span class="unit-p">:9085</span><i class="led" aria-hidden="true"></i></button>
+        <button class="unit" type="button" aria-pressed="true" data-unit="db"><span class="vents" aria-hidden="true"></span><span class="unit-n">MariaDB <small>{{verileri tutar||keeps the data}}</small></span><span class="unit-p">:3306</span><i class="led" aria-hidden="true"></i></button>
+      </div>
+      <svg class="wires" viewBox="0 0 80 280" preserveAspectRatio="none" aria-hidden="true">
+        <g class="wire on" data-wire="apache"><path d="M0 42C46 42 30 140 80 140"/><path class="pulse" pathLength="100" d="M0 42C46 42 30 140 80 140"/></g>
+        <g class="wire on" data-wire="php"><path d="M0 140C26 152 52 130 80 140"/><path class="pulse" pathLength="100" d="M0 140C26 152 52 130 80 140"/></g>
+        <g class="wire on" data-wire="db"><path d="M0 238C46 238 30 140 80 140"/><path class="pulse" pathLength="100" d="M0 238C46 238 30 140 80 140"/></g>
+      </svg>
+      <svg class="wire-v" viewBox="0 0 24 44" aria-hidden="true"><g class="wire on" data-wire="all"><path d="M12 0c6 8 7 14 0 21S6 34 12 44"/><path class="pulse" pathLength="100" d="M12 0c6 8 7 14 0 21S6 34 12 44"/></g></svg>
+      <div class="win browser">
+        <div class="win-bar"><i></i><i></i><i></i><span class="addr"><svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 7V5.2a3.4 3.4 0 0 1 6.8 0V7" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/></svg>{{magaza.test||shop.test}}</span></div>
+        <div class="screens" role="status">
+          <div class="screen shop" data-for="ok">
+            <p class="shop-h">{{Mağaza||The Shop}}</p>
+            <ul>
+              <li><svg viewBox="0 0 60 44" aria-hidden="true"><path d="M17 12h22v14a9 9 0 0 1-9 9h-4a9 9 0 0 1-9-9zM39 16h4a5 5 0 0 1 0 10h-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg><b>{{Kupa||Mug}}</b> <span>{{240 TL||$12}}</span></li>
+              <li><svg viewBox="0 0 60 44" aria-hidden="true"><path d="M20 24 25 8h10l5 16zM30 24v11M22 37h16" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>{{Lamba||Lamp}}</b> <span>{{890 TL||$39}}</span></li>
+              <li><svg viewBox="0 0 60 44" aria-hidden="true"><path d="M18 8h22a3 3 0 0 1 3 3v25H21a3 3 0 0 1-3-3zM18 32a3 3 0 0 1 3-3h22M26 16h9" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg><b>{{Defter||Notebook}}</b> <span>{{120 TL||$6}}</span></li>
+            </ul>
+          </div>
+          <div class="screen fail" data-for="apache" hidden><b>{{Sunucuya bağlanılamadı||Can't connect to the server}}</b><p>{{Apache durdu. İsteği karşılayacak bir sunucu yok.||Apache is stopped. Nothing answers the request.}}</p></div>
+          <div class="screen fail" data-for="php" hidden><b>503 Service Unavailable</b><p>{{Apache açık, ama sayfayı hazırlayan PHP durdu.||Apache is up, but PHP, which builds the page, is stopped.}}</p></div>
+          <div class="screen fail" data-for="db" hidden><b class="mono">SQLSTATE[HY000] [2002] Connection refused</b><p>{{PHP açık, ama ürünleri okuyacağı veritabanı durdu.||PHP is up, but the database it reads the products from is stopped.}}</p></div>
+        </div>
+      </div>
+    </div>
+    <p class="bench-note">{{Bir servise basıp durdurun, sitenin nasıl etkilendiğini görün.||Press a service to stop it and see how the site reacts.}}</p>
+  </div>
+</section>
+
+<section class="part what" id="what">
+  <div class="wrap what-in">
+    <div>
+      <h2>{{BRAMPP nedir?||What is BRAMPP?}}</h2>
+      <p class="lede">{{BRAMPP, Mac'te web sitesi geliştirenler için ücretsiz ve açık kaynak bir yerel sunucu uygulamasıdır. Apache, Nginx, PHP, MariaDB, PostgreSQL ve Redis'i Homebrew üzerinden kurar, başlatır ve günceller; her projeye HTTPS'li bir <code>.test</code> adresi verir. XAMPP ve MAMP ile yapılan işi yapar, bunun için Mac'inizdeki Homebrew kurulumunu kullanır.||BRAMPP is a free, open-source local server app for people who build websites on a Mac. It installs, starts and upgrades Apache, Nginx, PHP, MariaDB, PostgreSQL and Redis through Homebrew, and gives each project a <code>.test</code> address with HTTPS. It does the job of XAMPP or MAMP with the Homebrew installation on your Mac.}}</p>
+      <div class="fit">
+        <div><h3>{{Kimlere uygun||Who it suits}}</h3>
+          <ul><li>{{PHP, WordPress, Laravel, Node.js, Python ya da .NET projelerini Mac'te geliştirenlere||People who develop PHP, WordPress, Laravel, Node.js, Python or .NET projects on a Mac}}</li><li>{{Homebrew'u zaten kullananlara||People who already use Homebrew}}</li><li>{{Projeleri ayrı PHP sürümleri isteyenlere||People whose projects need different PHP versions}}</li></ul></div>
+        <div class="fit-no"><h3>{{Kimlere uygun değil||Who it does not suit}}</h3>
+          <ul><li>{{Intel işlemcili Mac kullananlara||People with an Intel Mac}}</li><li>{{Homebrew kurmak istemeyenlere||People who do not want to install Homebrew}}</li><li>{{Canlı sunucu kurmak isteyenlere; BRAMPP yalnızca geliştirme içindir||People who need a production server; BRAMPP is for development only}}</li></ul></div>
+      </div>
+    </div>
+    <table class="spec">
+      <caption>BRAMPP {{VERSION}}</caption>
+      <tbody>
+        <tr><th scope="row">{{Fiyat||Price}}</th><td>{{Ücretsiz||Free}}</td></tr>
+        <tr><th scope="row">{{Lisans||License}}</th><td>{{MIT, açık kaynak||MIT, open source}}</td></tr>
+        <tr><th scope="row">{{Gereken||Needs}}</th><td>{{Apple Silicon Mac, macOS 14 ve üstü, Homebrew||Apple Silicon Mac, macOS 14 or later, Homebrew}}</td></tr>
+        <tr><th scope="row">{{Web sunucusu||Web server}}</th><td>{{Apache, Nginx ya da ikisi birlikte||Apache, Nginx or both at once}}</td></tr>
+        <tr><th scope="row">PHP</th><td>8.2, 8.3, 8.4, 8.5, 8.6</td></tr>
+        <tr><th scope="row">{{Veritabanı||Database}}</th><td>MariaDB, PostgreSQL, Redis, phpMyAdmin, Adminer</td></tr>
+        <tr><th scope="row">{{Öbür platformlar||Other platforms}}</th><td>Node.js, Python, ASP.NET Core</td></tr>
+        <tr><th scope="row">HTTPS</th><td>{{.test adreslerinde, mkcert ile||On .test addresses, with mkcert}}</td></tr>
+        <tr><th scope="row">{{Paylaşım||Sharing}}</th><td>{{Cloudflare tüneli, isteğe bağlı parola ve süre sınırıyla||Cloudflare tunnel, with an optional password and time limit}}</td></tr>
+        <tr><th scope="row">{{Yapay zekâ||AI}}</th><td>{{MCP sunucusu, 25 araç||MCP server, 25 tools}}</td></tr>
+        <tr><th scope="row">{{Arayüz||Interface}}</th><td>{{Türkçe, İngilizce||English, Turkish}}</td></tr>
+        <tr><th scope="row">{{Sürüm tarihi||Release date}}</th><td>{{RELEASED}}</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="part" id="services">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">{{Servisler||Services}}<i class="led" aria-hidden="true"></i></p>
+      <h2>{{Mac'inizdeki Homebrew servislerini kullanır||BRAMPP uses the Homebrew services on your Mac}}</h2>
+      <p>{{BRAMPP'in içinde Apache, PHP ya da MariaDB yoktur. Homebrew ile kurduklarınızı çalıştırır, eksik olanı Homebrew'dan kurar. Bu yüzden Terminal'de yaptığınız değişikliği uygulamada da görürsünüz.||BRAMPP contains no Apache, PHP or MariaDB. It runs the ones you installed with Homebrew and installs from Homebrew whatever is missing, so a change you make in Terminal shows up in the app too.}}</p>
+      <p>{{Menü çubuğundaki simgeden servisleri tek tek ya da topluca başlatıp durdurursunuz. Yeni sürüm çıktığında önce hangi paketlerin değişeceğini görür, sonra güncellersiniz.||The menu bar icon lets you start and stop services one at a time or all at once. When a newer version is out, you see which packages will change before you upgrade.}}</p>
+      <p class="more"><a href="{{UP}}features/">{{Özelliklerin tamamı||All features}}</a></p>
+    </div>
+    <figure class="demo">
+      <div class="scene s-svc" role="img" data-scene="500,2000,2900,3700" aria-label="{{Terminal'de brew services stop redis yazılıyor, BRAMPP'in menü çubuğu panelinde Redis'in durumu Durdu'ya dönüyor.||brew services stop redis is typed in Terminal, and Redis turns to Stopped in BRAMPP's menu bar panel.}}">
+        <div class="win term">
+          <div class="win-bar"><i></i><i></i><i></i><b>Terminal</b></div>
+          <div class="term-b"><p><em>%</em> <span data-type="1">brew services stop redis</span></p><p data-in="2">Stopping `redis`... (might take a while)</p><p data-in="3">==&gt; Successfully stopped `redis`</p></div>
+        </div>
+        <div class="mb">
+          <div class="mbar"><svg viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="M3 3h14v3.6H3zM3 8.2h14v3.6H3zM3 13.4h14V17H3z"/></svg><span>{{Per 14:20||Thu 14:20}}</span></div>
+          <div class="win panel">
+            <p class="panel-h"><b>BRAMPP</b><span class="swap"><span data-out="4"><em class="ok">{{5 çalışıyor||5 running}}</em></span><span data-in="4"><em class="ok">{{4 çalışıyor||4 running}}</em> · <em class="no">{{1 durdu||1 stopped}}</em></span></span></p>
+            <ul>
+              <li><i class="dot"></i><b>Apache</b><span class="ok">{{Çalışıyor||Running}}</span></li>
+              <li><i class="dot"></i><b>Nginx</b><span class="ok">{{Çalışıyor||Running}}</span></li>
+              <li><i class="dot"></i><b>PHP 8.5</b><span class="ok">{{Çalışıyor||Running}}</span></li>
+              <li><i class="dot"></i><b>MariaDB</b><span class="ok">{{Çalışıyor||Running}}</span></li>
+              <li class="off-row on" data-on="4"><i class="dot"></i><b>Redis</b><span class="swap"><span class="ok" data-out="4">{{Çalışıyor||Running}}</span><span class="no" data-in="4">{{Durdu||Stopped}}</span></span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="part wide" id="domains">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">{{Alan Adları||Domains}}<i class="led" aria-hidden="true"></i></p>
+      <h2>{{Sitenize HTTPS'li bir .test adresi verin||Give your site a .test address with HTTPS}}</h2>
+      <div class="cols">
+        <p>{{Yeni Alan Adı'na basın, bir ad yazın, platformu seçin. BRAMPP site klasörünü, sertifikayı, web sunucusu ayarını ve <code>/etc/hosts</code> satırlarını hazırlar.||Press New Domain, type a name and choose a platform. BRAMPP prepares the site folder, the certificate, the web server configuration and the <code>/etc/hosts</code> lines.}}</p>
+        <p>{{Sertifikayı Mac'inizin güvendiği yerel bir otorite (mkcert) imzalar, tarayıcı uyarı göstermez. <code>/etc/hosts</code> değişeceği için macOS bu adımda yönetici parolanızı sorar. <a href="{{UP}}guides/local-https/">macOS'te yerel HTTPS nasıl çalışır</a>||The certificate is signed by a local certificate authority that mkcert creates and your Mac trusts, so the browser shows no warning. Because <code>/etc/hosts</code> changes, macOS asks for your administrator password at this step. <a href="{{UP}}guides/local-https/">How local HTTPS works on macOS</a>}}</p>
+      </div>
+    </div>
+    <figure class="demo">
+      <div class="scene s-site" role="img" data-scene="600,1700,2400,3000,3700,4300,4900,5500,6300" aria-label="{{Yeni Alan Adı penceresine projem.test yazılıyor, PHP seçilip Oluştur'a basılıyor; konsolda adımlar akıyor ve tarayıcı siteyi HTTPS ile açıyor.||myproject.test is typed into the New Domain window, PHP is chosen and Create is pressed; the steps run in the console and the browser opens the site over HTTPS.}}">
+        <div class="win sheet">
+          <p class="sheet-h"><b>{{Yeni Alan Adı||New Domain}}</b><span>{{İptal||Cancel}}</span></p>
+          <p class="lab">{{Alan Adı||Domain}}</p>
+          <p class="field"><span data-type="1">{{projem.test||myproject.test}}</span></p>
+          <p class="lab">Platform</p>
+          <p class="chips"><span class="on" data-on="2">PHP</span><span>Node.js</span><span>Python</span><span>.NET Core</span><span>Static</span></p>
+          <p class="line"><span>{{PHP Sürümü||PHP Version}}</span><b>PHP 8.5</b></p>
+          <p class="line"><span>{{Web Sunucusu||Web Server}}</span><b>Apache</b></p>
+          <p class="line"><span>{{SSL Sertifikası Oluştur||Create SSL Certificate}}</span><i class="tog"></i></p>
+          <p class="wbtn go on" data-on="3">{{Oluştur||Create}}</p>
+        </div>
+        <div class="s-site-r">
+          <div class="win browser">
+            <div class="win-bar"><i></i><i></i><i></i><span class="addr"><span data-in="9"><svg class="lock" viewBox="0 0 16 16" aria-hidden="true"><path d="M4.6 7V5.2a3.4 3.4 0 0 1 6.8 0V7" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="7" width="10" height="7" rx="1.8" fill="currentColor"/></svg>https://{{projem.test||myproject.test}}</span></span></div>
+            <div class="hello"><div data-in="9"><b>{{projem.test||myproject.test}}</b><p>{{PHP 8.5 çalışıyor||PHP 8.5 is running}}</p></div></div>
+          </div>
+          <div class="win console">
+            <p class="con-h">{{Konsol||Console}}</p>
+            <p data-in="4">{{'projem.test' oluşturuluyor...||Creating 'myproject.test'…}}</p>
+            <p data-in="5" class="g">{{/etc/hosts güncellendi||/etc/hosts updated}}</p>
+            <p data-in="6">{{Site klasörü hazırlanıyor...||Preparing the site folder…}}</p>
+            <p data-in="7">{{Apache config oluşturuluyor...||Creating the Apache config…}}</p>
+            <p data-in="8" class="g">{{'projem.test' başarıyla oluşturuldu!||'myproject.test' created successfully!}}</p>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="part flip" id="php">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">PHP<i class="led" aria-hidden="true"></i></p>
+      <h2>{{Her siteye ayrı PHP sürümü||A different PHP version for each site}}</h2>
+      <p>{{PHP 8.2'den 8.6'ya kadar sürümler yan yana çalışır, her birinin kendi portu vardır. Eski proje 8.2'de kalırken yenisini 8.6'da deneyebilirsiniz.||PHP 8.2 to 8.6 run side by side, each on its own port. An old project can stay on 8.2 while you try a new one on 8.6.}}</p>
+      <p>{{Yükleme boyutu, bellek sınırı ve çalışma süresi de siteye özel ayarlanır. Eklentileri her sürüm için ayrı açıp kapatırsınız.||The upload size, memory limit and running time can be set per site as well. Extensions are switched on and off for each version.}}</p>
+      <p class="more"><a href="{{UP}}guides/php-versions/">{{Birden çok PHP sürümünü elle kurmak||Setting up several PHP versions by hand}}</a></p>
+    </div>
+    <figure class="demo">
+      <div class="patch" data-said="{{%s artık PHP %v ile çalışıyor.||%s now runs on PHP %v.}}">
+        <div class="patch-sites" role="group" aria-label="{{Siteler||Sites}}">
+          <button type="button" class="jack" aria-pressed="false" data-v="8.2"><b>{{eski.test||old.test}}</b><span>PHP 8.2</span></button>
+          <button type="button" class="jack" aria-pressed="false" data-v="8.4"><b>{{magaza.test||shop.test}}</b><span>PHP 8.4</span></button>
+          <button type="button" class="jack" aria-pressed="true" data-v="8.6"><b>{{yeni.test||new.test}}</b><span>PHP 8.6</span></button>
+        </div>
+        <svg class="patch-w" aria-hidden="true"></svg>
+        <div class="patch-bar" role="group" aria-label="{{PHP sürümleri||PHP versions}}">
+          <button type="button" data-v="8.2"><i class="socket" aria-hidden="true"></i><b>8.2</b><small>:9082</small></button>
+          <button type="button" data-v="8.3"><i class="socket" aria-hidden="true"></i><b>8.3</b><small>:9083</small></button>
+          <button type="button" data-v="8.4"><i class="socket" aria-hidden="true"></i><b>8.4</b><small>:9084</small></button>
+          <button type="button" data-v="8.5"><i class="socket" aria-hidden="true"></i><b>8.5</b><small>:9085</small></button>
+          <button type="button" data-v="8.6"><i class="socket" aria-hidden="true"></i><b>8.6</b><small>:9086</small></button>
+        </div>
+      </div>
+      <figcaption><span role="status" class="patch-say">{{Bir site seçin, sonra bağlanacağı sürüme basın.||Pick a site, then press the version it should use.}}</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="part" id="database">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">{{Veritabanı||Database}}<i class="led" aria-hidden="true"></i></p>
+      <h2>{{2 GB'lık SQL dosyasını phpMyAdmin'e yükleyin||Import a 2 GB SQL file in phpMyAdmin}}</h2>
+      <p>{{Homebrew'un PHP'si 2 MB'tan büyük dosyayı geri çevirir. BRAMPP ile phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar dosya alır; bir saate kadar süren içe aktarma yarıda kesilmez. <code>php.ini</code> dosyanıza dokunulmaz.||By default, PHP from Homebrew rejects uploads over 2 MB. With BRAMPP, phpMyAdmin accepts files of up to 2 GB and Adminer up to 1 GB, and an import can run for up to an hour. Your <code>php.ini</code> is not changed.}}</p>
+      <p>{{MariaDB ve PostgreSQL'de veritabanı oluşturmak, <code>.sql</code> yedeği almak ve geri yüklemek için tarayıcı açmanız da gerekmez; üçü Veritabanı sekmesinde.||To create a MariaDB or PostgreSQL database, back it up as <code>.sql</code> or restore it, you do not even need the browser: all three are on the Database tab.}}</p>
+      <p class="more"><a href="{{UP}}guides/phpmyadmin-large-sql/">{{phpMyAdmin'de yükleme hatalarının anlamı ve çözümü||What each phpMyAdmin upload error means}}</a></p>
+    </div>
+    <figure class="demo">
+      <div class="scene s-db" role="img" data-scene="500,1100,3700,4600" aria-label="{{phpMyAdmin'e 1,4 GB'lık magaza.sql yükleniyor. Altta sınır karşılaştırması: Homebrew'un varsayılanı 2 MB, BRAMPP ile 2 GB.||A 1.4 GB file, shop.sql, uploads into phpMyAdmin. Below, the limits: 2 MB is Homebrew's default, 2 GB with BRAMPP.}}">
+        <div class="win browser">
+          <div class="win-bar"><i></i><i></i><i></i><span class="addr">localhost/phpmyadmin</span></div>
+          <div class="pma">
+            <p class="pma-f"><svg viewBox="0 0 24 28" aria-hidden="true"><path d="M3 2h12l6 6v18H3z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M15 2v6h6" fill="none" stroke="currentColor" stroke-width="2"/></svg><b>{{magaza.sql||shop.sql}}</b><span>{{1,4 GB||1.4 GB}}</span></p>
+            <p class="bar"><i class="on" data-on="2"></i></p>
+            <p class="swap pma-s"><span data-in="1" data-out="3">{{Yükleniyor||Uploading}}</span><span class="ok" data-in="3">{{İçe aktarma bitti||Import finished}}</span></p>
+          </div>
+        </div>
+        <div class="gauge">
+          <p><b>2 MB</b><span class="g-line g-small"><i></i></span><span>{{Homebrew PHP'sinin varsayılanı||Default in Homebrew's PHP}}</span></p>
+          <p><b>2 GB</b><span class="g-line"><i class="on" data-on="4"></i></span><span>{{BRAMPP ile phpMyAdmin||phpMyAdmin with BRAMPP}}</span></p>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="part wide" id="sharing">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">{{Paylaşım||Sharing}}<i class="led" aria-hidden="true"></i></p>
+      <h2>{{Yerel sitenizi telefonda açın, müşterinize gösterin||Open your local site on a phone, or show it to a client}}</h2>
+      <div class="cols">
+        <p>{{BRAMPP, Cloudflare üzerinden siteniz için geçici bir internet adresi alır; hesap açmanız gerekmez. Paylaşım penceresindeki karekodu okutarak siteyi telefonunuzda açabilirsiniz.||BRAMPP gets a temporary internet address for the site from Cloudflare; you do not need an account there. Scan the QR code to open the site on your own phone.}}</p>
+        <p>{{Adresi bilen herkes siteyi açabilir. İsterseniz kullanıcı adı ve parola koyun, kaç saat açık kalacağını seçin. BRAMPP'ten çıkınca paylaşım da kapanır, pencereyi kapatmak onu durdurmaz. <a href="{{UP}}guides/local-site-on-phone/">Yerel siteyi BRAMPP olmadan telefonda açmak</a>||Anyone with the address can open the site, unless you set a user name and password. You can also choose how many hours it stays online. The share ends when you quit BRAMPP; closing the window does not end it. <a href="{{UP}}guides/local-site-on-phone/">Opening a local site on a phone without BRAMPP</a>}}</p>
+      </div>
+    </div>
+    <figure class="demo">
+      <div class="share live" data-today="{{Bugün||Today at}}" data-tomorrow="{{Yarın||Tomorrow at}}">
+        <div class="win sheet ss">
+          <div class="ss-h"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8"/><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 21a7 7 0 0 1 0-10M21 11a7 7 0 0 1 0 10M8 24a11.300 11.300 0 0 1 0-16M24 8a11.300 11.300 0 0 1 0 16"/></g><circle cx="16" cy="16" r="2.200" fill="currentColor"/></svg><p><b>{{Siteyi internete aç||Put the site on the internet}}</b><small>{{magaza.test||shop.test}}</small></p><span class="badge"><span class="b-wait">{{HAZIRLANIYOR||GETTING READY}}</span><span class="b-live">{{YAYINDA||LIVE}}</span></span></div>
+          <fieldset class="ss-t"><legend>{{Açık kalma süresi||Stay online for}}</legend>
+            <label><input type="radio" name="ss" value="0"><span>{{Süresiz||No limit}}</span></label>
+            <label><input type="radio" name="ss" value="1"><span>{{1 saat||1 hour}}</span></label>
+            <label><input type="radio" name="ss" value="4" checked><span>{{4 saat||4 hours}}</span></label>
+            <label><input type="radio" name="ss" value="8"><span>{{8 saat||8 hours}}</span></label>
+            <label><input type="radio" name="ss" value="24"><span>{{24 saat||24 hours}}</span></label>
+          </fieldset>
+          <div class="ss-live">
+            <p class="ss-u"><small>{{Herkese açık adres||Public address}}</small><b>{{ornek-adres||sample-address}}.trycloudflare.com</b></p>
+            <div class="ss-m"><svg class="qr" viewBox="-1.5 -1.5 24 24" aria-hidden="true"><path d="M0 0h7v1H0zM8 0h5v1H8zM14 0h7v1H14zM0 1h1v1H0zM6 1h1v1H6zM10 1h1v1H10zM12 1h1v1H12zM14 1h1v1H14zM20 1h1v1H20zM0 2h1v1H0zM2 2h3v1H2zM6 2h1v1H6zM9 2h2v1H9zM12 2h1v1H12zM14 2h1v1H14zM16 2h3v1H16zM20 2h1v1H20zM0 3h1v1H0zM2 3h3v1H2zM6 3h1v1H6zM12 3h1v1H12zM14 3h1v1H14zM16 3h3v1H16zM20 3h1v1H20zM0 4h1v1H0zM2 4h3v1H2zM6 4h1v1H6zM10 4h3v1H10zM14 4h1v1H14zM16 4h3v1H16zM20 4h1v1H20zM0 5h1v1H0zM6 5h1v1H6zM10 5h1v1H10zM14 5h1v1H14zM20 5h1v1H20zM0 6h7v1H0zM8 6h1v1H8zM11 6h2v1H11zM14 6h7v1H14zM8 7h1v1H8zM10 7h1v1H10zM0 8h2v1H0zM8 8h1v1H8zM10 8h5v1H10zM17 8h1v1H17zM0 9h5v1H0zM8 9h1v1H8zM11 9h1v1H11zM16 9h2v1H16zM19 9h1v1H19zM1 10h2v1H1zM5 10h3v1H5zM10 10h1v1H10zM14 10h1v1H14zM16 10h2v1H16zM1 11h1v1H1zM4 11h4v1H4zM9 11h3v1H9zM13 11h2v1H13zM17 11h1v1H17zM1 12h4v1H1zM6 12h2v1H6zM10 12h1v1H10zM14 12h1v1H14zM16 12h2v1H16zM9 13h1v1H9zM14 13h1v1H14zM18 13h3v1H18zM0 14h7v1H0zM9 14h1v1H9zM12 14h1v1H12zM14 14h2v1H14zM18 14h2v1H18zM0 15h1v1H0zM6 15h1v1H6zM8 15h1v1H8zM11 15h1v1H11zM15 15h3v1H15zM19 15h2v1H19zM0 16h1v1H0zM2 16h3v1H2zM6 16h1v1H6zM8 16h2v1H8zM11 16h2v1H11zM16 16h1v1H16zM18 16h1v1H18zM20 16h1v1H20zM0 17h1v1H0zM2 17h3v1H2zM6 17h1v1H6zM8 17h5v1H8zM14 17h1v1H14zM16 17h5v1H16zM0 18h1v1H0zM2 18h3v1H2zM6 18h1v1H6zM8 18h1v1H8zM10 18h1v1H10zM14 18h1v1H14zM18 18h3v1H18zM0 19h1v1H0zM6 19h1v1H6zM9 19h7v1H9zM19 19h1v1H19zM0 20h7v1H0zM8 20h8v1H8z"/></svg>
+            <ul class="ss-d"><li class="yes">{{Bu Mac||This Mac}}<span>{{yanıt alındı||answered}}</span></li><li class="yes">Cloudflare DNS<span>{{yanıt alındı||answered}}</span></li><li class="yes">Google DNS<span>{{yanıt alındı||answered}}</span></li></ul></div>
+            <p class="ss-e" data-never="{{Siz durdurana kadar açık kalır||Stays online until you stop it}}" data-ends="{{Kendiliğinden kapanacak:||Closes by itself:}}">{{Kendiliğinden kapanacak: Bugün 18:20||Closes by itself: Today at 6:20 PM}}</p>
+          </div>
+          <button class="wbtn ss-b" type="button" data-stop="{{Paylaşımı durdur||Stop sharing}}" data-start="{{Paylaşımı başlat||Start sharing}}" hidden></button>
+        </div>
+        <svg class="air" viewBox="0 0 120 24" preserveAspectRatio="none" aria-hidden="true"><path d="M2 12h116" fill="none"/></svg>
+        <div class="phone">
+          <div class="phone-s">
+            <div class="ph-site"><p class="shop-h">{{Mağaza||The Shop}}</p><ul><li><b>{{Kupa||Mug}}</b><span>{{240 TL||$12}}</span></li><li><b>{{Lamba||Lamp}}</b><span>{{890 TL||$39}}</span></li><li><b>{{Defter||Notebook}}</b><span>{{120 TL||$6}}</span></li></ul></div>
+            <p class="ph-off" data-ended="{{Bu adres artık açılmıyor||This address no longer opens}}">{{Adres hazır olunca site burada açılır||The site opens here once the address is ready}}</p>
+          </div>
+          <p class="ph-a">{{ornek-adres||sample-address}}.trycloudflare.com</p>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="part flip" id="apps">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">{{Uygulamalar||Apps}}<i class="led" aria-hidden="true"></i></p>
+      <h2>{{Node.js, Python ve .NET uygulamalarınızı da çalıştırır||BRAMPP also runs your Node.js, Python and .NET apps}}</h2>
+      <p>{{Başlatma komutunu yazarsınız; BRAMPP uygulamayı çalıştırır, önüne Apache ya da Nginx'i koyar. Çöken uygulamayı yeniden başlatır, beşinci çöküşte bırakır.||You enter the start command; BRAMPP runs the app and puts Apache or Nginx in front of it. It restarts an app that crashes and gives up after the fifth crash.}}</p>
+      <p>{{Uygulamanın veritabanına ya da Redis'e ihtiyacı varsa bir kez işaretleyin, her seferinde önce onlar başlar.||If the app needs a database or Redis, select it once; from then on, BRAMPP starts it before the app.}}</p>
+    </div>
+    <figure class="demo">
+      <div class="scene s-app" role="img" data-scene="1200,4200" aria-label="{{Üç uygulama satırı. api.test çöküyor, birkaç saniye sonra kendiliğinden yeniden çalışıyor.||Three app rows. api.test crashes and is running again by itself a few seconds later.}}">
+        <div class="win rows">
+          <div class="r r-crash"><span class="ic js">JS</span><p><b>api.test</b><small>Node.js 22 · Nginx · :3001</small></p><span class="swap st"><span class="ok" data-out="1">{{Çalışıyor||Running}}</span><span class="no" data-in="1" data-out="2">{{durdu||stopped}}</span><span class="ok" data-in="2">{{Çalışıyor||Running}}</span></span></div>
+          <div class="r"><span class="ic py">Py</span><p><b>{{rapor.test||report.test}}</b><small>Python 3.14 - Django · Nginx · :8001</small></p><span class="st ok">{{Çalışıyor||Running}}</span></div>
+          <div class="r"><span class="ic net">.NET</span><p><b>panel.test</b><small>.NET 10.0 · Nginx · :5001</small></p><span class="st ok">{{Çalışıyor||Running}}</span></div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="part" id="checks">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">{{Denetim||Checks}}<i class="led" aria-hidden="true"></i></p>
+      <h2>{{Hatalı bir ayar sitelerinizi kapatmaz||A mistake in a config file does not take your sites down}}</h2>
+      <p>{{BRAMPP, Apache ya da Nginx'i yeniden başlatmadan önce ayarını denetler. Hata varsa çalışan sunucuya dokunmaz, hatanın hangi dosyanın hangi satırında olduğunu pencerede yazar.||BRAMPP checks the configuration before it restarts Apache or Nginx. If there is a mistake, it leaves the running server alone and opens a window that names the file and the line.}}</p>
+      <p>{{Apache ve PHP-FPM logları Loglar sekmesinde canlı akar, içlerinde arama yapabilirsiniz.||The Logs tab shows the Apache and PHP-FPM logs live, and you can search them.}}</p>
+    </div>
+    <figure class="demo">
+      <div class="scene s-chk" role="img" data-scene="700,1700,2500" aria-label="{{Ayar dosyasının 14. satırında yazım hatası var. Yeniden Başlat'a basılınca Apache çalışmayı sürdürüyor ve nedeni bir pencerede yazıyor.||Line 14 of the configuration has a typo. When Restart is pressed, Apache keeps running and a window gives the reason.}}">
+        <div class="win file">
+          <div class="win-bar"><i></i><i></i><i></i><b>{{magaza.test.conf||shop.test.conf}}</b></div>
+          <ol start="12"><li>&lt;VirtualHost *:443&gt;</li><li>&nbsp; ServerName {{magaza.test||shop.test}}</li><li class="bad on" data-on="2">&nbsp; Document<u>Rot</u> "{{/Siteler/magaza||/Sites/shop}}"</li><li>&lt;/VirtualHost&gt;</li></ol>
+        </div>
+        <div class="win rows"><div class="r"><i class="dot"></i><p><b>Apache</b><small>:80 :443</small></p><span class="st ok">{{Çalışıyor||Running}}</span><span class="wbtn go on" data-on="1">{{Yeniden Başlat||Restart}}</span></div></div>
+        <div class="win alert" data-in="3"><b>Apache</b><p>{{Apache yeniden başlatılmadı, çalışmayı sürdürüyor. Durdurulsaydı geri açılamazdı: Syntax error on line 14 of …/magaza.test.conf: Invalid command 'DocumentRot'||Apache was not restarted and is still running. Once stopped, it could not have started again: Syntax error on line 14 of …/shop.test.conf: Invalid command 'DocumentRot'}}</p><span class="wbtn">{{Tamam||OK}}</span></div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="part flip" id="mcp">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">MCP<i class="led" aria-hidden="true"></i></p>
+      <h2>{{BRAMPP'i yapay zekâ yardımcınız da kullanabilir||Your AI assistant can use BRAMPP too}}</h2>
+      <p>{{BRAMPP'in içinde bir MCP sunucusu var. MCP, yapay zekâ yardımcılarının başka programları kullanmasını sağlayan açık bir standarttır. Claude ya da Codex gibi bir yardımcı onunla site oluşturur, servis başlatır, logları okur, veritabanını sorgular.||BRAMPP has a built-in MCP server. MCP is an open standard that lets AI assistants use other programs. An assistant such as Claude or Codex can create a site, start a service, read the logs and query the database.}}</p>
+      <p>{{Sunucu kapalı gelir; açtığınızda ona yalnızca bu Mac'ten erişilir. Alan adları, servisler, veritabanları, loglar ve paylaşım için ayrı ayrı izin seçersiniz: İzin yok, Okuma ya da Okuma + Yazma. Başlangıçta Paylaşım kapalı, öbür dördü Okuma + Yazma düzeyindedir.||The server is off by default. When it is on, only programs on your Mac can reach it. For each of five areas (domains, services, databases, logs and sharing) you choose No access, Read or Read + Write. Sharing starts with No access, the other four with Read + Write.}}</p>
+      <p class="more"><a href="{{UP}}mcp/">{{MCP sunucusu nasıl çalışır||How the MCP server works}}</a></p>
+    </div>
+    <figure class="demo">
+      <div class="scene s-mcp" role="img" data-scene="500,2700,3500,4300,5100" aria-label="{{Yardımcıdan blog.test sitesi ve veritabanı isteniyor; create_domain ve db_create araçları çalışıyor, blog.test BRAMPP'in listesine ekleniyor.||The assistant is asked for the site blog.test and a database; the tools create_domain and db_create run, and blog.test joins the list in BRAMPP.}}">
+        <div class="chat">
+          <p class="me" data-in="1"><span data-type="1">{{blog.test adında bir PHP sitesi aç, veritabanını da oluştur||Create a PHP site called blog.test, and its database}}</span></p>
+          <p class="tool" data-in="2"><i class="dot"></i>create_domain</p>
+          <p class="tool" data-in="4"><i class="dot"></i>db_create</p>
+          <p class="ai" data-in="5">{{blog.test hazır, veritabanı da oluştu.||blog.test is ready, and so is its database.}}</p>
+        </div>
+        <div class="win rows">
+          <p class="rows-h">{{Alan Adları||Domains}}</p>
+          <div class="r"><span class="ic php">php</span><p><b>{{magaza.test||shop.test}}</b><small>PHP 8.4 · Apache</small></p><span class="st ok">HTTPS</span></div>
+          <div class="r new" data-in="3"><span class="ic php">php</span><p><b>blog.test</b><small>PHP 8.5 · Apache</small></p><span class="st ok">HTTPS</span></div>
+        </div>
+      </div>
+    </figure>
+  </div>
+</section>
+
+<section class="part shots" id="screenshots">
+  <div class="wrap">
+    {{CABLE}}<p class="plate">BRAMPP<i class="led" aria-hidden="true"></i></p>
+    <h2>{{Uygulamanın içinden||Inside the app}}</h2>
+    <p class="lede">{{Gerçek ekran görüntüleri. Yana kaydırın.||Real screenshots. Swipe sideways.}}</p>
+  </div>
+  <div class="strip" tabindex="0" role="region" aria-label="{{Ekran görüntüleri, yana kaydırılabilir||Screenshots, scrolls sideways}}">
+    <figure><img src="{{ROOT}}assets/{{tr||en}}/domains.webp" srcset="{{ROOT}}assets/{{tr||en}}/domains-800.webp 800w, {{ROOT}}assets/{{tr||en}}/domains.webp 1500w" sizes="(max-width:900px) 88vw, 820px" width="1500" height="953" loading="lazy" decoding="async" alt="{{Alan Adları sekmesi: siteler, PHP sürümleri, SSL kilidi ve çalışma durumu||Domains tab: sites, PHP versions, SSL lock and running state}}"><figcaption>{{<b>Alan Adları.</b> Bütün yerel siteleriniz, sürümleri ve durumlarıyla.||<b>Domains.</b> All your local sites, each with its platform, version and status.}}</figcaption></figure>
+    <figure><img src="{{ROOT}}assets/{{tr||en}}/services.webp" srcset="{{ROOT}}assets/{{tr||en}}/services-800.webp 800w, {{ROOT}}assets/{{tr||en}}/services.webp 1500w" sizes="(max-width:900px) 88vw, 820px" width="1500" height="953" loading="lazy" decoding="async" alt="{{Servisler sekmesi: web sunucuları, PHP-FPM, Node.js ve Python||Services tab: web servers, PHP-FPM, Node.js and Python}}"><figcaption>{{<b>Servisler.</b> Başlatma, durdurma, portlar ve yeni sürümler.||<b>Services.</b> Start, stop, ports and newer versions.}}</figcaption></figure>
+    <figure><img src="{{ROOT}}assets/{{tr||en}}/database.webp" srcset="{{ROOT}}assets/{{tr||en}}/database-800.webp 800w, {{ROOT}}assets/{{tr||en}}/database.webp 1500w" sizes="(max-width:900px) 88vw, 820px" width="1500" height="815" loading="lazy" decoding="async" alt="{{Veritabanı sekmesi: bağlantı bilgileri, phpMyAdmin ve Adminer||Database tab: connection details, phpMyAdmin and Adminer}}"><figcaption>{{<b>Veritabanı.</b> Bağlantı bilgileri, phpMyAdmin ve Adminer.||<b>Database.</b> Connection details, phpMyAdmin and Adminer.}}</figcaption></figure>
+    <figure><img src="{{ROOT}}assets/{{tr||en}}/phpExtensions.webp" srcset="{{ROOT}}assets/{{tr||en}}/phpExtensions-800.webp 800w, {{ROOT}}assets/{{tr||en}}/phpExtensions.webp 1500w" sizes="(max-width:900px) 88vw, 820px" width="1500" height="953" loading="lazy" decoding="async" alt="{{PHP Eklentileri sekmesi: sürüm başına eklenti listesi||PHP Extensions tab: the extension list of each version}}"><figcaption>{{<b>PHP eklentileri.</b> Her sürüm için ayrı kurma, açma ve kapatma.||<b>PHP extensions.</b> Install them and switch them on or off for each PHP version.}}</figcaption></figure>
+  </div>
+</section>
+
+<section class="part flip" id="passwords">
+  <div class="wrap part-in">
+    <div class="part-t">
+      {{CABLE}}<p class="plate">{{Güvenlik||Security}}<i class="led" aria-hidden="true"></i></p>
+      <h2>{{Parolanızı ne zaman ister||When you need to enter a password}}</h2>
+      <p>{{Servis başlatmak, veritabanı oluşturmak, site paylaşmak ve BRAMPP'i güncellemek parola istemez. Parola isteyen dört iş var.||Starting a service, creating a database, sharing a site and updating BRAMPP need no password. Only four tasks ask for one.}}</p>
+      <p>{{BRAMPP, Developer ID ile imzalıdır ve Apple'ın noter onayından geçer. Kendiniz denetlemek için:||BRAMPP is signed with a Developer ID and notarized by Apple. To check it yourself:}}</p>
+      <div class="cmd"><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code><button type="button" data-done="{{Kopyalandı||Copied}}" hidden>{{Kopyala||Copy}}</button></div>
+      <p class="small">{{Yanıtta <code>source=Notarized Developer ID</code> yazmalı.||The output should contain <code>source=Notarized Developer ID</code>.}}</p>
+    </div>
+    <dl class="keys">
+      <div><dt>{{Alan adı eklemek, kaldırmak, yeniden adlandırmak, etkinleştirmek ya da devre dışı bırakmak||Adding, removing, renaming, enabling or disabling a domain}}</dt><dd><b>{{Yönetici parolası||Administrator password}}</b>{{<code>/etc/hosts</code> dosyası değişir. Yedek geri yüklenirken de sorulabilir.||The file <code>/etc/hosts</code> changes. Restoring a backup may ask too.}}</dd></div>
+      <div><dt>{{Loglar sekmesinde bir logu temizlemek||Clearing a log on the Logs tab}}</dt><dd><b>{{Yönetici parolası||Administrator password}}</b></dd></div>
+      <div><dt>{{HTTPS için yerel sertifika otoritesini kurmak||Setting up the local certificate authority for HTTPS}}</dt><dd><b>{{Kendi hesabınızın parolası, bir kez||Your own account password, once}}</b>{{Otorite, oturum açma anahtar zincirinize eklenir.||The authority is added to your login keychain.}}</dd></div>
+      <div><dt>{{Homebrew'u kurmak||Installing Homebrew}}</dt><dd><b>{{Yönetici parolası||Administrator password}}</b>{{Homebrew'un yükleyicisi Terminal'de sorar.||Homebrew's installer asks in Terminal.}}</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="install" id="install">
+  <div class="wrap install-in">
+    <div>
+      <h2>{{BRAMPP'i Mac'inize kurun||Install BRAMPP on your Mac}}</h2>
+      <ol>
+        <li><b>{{DMG'yi indirin.||Download the DMG.}}</b> {{BRAMPP'i Uygulamalar klasörüne sürükleyin. Dosya 5 MB.||Drag BRAMPP to the Applications folder. The file is 5 MB.}}</li>
+        <li><b>{{BRAMPP'i açın.||Open BRAMPP.}}</b> {{Kurulum Sihirbazı eksik paketleri gösterir, yalnızca onayladıklarınızı kurar. En uzun süren kısım Homebrew'un indirmeleridir.||The Setup Wizard shows which packages are missing and installs only the ones you approve. The longest part is Homebrew's downloads.}}</li>
+        <li><b>{{İlk alan adınızı ekleyin.||Add your first domain.}}</b> {{Yeni Alan Adı'na basıp bir ad yazın, sonra siteyi tarayıcıda açın.||Press New Domain and open your site in the browser.}}</li>
+      </ol>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/macitkaraca/brampp/releases/latest"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v10m-4.5-4L10 13.5 14.5 9M4 17h12"/></svg>{{BRAMPP'i indir||Download BRAMPP}}</a>
+      </div>
+      <p class="facts">{{Apple Silicon işlemcili bir Mac ve macOS 14 ya da üstü gerekir. Homebrew yoksa sihirbaz kurmanıza yardım eder. <a href="{{UP}}install/">Gereksinimler ve sorun giderme</a>||You need a Mac with Apple Silicon and macOS 14 or later. If Homebrew is missing, the wizard helps you install it. <a href="{{UP}}install/">Requirements and troubleshooting</a>}}</p>
+    </div>
+    <svg class="mark-big" viewBox="0 0 206 206" role="img" aria-label="{{BRAMPP simgesi: üç raf birimi ve bir kablo||The BRAMPP icon: three rack units and a cable}}">
+      <rect x=".75" y=".75" width="204.5" height="204.5" rx="45.25" fill="url(#mk-n)"/>
+      <path class="mk-cable" pathLength="100" d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="5" stroke-linecap="round"/>
+      <g class="mk-u"><rect x="33" y="57" width="140" height="29" rx="8" fill="url(#mk-a)"/><path d="M46 64v15M57 64v15M68 64v15" stroke="#8e4e08" stroke-width="4.500" stroke-linecap="round"/><circle class="mk-l" cx="155" cy="71.500" r="6.500"/></g>
+      <g class="mk-u"><rect x="33" y="98" width="140" height="29" rx="8" fill="url(#mk-a)"/><path d="M46 105v15M57 105v15M68 105v15" stroke="#8e4e08" stroke-width="4.500" stroke-linecap="round"/><circle class="mk-l" cx="155" cy="112.500" r="6.500"/></g>
+      <g class="mk-u"><rect x="33" y="139" width="140" height="29" rx="8" fill="url(#mk-a)"/><path d="M46 146v15M57 146v15M68 146v15" stroke="#8e4e08" stroke-width="4.500" stroke-linecap="round"/><circle class="mk-l" cx="155" cy="153.500" r="6.500"/></g>
+    </svg>
+  </div>
+</section>
+
+<section class="part ask" id="faq">
+  <div class="wrap ask-in">
+    <div>
+      <h2>{{Sorular ve yanıtlar||Questions and answers}}</h2>
+      <p class="ask-more">{{Komutlarıyla birlikte ayrıntılı anlatımlar <a href="{{UP}}guides/">rehberlerde</a>: büyük SQL dosyaları, PHP sürümleri, phpMyAdmin kurulumu, telefondan erişim, HTTPS. Hazır paket, Homebrew ve konteyner arasında kararsızsanız <a href="{{UP}}compare/">Mac'te yerel sunucu kurmanın üç yolu</a> sayfasına bakın.||The <a href="{{UP}}guides/">guides</a> give the details and the commands for large SQL files, several PHP versions, installing phpMyAdmin, access from a phone and HTTPS. If you are choosing between a ready-made bundle, Homebrew and containers, see <a href="{{UP}}compare/">three ways to run a local server on a Mac</a>.}}</p>
+    </div>
+    <div class="faq">
+      <details name="faq"><summary>{{Mac için ücretsiz bir XAMPP ya da MAMP alternatifi var mı?||Is there a free XAMPP or MAMP alternative for Mac?}}</summary><p>{{Evet, BRAMPP ücretsiz ve açık kaynaklıdır (MIT). Apache ya da Nginx, PHP, MariaDB ve phpMyAdmin'i çalıştırır; PostgreSQL, Redis, Node.js, Python ve ASP.NET Core'u da yönetir.||Yes. BRAMPP is free and open source (MIT). It runs Apache or Nginx, PHP, MariaDB and phpMyAdmin, and it also manages PostgreSQL, Redis, Node.js, Python and ASP.NET Core.}}</p></details>
+      <details name="faq"><summary>{{Hangi Mac'lerde çalışır?||Which Macs does it run on?}}</summary><p>{{Apple Silicon işlemcili (M1 ve sonrası), macOS 14 ya da üstü Mac'lerde. Intel Mac'ler desteklenmez.||Macs with Apple Silicon (M1 or later) and macOS 14 or later. Intel Macs are not supported.}}</p></details>
+      <details name="faq"><summary>{{WordPress ya da Laravel'i nasıl kurarım?||How do I set up WordPress or Laravel?}}</summary><p>{{WordPress için Yeni Alan Adı'na basın, <code>blog.test</code> yazın, PHP'yi seçin ve WordPress dosyalarını site klasörüne, <code>~/Sites/blog.test</code> içine kopyalayın. Veritabanı sekmesinde bir veritabanı oluşturun, sonra <code>https://blog.test</code> adresini açın. WordPress veritabanı bilgilerini sorar: sunucu <code>127.0.0.1</code>, kullanıcı <code>root</code>, parola boş. Laravel'de Document Root olarak projenin <code>public</code> klasörünü seçin ve aynı değerleri <code>.env</code> dosyasına yazın.||For WordPress, press New Domain, enter <code>blog.test</code>, choose PHP and copy the WordPress files into the site folder, <code>~/Sites/blog.test</code>. Create a database on the Database tab, then open <code>https://blog.test</code>. WordPress asks for the database: host <code>127.0.0.1</code>, user <code>root</code>, no password. For Laravel, choose the project's <code>public</code> folder as Document Root and enter the same values in <code>.env</code>.}}</p></details>
+      <details name="faq"><summary>{{Homebrew gerekli mi?||Do I need Homebrew?}}</summary><p>{{Evet. BRAMPP, Homebrew ile kurulan şu servisleri yönetir: Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL, Redis, Memcached ve Mailpit. Homebrew yoksa Kurulum Sihirbazı kurmanıza yardım eder.||Yes. BRAMPP manages these services from Homebrew: Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL, Redis, Memcached and Mailpit. If Homebrew is missing, the Setup Wizard helps you install it.}}</p></details>
+      <details name="faq"><summary>{{Mevcut Homebrew kurulumumu değiştirir mi?||Will it change the Homebrew setup I already have?}}</summary><p>{{Kurulu paketlerinizi kullanır, ikinci bir kopya kurmaz; ayar dosyalarını ise değiştirir. Kurulumda Apache'nin portunu 80 yapar, PHP sürümlerine kendi portlarını verir. Nginx'i ayarlarsanız <code>nginx.conf</code> dosyasını yedekleyip baştan yazar. Site ekleyince o sitenin ayarını Apache'ye ya da Nginx'e yazar, sunucu kabul etmezse geri alır.||It uses the packages you have and does not install a second copy, but it changes their configuration files. During setup it sets Apache to port 80 and gives each PHP version its own port. If you configure Nginx, it backs up <code>nginx.conf</code> and writes a new one. When you add a site, it writes that site's configuration for Apache or Nginx and undoes it if the server does not accept it.}}</p></details>
+      <details name="faq"><summary>{{BRAMPP'i kapatınca sitelerim ne olur?||What happens to my sites when I close BRAMPP?}}</summary><p>{{Pencereyi kapatmak BRAMPP'i yalnızca gizler. BRAMPP'ten çıkarsanız servisler durur ve açık paylaşımlar kapanır. Servislerin çalışmayı sürdürmesini isterseniz Ayarlar → Servisler'de <b>Uygulama kapanırken servisleri durdur</b> seçeneğini kapatın; paylaşımlar yine kapanır.||Closing the window only hides BRAMPP. If you quit it, the services stop and open shares close. If you want the services to keep running, turn off <b>Stop services on quit</b> under Settings → Services; the shares still close.}}</p></details>
+      <details name="faq"><summary>{{Paylaştığım site sürekli yayında kalabilir mi?||Can a shared site stay online for good?}}</summary><p>{{Hayır. Adres geçicidir ve her paylaşımda değişir. Cloudflare bu tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez.||No. The address is temporary and changes with every share. Cloudflare offers these tunnels for testing and development and does not guarantee uptime.}}</p></details>
+      <details name="faq"><summary>{{MySQL kullanan projelerim çalışır mı, veritabanına nasıl bağlanırım?||Do my MySQL projects work, and how do they connect?}}</summary><p>{{Evet. BRAMPP MariaDB kurar, projenizin MySQL sürücüsü onunla çalışır. <code>127.0.0.1</code> adresine, <code>3306</code> portundan, <code>root</code> kullanıcısıyla parolasız bağlanırsınız: Kurulum Sihirbazı, yerel projeler ve phpMyAdmin bağlanabilsin diye root'u bu Mac'e böyle açar. root'un parolası varsa BRAMPP onu size sormadan kaldırmaz. MySQL'in kendisi Servisler sekmesinde yer almaz.||Yes. BRAMPP installs MariaDB, and the MySQL driver of your project works with it. Connect to <code>127.0.0.1</code>, port <code>3306</code>, as <code>root</code> without a password. The Setup Wizard lets root sign in from your Mac that way, so that local projects and phpMyAdmin can connect. If root already has a password, BRAMPP does not remove it without asking you. MySQL itself is not on the Services tab.}}</p></details>
+      <details name="faq"><summary>{{Nasıl kaldırırım?||How do I remove it?}}</summary><p>{{BRAMPP'ten çıkın ve uygulamayı silin; Homebrew servisleriniz ve site klasörleriniz yerinde kalır. Ayarlarınız ve yedekleriniz <code>~/Library/Application Support/BRAMPP</code> klasöründedir. Apache'yi ya da Nginx'i kullanmayı sürdürecekseniz o klasördeki <code>ssl</code> klasörünü silmeyin, sitelerin sertifikaları oradadır. <a href="{{UP}}install/#uninstall">Adım adım kaldırma</a>||Quit BRAMPP and delete the app; your Homebrew services and site folders stay. Your settings and backups are in <code>~/Library/Application Support/BRAMPP</code>. If you keep using Apache or Nginx, do not delete the <code>ssl</code> folder in there: it holds the certificates of your sites. <a href="{{UP}}install/#uninstall">Uninstalling step by step</a>}}</p></details>
+    </div>
+  </div>
+</section>

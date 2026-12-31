@@ -1,0 +1,146 @@
+<h1>Run several PHP versions on one Mac and give each site its own</h1>
+<p class="lede">To run several PHP versions on a Mac at once, install each as its own Homebrew package, such as <code>php@8.3</code> and <code>php@8.5</code>. Each has its own PHP-FPM, the service that runs PHP for the web server, and all ship with port 9000. Give each version its own port in <code>www.conf</code>, such as 9083 and 9085, and write it into each site: <code>SetHandler</code> in Apache, <code>fastcgi_pass</code> in Nginx. <code>brew link</code> changes only the PHP in Terminal.</p>
+<p class="meta">Tested with: macOS 27.2.1 (Apple Silicon), Homebrew 7.0.23, PHP 8.3.38, 8.4.29, 8.5.14 and 8.6.1, Apache 2.4.72, Nginx 1.31.11</p>
+
+<h2>Install several PHP versions with Homebrew</h2>
+<pre><code>brew install php@8.3 php@8.5</code></pre>
+<p>Homebrew offers these versions on 31 December 2026. The support dates come from <a href="https://www.php.net/supported-versions.php">php.net</a>.</p>
+<table>
+<thead><tr><th>Version</th><th>Homebrew package</th><th>Port on this page</th><th>Security fixes</th></tr></thead>
+<tbody>
+<tr><th scope="row">PHP 8.6</th><td><code>php</code></td><td>9086</td><td>until 31 December 2030</td></tr>
+<tr><th scope="row">PHP 8.5</th><td><code>php@8.5</code></td><td>9085</td><td>until 31 December 2029</td></tr>
+<tr><th scope="row">PHP 8.4</th><td><code>php@8.4</code></td><td>9084</td><td>until 31 December 2028</td></tr>
+<tr><th scope="row">PHP 8.3</th><td><code>php@8.3</code></td><td>9083</td><td>until 31 December 2027</td></tr>
+<tr><th scope="row">PHP 8.2</th><td><code>php@8.2</code></td><td>9082</td><td>ended on 31 December 2026; Homebrew warns during installation and will disable the package on 31 December 2027</td></tr>
+</tbody>
+</table>
+<p>Homebrew disabled <code>php@8.1</code> on 31 December 2026, and <code>brew install</code> now refuses it.</p>
+<p>The <code>php</code> package without a number follows the newest version. On the test Mac an upgrade took it from 8.5.8 to 8.6.1, with a new settings folder and port 9000 again. If a site must stay on one version, install the package with that number. For 8.6 there is none yet: <code>php@8.6</code> is a second name for <code>php</code>.</p>
+<p>On an Intel Mac, read <code>/usr/local</code> wherever this page says <code>/opt/homebrew</code>.</p>
+
+<h2>Why <code>php -v</code> and your site show different versions</h2>
+<p>Terminal and the web server choose PHP separately. Changing one does not change the other.</p>
+<ul>
+<li><b>Terminal</b> runs the first <code>php</code> it finds in <code>PATH</code>, the list of folders that are searched for commands. Composer and your command line scripts use this version too.</li>
+<li><b>A site</b> uses the PHP-FPM whose port is written in the configuration of the web server.</li>
+</ul>
+<p>In the test, <code>php -v</code> printed 8.3.38 while the site answered with 8.5.14 at the same moment.</p>
+<h3>Switch the PHP version in Terminal with brew link</h3>
+<ul>
+<li><b>From now on:</b> <code>brew link php@8.3</code>. Homebrew unlinks the version that was active before. <code>brew link php</code> goes back to the package without a number, if it is installed.</li>
+<li><b>In this Terminal window only:</b> <code>export PATH="/opt/homebrew/opt/php@8.3/bin:$PATH"</code>. To keep it, add the line to <code>~/.zshrc</code>; it then takes precedence over <code>brew link</code>.</li>
+<li><b>For one command:</b> <code>/opt/homebrew/opt/php@8.3/bin/php -v</code></li>
+</ul>
+
+<h2>"Address already in use": give each PHP version its own port</h2>
+<p>Two programs cannot listen on the same port. Every PHP package ships with this line in <code>php-fpm.d/www.conf</code>:</p>
+<pre><code>listen = 127.0.0.1:9000</code></pre>
+<p>The version that starts first takes port 9000. The second one does not start and writes this to <code>/opt/homebrew/var/log/php-fpm.log</code>, the log file that all versions share:</p>
+<pre><code>ERROR: unable to bind listening socket for address '127.0.0.1:9000': Address already in use (48)
+ERROR: FPM initialization failed</code></pre>
+<p>The browser shows no error. If two sites point to port 9000, both get the version that started first. In the test, the site meant for 8.5 answered with 8.3.38.</p>
+<p>Give each version a port that matches its number:</p>
+<pre><code>sed -i '' 's/^listen = .*/listen = 127.0.0.1:9083/' /opt/homebrew/etc/php/8.3/php-fpm.d/www.conf
+sed -i '' 's/^listen = .*/listen = 127.0.0.1:9085/' /opt/homebrew/etc/php/8.5/php-fpm.d/www.conf
+brew services restart php@8.3
+brew services restart php@8.5</code></pre>
+<p>Each <code>sed</code> command changes one line. <code>brew services restart</code> also starts a version that was stopped; from then on it starts at login as well. For PHP 8.6, the folder is <code>8.6</code> and the service is called <code>php</code>. Check all ports at once:</p>
+<pre><code>$ grep '^listen =' /opt/homebrew/etc/php/*/php-fpm.d/www.conf
+/opt/homebrew/etc/php/8.3/php-fpm.d/www.conf:listen = 127.0.0.1:9083
+/opt/homebrew/etc/php/8.5/php-fpm.d/www.conf:listen = 127.0.0.1:9085</code></pre>
+<p>An upgrade to a newer 8.3 keeps your file. Homebrew puts the new stock file next to it as <code>www.conf.default</code>.</p>
+
+<h2>Apache: a different PHP version for each site</h2>
+<p>Apache passes PHP files to PHP-FPM through <a href="https://httpd.apache.org/docs/2.4/mod/mod_proxy_fcgi.html#examples">two modules</a>. Homebrew's Apache (<code>brew install httpd</code>) ships with both switched off. Open <code>/opt/homebrew/etc/httpd/httpd.conf</code> and remove the <code>#</code> at the start of these three lines:</p>
+<pre><code>LoadModule proxy_module lib/httpd/modules/mod_proxy.so
+LoadModule proxy_fcgi_module lib/httpd/modules/mod_proxy_fcgi.so
+Include /opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code></pre>
+<p>If your project has rewrite rules in <code>.htaccess</code>, as WordPress does, switch on the <code>rewrite_module</code> line too. Without it, inner pages answer 404, or the whole site answers 500.</p>
+<p>In <code>/opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code>, delete the two sample entries and add a virtual host, the block that describes one site. Write the name and the folder of your own site:</p>
+<pre><code>&lt;VirtualHost *:8080&gt;
+    ServerName old.test
+    DocumentRoot "/Users/you/Sites/old"
+
+    &lt;FilesMatch "\.php$"&gt;
+        SetHandler "proxy:fcgi://127.0.0.1:9083"
+    &lt;/FilesMatch&gt;
+
+    &lt;Directory "/Users/you/Sites/old"&gt;
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.php index.html
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<p>Add the same block for <code>myproject.test</code>, with its own name, its own folder and port 9085. Homebrew's Apache listens on 8080; if your <code>Listen</code> line says 80, write <code>*:80</code>. This command restarts Apache only if the check ends with <code>Syntax OK</code>. The full path matters, because macOS has an Apache of its own in <code>/usr/sbin</code>:</p>
+<pre><code>/opt/homebrew/opt/httpd/bin/httpd -t &amp;&amp; brew services restart httpd</code></pre>
+<div class="callout"><p><b>If the <code>proxy_fcgi_module</code> line stays switched off, the browser gets the PHP code instead of the page.</b> Apache does not report this: <code>httpd -t</code> says <code>Syntax OK</code>.</p></div>
+<p><code>brew info php</code> suggests <code>LoadModule php_module</code>. With that method all sites run on one version, because Apache skips the second PHP module: <code>module php_module is already loaded, skipping</code>.</p>
+
+<h2>Nginx: a different PHP version for each site</h2>
+<p>Homebrew's Nginx (<code>brew install nginx</code>) loads every file in <code>/opt/homebrew/etc/nginx/servers/</code>. Create <code>old.test.conf</code> there:</p>
+<pre><code>server {
+    listen      8080;
+    server_name old.test;
+    root        /Users/you/Sites/old;
+    index       index.php index.html;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        try_files     $uri =404;
+        include       fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass  127.0.0.1:9083;
+    }
+}</code></pre>
+<p><code>myproject.test</code> gets a second file with its own name, its own folder and <code>fastcgi_pass</code> set to <code>127.0.0.1:9085</code>. Check and restart:</p>
+<pre><code>nginx -t &amp;&amp; brew services restart nginx</code></pre>
+<p>Homebrew's Nginx listens on 8080 too. To run it next to Apache, see <a href="{{UP}}guides/apache-nginx-together/">Apache and Nginx together</a>.</p>
+
+<h2>Check which PHP version a site uses</h2>
+<p>The names must point to your Mac. This command adds both to <code>/etc/hosts</code> and asks for your Mac password:</p>
+<pre><code>printf '127.0.0.1\told.test myproject.test\n::1\told.test myproject.test\n' |
+    sudo tee -a /etc/hosts</code></pre>
+<p>Create the folders and put the same one-line file into both:</p>
+<pre><code>mkdir -p ~/Sites/old ~/Sites/myproject
+echo '&lt;?php echo PHP_VERSION, " ", php_ini_loaded_file(), PHP_EOL;' &gt; ~/Sites/old/version.php
+cp ~/Sites/old/version.php ~/Sites/myproject/</code></pre>
+<p>Both sites answer at the same time, each with its own version and its own <code>php.ini</code>:</p>
+<pre><code>$ curl http://old.test:8080/version.php
+8.3.38 /opt/homebrew/etc/php/8.3/php.ini
+$ curl http://myproject.test:8080/version.php
+8.5.14 /opt/homebrew/etc/php/8.5/php.ini</code></pre>
+<p>For HTTPS on these names, see <a href="{{UP}}guides/local-https/">local HTTPS</a>.</p>
+
+<h2>Each PHP version has its own php.ini and extensions</h2>
+<p>A change in one version does not affect the others. PHP 8.3 uses these places:</p>
+<ul>
+<li><code>/opt/homebrew/etc/php/8.3/php.ini</code>: the main settings</li>
+<li><code>/opt/homebrew/etc/php/8.3/conf.d/</code>: additional <code>.ini</code> files, for example one per extension</li>
+<li><code>/opt/homebrew/lib/php/pecl/20230831/</code>: the extensions compiled for 8.3. For 8.5 the folder is <code>20250925</code>.</li>
+</ul>
+<p>PHP-FPM reads <code>php.ini</code> and <code>conf.d</code> only when it starts. After a change in 8.3, run <code>brew services restart php@8.3</code>.</p>
+<p>An extension compiled for 8.3 does not load in 8.5. Install it once per version, with the <code>pecl</code> command (PHP's extension installer) of that version. It also adds the extension to the <code>php.ini</code> of that version:</p>
+<pre><code>/opt/homebrew/opt/php@8.5/bin/pecl install xdebug
+brew services restart php@8.5</code></pre>
+<p>Homebrew's PHP packages still contain <code>pecl</code>, but the <a href="https://www.php.net/manual/en/install.pecl.pear.php">PHP manual</a> calls it deprecated and recommends its successor, <a href="https://github.com/php/pie/blob/HEAD/docs/usage.md">PIE</a>. PIE selects the PHP version with the option <code>--with-php-config</code>.</p>
+<p>On 31 December 2026, no stable Xdebug supports PHP 8.6. The current release, 3.5.3, supports PHP up to 8.5; on 8.6, <code>pecl</code> stops with <code>requires PHP (version &gt;= 8.0.0, version &lt;= 8.5.99)</code>. The preview version 3.6.0alpha1 adds support for 8.6. <a href="https://xdebug.org/docs/compat">Xdebug's own table</a> shows later changes.</p>
+
+<h2>503 in Apache or 502 in Nginx after changing the PHP version</h2>
+<p>These errors appear when nothing listens on the port that the site points to. Either that PHP-FPM is stopped, or its <code>www.conf</code> has another port. Only PHP pages fail; HTML files and sites on other versions keep working. The log names the port:</p>
+<pre><code># Apache, 503 Service Unavailable, /opt/homebrew/var/log/httpd/error_log
+(61)Connection refused: AH00957: FCGI: attempt to connect to 127.0.0.1:9083 (127.0.0.1:9083) failed
+
+# Nginx, 502 Bad Gateway, /opt/homebrew/var/log/nginx/error.log
+kevent() reported that connect() failed (61: Connection refused) while connecting to upstream,
+… upstream: "fastcgi://127.0.0.1:9083"</code></pre>
+<p>See what listens on that port. No output means that nothing listens:</p>
+<pre><code>lsof -nP -iTCP:9083 -sTCP:LISTEN</code></pre>
+<p>Then start the version with <code>brew services restart php@8.3</code>. The next request works. Apache and Nginx do not need a restart.</p>
+
+<h2>How BRAMPP does it</h2>
+<p><a href="{{UP}}">BRAMPP</a> uses the same Homebrew packages and the same method. Its ports run from 9082 for PHP 8.2 to 9086 for PHP 8.6, and it writes the port into <code>www.conf</code> before it starts a version. You choose the PHP version in the settings of each site; BRAMPP then starts that PHP-FPM if it is not running, rewrites the virtual host, checks the configuration and reloads the web server. A site with its own upload, memory or time limit gets its own PHP-FPM pool, a separate group of PHP processes; the other sites keep the values in <code>php.ini</code>. localhost and phpMyAdmin run on 8.5, or on the newest installed version if 8.5 is missing.</p>
+<a class="backlink" href="{{UP}}guides/">← All guides</a>

@@ -1,14 +1,31 @@
-<h1>Rehberler</h1>
-<p class="lede">Yerel geliştirmenin gerçekten çetrefilli kısımları üzerine uzun yazılar — BRAMPP'i geliştirirken karşılaştığım sorunlardan çıktı.</p>
-<p class="meta">Pratik, macOS'a özgü ve takasları saklamayan</p>
+<h1>Rehberler: Mac'te yerel geliştirme</h1>
+<p class="lede">Bu rehberler, Mac'te Homebrew ile yerel sunucu çalıştıranların sık takıldığı konuları anlatır: büyük SQL dosyaları, birden çok PHP sürümü, HTTPS, telefondan erişim ve iki web sunucusunu birlikte kullanmak. Komutların hepsi Apple Silicon bir Mac'te denendi. MCP sunucusu rehberi dışında hiçbiri için BRAMPP gerekmez.</p>
 
-<h2><a href="local-https/">macOS'ta yerel HTTPS</a></h2>
-<p>Kendi imzalı sertifikanın sunucu nasıl yapılandırılırsa yapılandırılsın neden reddedildiği, yerel sertifika otoritesinin neyi değiştirdiği, macOS'un güveni nerede tuttuğu ve neden tam olarak bir kez parola sorduğu. İçinde <code>.local</code> tuzağı da var — rehberlerin çoğunun verdiği uzantı, altında standart sorunu olan tek seçenek.</p>
+<h2>PHP ve veritabanı</h2>
 
-<h2><a href="apache-nginx-together/">Apache ve Nginx birlikte</a></h2>
-<p>80 portunu tek süreç tutabilir ve bu tek olgu bütün kurulumu belirliyor. Port bölüşümü, alan adı başına yönlendirme, eksik olduğunda çatı bağlantılarını bozan iki vekil başlığı ve Nginx'i sessizce atlayan reload kontrolü.</p>
+<h3><a href="{{UP}}guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL dosyası yükleme</a></h3>
+<p>Homebrew'un PHP'si 2 MB'tan büyük dosyayı almaz, Nginx 1 MB'ta 413 yanıtı verir, uzun içe aktarmayı da web sunucusu bir dakikada (504), phpMyAdmin beş dakikada keser. Hangi hata iletisinin hangi sınırdan geldiği ve sınırı yalnızca phpMyAdmin için nasıl yükselteceğiniz.</p>
 
-<h2><a href="mcp-local-dev/">Yerel geliştirme için MCP sunucusu</a></h2>
-<p>Asistana kabuk vermenin iş için neden yanlış biçim olduğu, izin kapsamlarının tek yerde değil iki yerde uygulandığında neye benzediği ve SQL'de önek kontrolünün ilk ilginç sorguda neden çöktüğü.</p>
+<h3><a href="{{UP}}guides/php-versions/">Birden çok PHP sürümü, her siteye ayrı sürüm</a></h3>
+<p>İkinci PHP sürümü neden başlamaz, her sürüme kendi portu nasıl verilir, Apache ve Nginx'te bir site istediğiniz sürüme nasıl bağlanır.</p>
 
-<a class="backlink" href="{{UP}}">← BRAMPP'e dön</a>
+<h3><a href="{{UP}}guides/phpmyadmin-mac/">Mac'e phpMyAdmin kurulumu</a></h3>
+<p>Homebrew ile kurulum, Apache ve Nginx ayarı ve MariaDB'nin "Access denied" hatasının çözümü.</p>
+
+<h2>Adres, HTTPS ve paylaşım</h2>
+
+<h3><a href="{{UP}}guides/local-site-on-phone/">Localhost'a telefondan bağlanma ve siteyi paylaşma</a></h3>
+<p><code>localhost</code> ve <code>.test</code> adresleri telefonda neden açılmaz, aynı Wi-Fi'dan ya da geçici bir Cloudflare tüneliyle nasıl açılır.</p>
+
+<h3><a href="{{UP}}guides/local-https/">Mac'te localhost HTTPS</a></h3>
+<p>mkcert ile Mac'inizin güvendiği sertifika, tarayıcıların neyi denetlediği ve <code>.test</code> ile <code>.local</code> arasındaki fark.</p>
+
+<h2>Sunucular ve yapay zekâ</h2>
+
+<h3><a href="{{UP}}guides/apache-nginx-together/">Apache ve Nginx'i birlikte çalıştırmak</a></h3>
+<p>80 portunu aynı anda tek program kullanabilir. İki sunucuya portları bölüştürme, siteleri aralarında dağıtma ve sık görülen hatalar.</p>
+
+<h3><a href="{{UP}}guides/mcp-local-dev/">MySQL ve yerel siteler için MCP sunucusu</a></h3>
+<p>Claude Code'u Mac'inizdeki MySQL ya da MariaDB veritabanına bağlama, hangi SQL'i çalıştırabileceği ve hangi iş için hangi iznin gerektiği.</p>
+
+<a class="backlink" href="{{UP}}">← BRAMPP ana sayfası</a>

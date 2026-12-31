@@ -1,0 +1,91 @@
+<h1>Localhost'a telefondan bağlanma ve siteyi paylaşma (Mac)</h1>
+<p class="lede">iPhone'da ya da Android telefonda <code>localhost</code> telefonun kendisidir; <code>.test</code> adları ise yalnızca Mac'in <code>/etc/hosts</code> dosyasında kayıtlıdır. Aynı Wi-Fi'deyken geliştirme sunucusunu <code>--host</code> ile başlatın, telefonda Mac'in IP adresini portuyla açın: <code>http://192.168.1.20:5173</code>. Bir <code>.test</code> sitesini açmak ya da müşteriye göstermek için <code>cloudflared tunnel --url</code> komutunu kullanın. Komut, hesap istemeden 4-6 saniyede geçici ve herkese açık bir HTTPS adresi verir. Adres birkaç saniye sonra açılır; bazı günlerde bunun 22 dakikayı bulduğunu ölçtük.</p>
+<p class="meta">Denendi: macOS 27.2.1 · Apache 2.4.72 · Nginx 1.31.11 · PHP 8.5.14 · Node.js 22.24.0 · seçenekler cloudflared 2026.12.2'de denetlendi · telefonun ve tünelin istekleri curl ile taklit edildi</p>
+
+<h2>localhost ve .test telefonda neden açılmaz</h2>
+<p><code>localhost</code> her zaman adresi açan cihazın kendisidir; telefonda ise çalışan bir web sunucusu yoktur. <code>magaza.test</code> gibi bir ad, Mac'in <code>/etc/hosts</code> dosyasındaki bir satırdır. Diğer cihazlar bu dosyayı okumaz, DNS sunucuları da bu adı bilmez. Telefonda Mac'in IP adresini ya da herkese açık bir adresi kullanmanız gerekir.</p>
+
+<h2>Aynı Wi-Fi'deki telefondan localhost'a bağlanma</h2>
+<p>Bu yol, kendi portunda çalışan bir geliştirme sunucusu içindir.</p>
+<ol>
+<li>Terminal'de Mac'in IP adresini öğrenin. Komut bir şey yazmazsa <code>en1</code> ile deneyin.
+<pre><code>$ ipconfig getifaddr en0
+192.168.1.20</code></pre></li>
+<li>Sunucuyu, ağdan gelen bağlantıları kabul edecek biçimde başlatın. Vite bunun için <code>--host</code> ister ve telefonda açacağınız adresi <code>Network:</code> satırında gösterir.
+<pre><code>npm run dev -- --host</code></pre>
+PHP'nin kendi sunucusunda <code>localhost</code> yerine <code>0.0.0.0</code> yazın:
+<pre><code>php -S 0.0.0.0:8000</code></pre></li>
+<li>Telefonda adresin tamamını, <code>http://</code> ve port dahil yazın: <code>http://192.168.1.20:5173</code>.</li>
+</ol>
+<p>Artık aynı ağdaki her cihaz siteyi açabilir. Telefon açamıyorsa Mac'te <code>curl -I -m 5 http://192.168.1.20:5173</code> komutunu çalıştırın. Mac de yanıt alamıyorsa sunucu yalnızca localhost'u dinliyordur. Yalnızca telefon alamıyorsa önce telefonun aynı Wi-Fi'ye bağlı olduğunu doğrulayın, sonra programa macOS güvenlik duvarında izin verin: Sistem Ayarları &gt; Ağ &gt; Güvenlik Duvarı &gt; Seçenekler.</p>
+<p>Service worker'lar ve JavaScript ile kamera erişimi (<code>getUserMedia</code>) böyle bir adreste çalışmaz, çünkü ikisi de <a href="{{UP}}guides/local-https/">HTTPS ya da localhost</a> ister. Bunları tünelle deneyin.</p>
+
+<h2>IP adresini yazınca başka site açılıyor</h2>
+<p>Apache ve Nginx aynı portta birçok site sunar ve siteyi <code>Host</code> başlığındaki ada göre seçer. Telefon bu başlığa <code>192.168.1.20</code> yazar. Hiçbir sitenin adı bu olmadığı için <a href="https://httpd.apache.org/docs/2.4/vhosts/name-based.html">Apache ilk sanal sunucusunu</a>, <a href="https://nginx.org/en/docs/http/request_processing.html">Nginx de varsayılan sunucusunu</a> gösterir; o da çoğunlukla ilkidir. <code>eski.test</code> ve <code>magaza.test</code> ile yaptığımız denemede ikisi de <code>eski.test</code>'i gösterdi. IP adresini, görmek istediğiniz siteye ekleyin:</p>
+<pre><code># Apache, &lt;VirtualHost *:80&gt; içinde
+ServerName  magaza.test
+ServerAlias 192.168.1.20
+
+# Nginx, server { } içinde
+server_name magaza.test 192.168.1.20;</code></pre>
+<p>Değişikliği <code>/opt/homebrew/bin/apachectl -k graceful</code> ya da <code>nginx -s reload</code> ile yükleyin. Apache'de tam yolu yazın, çünkü macOS'in kendi <code>apachectl</code> komutu da vardır. Artık <code>http://192.168.1.20</code> adresi <code>magaza.test</code>'i açar. Port 80 değilse onu da ekleyin; Homebrew iki sunucuyu da 8080 portuna ayarlar. Modeminiz Mac'e sonradan başka bir adres verirse satırı değiştirin.</p>
+<p>HTTPS kullanan bir site için tünel gerekir. Sitenin HTTPS yönlendirmesi telefonu <code>https://magaza.test</code> adresine gönderir; telefon da <a href="{{UP}}guides/local-https/">mkcert</a>'in Mac'inizde ürettiği sertifikaya güvenmez.</p>
+
+<h2>Localhost'u geçici bir adresle internete açma</h2>
+<p>Cloudflare'in <a href="https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/">hızlı tüneli</a> (Quick Tunnel), herkese açık bir adresi Mac'inizdeki web sunucusuna bağlar. Adres başka ağlardan da açılır, telefonlar sertifikasına güvenir. HTTPS'li bir sanal sunucu için:</p>
+<pre><code>brew install cloudflared
+cloudflared tunnel --url https://127.0.0.1:443 \
+  --http-host-header magaza.test \
+  --origin-server-name magaza.test \
+  --no-tls-verify</code></pre>
+<p>Terminal "Your quick Tunnel has been created" yazar ve <code>.trycloudflare.com</code> ile biten bir adres verir. Adres, siz komutu <kbd>Control</kbd>+<kbd>C</kbd> ile durdurana kadar çalışır.</p>
+<ul>
+<li><code>--url</code>: web sunucunuzun adresi. Port 443 değilse değiştirin; Homebrew'un Apache yapılandırmasında 8443'tür.</li>
+<li><code>--http-host-header</code>: sunucunuza iletilen ad. Yazmazsanız sunucuya <code>trycloudflare.com</code> adı gider. Bu adda bir siteniz olmadığı için sunucu ilk sitesini ya da bir hata gösterir.</li>
+<li><code>--origin-server-name</code>: TLS bağlantısı kurulurken söylenen ad (SNI). Yazmazsanız hiç ad gitmez, çünkü hedef bir IP adresidir. Denememizde Apache o zaman <code>421 Misdirected Request</code> yanıtını verdi, Nginx doğru siteyi gösterdi.</li>
+<li><code>--no-tls-verify</code>: kendi sertifika otoritenizin imzaladığı yerel sertifikayı kabul eder. Mac ile Cloudflare arasındaki bağlantı şifreli kalır.</li>
+</ul>
+<p>HTTPS kullanmayan bir siteye <code>--url http://127.0.0.1:80 --http-host-header magaza.test</code> yeter. <code>~/.cloudflared/config.yml</code> dosyasında başka bir tünelin <code>ingress</code> kuralları varsa bu seçeneklerin yerine onlar geçer. Başlamadan önce o dosyanın adını değiştirin.</p>
+<p>Geliştirme sunucusu için <code>--url http://localhost:5173 --http-host-header localhost</code> yazın. Burada <code>127.0.0.1</code> yazmayın: denememizde <code>localhost</code> adıyla başlatılan sunucular yalnızca <code>::1</code> IPv6 adresini dinledi. İkinci seçenek Vite içindir; Vite <a href="https://vite.dev/config/server-options.html#server-allowedhosts">tanımadığı adları</a> "Blocked request" diyerek geri çevirir.</p>
+
+<h2>Herkese açık adres henüz açılmıyor</h2>
+<p>cloudflared, adresi DNS'e yazılmadan önce gösterir. Ölçümlerimizde adres 4-6 saniyede geldi. DNS kaydı 31 Aralık 2026'da bundan 3-11 saniye sonra yazıldı; 23 ve 24 Aralık 2026'da ise yazılması 2 ile 22 dakika arasında sürdü. Bir Cloudflare geliştiricisi bu tür gecikmeleri <a href="https://github.com/cloudflare/cloudflared/issues/1835">açık bir hata kaydında</a> doğruladı. Düzeltme çıkana kadar yoğun saatlerde yine gecikme olabilir.</p>
+<p>Adresi erken açarsanız DNS sunucuları "böyle bir ad yok" yanıtını 60 saniyeye kadar saklar. Siteye artık ulaşılabilse de tarayıcı bu sürede hata verir. Bu yüzden önce Cloudflare'in kendi ad sunucusuna sorun; araya başka sunucu girmediği için bu yanıt hiçbir yerde saklanmaz:</p>
+<pre><code>dig +short ornek-adres.trycloudflare.com @kevin.ns.cloudflare.com</code></pre>
+<p>Komut bir şey yazmıyorsa bekleyin. IP adresleri çıkınca siteyi açın. Beklerken cloudflared'i yeniden başlatmayın: bekleme yeni bir adresle baştan başlar.</p>
+
+<h2>Telefon magaza.test adresine gönderiliyor (WordPress ve benzerleri)</h2>
+<p><code>--http-host-header</code> kullanınca uygulamanız kendi adını <code>magaza.test</code> olarak görür. Bu adı bağlantılara ya da yönlendirmelere yazarsa telefon herkese açık adresten çıkar. İçinde <code>header('Location: https://' . $_SERVER['HTTP_HOST'] . '/panel/')</code> olan deneme sayfamız ziyaretçiyi <code>https://magaza.test/panel/</code> adresine gönderdi. Kendi kodunuzda sunucu adını yazmayın: <code>header('Location: /panel/')</code>.</p>
+<p>WordPress kendi adresini veritabanında, <code>siteurl</code> ve <code>home</code> olarak saklar. Bu yüzden stil dosyaları da bağlantılar da <code>magaza.test</code>'i gösterir. cloudflared herkese açık adı <code>X-Forwarded-Host</code> başlığında iletir. Aşağıdaki satırlar bu adı yalnızca tünelden gelenler için kullanır. Satırları <code>wp-config.php</code> dosyasında, <code>wp-settings.php</code>'yi yükleyen son satırın üstüne koyun:</p>
+<pre><code>$public = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? '';
+if (preg_match('/\.trycloudflare\.com$/', $public)) {
+    $_SERVER['HTTP_HOST'] = $public;
+    $_SERVER['HTTPS'] = 'on';
+    define('WP_HOME', 'https://' . $public);
+    define('WP_SITEURL', 'https://' . $public);
+}</code></pre>
+<p>Dosyada <code>WP_HOME</code> ve <code>WP_SITEURL</code> zaten tanımlıysa o iki satırı bir <code>else</code> bloğuna taşıyın. <a href="https://developer.wordpress.org/advanced-administration/wordpress/wp-config/">Veritabanı değişmez</a>. Satırları küçük bir deneme sayfasıyla ve WordPress 7.2'nin kaynak koduna bakarak denetledik. Yazıların içindeki görseller tam adresleriyle saklanır, bu yüzden açılmayabilir.</p>
+<p>Laravel aynı başlığı, <code>trustProxies</code> ayarına <code>127.0.0.1</code> yazdığınızda okur. Symfony'de <code>trusted_proxies</code> ayarına <code>127.0.0.1</code>, <code>trusted_headers</code> ayarına da <code>x-forwarded-host</code> yazmanız gerekir.</p>
+
+<h2>Telefonda gördüğünüz sorun ve çözümü</h2>
+<table>
+<thead><tr><th scope="col">Gördüğünüz</th><th scope="col">Nedeni</th><th scope="col">Yapılacak</th></tr></thead>
+<tbody>
+<tr><th scope="row">IP adresi yanıt vermiyor</th><td>Sunucu yalnızca localhost'u dinliyor ya da güvenlik duvarı engelliyor</td><td><code>--host</code> ile başlatın; programa izin verin</td></tr>
+<tr><th scope="row">Başka bir site açılıyor</th><td>İlk sanal sunucu yanıt veriyor</td><td><code>ServerAlias</code> ya da <code>server_name</code>; tünelde <code>--http-host-header</code></td></tr>
+<tr><th scope="row">Sertifika uyarısı</th><td>Telefon sertifika otoritenizi tanımıyor</td><td>Tünel kullanın</td></tr>
+<tr><th scope="row">Herkese açık adres bulunamıyor</th><td>Adres henüz DNS'e yazılmadı</td><td>Bekleyin, <code>dig</code> ile sorun</td></tr>
+<tr><th scope="row">Adres <code>magaza.test</code> olarak değişiyor</th><td>Uygulama kendi adını yazıyor</td><td>Göreli yönlendirme; WordPress için yukarıdaki satırlar</td></tr>
+<tr><th scope="row"><code>502 Bad Gateway</code></th><td>cloudflared sunucunuza ulaşamıyor</td><td>Sunucuyu başlatın; <code>--url</code> ve <code>--no-tls-verify</code> seçeneklerini denetleyin</td></tr>
+<tr><th scope="row"><code>Error 1033</code></th><td>cloudflared durmuş ya da bağlantısı kopmuş</td><td>Terminal'e bakın; yeniden başlatırsanız yeni adresi gönderin</td></tr>
+</tbody>
+</table>
+
+<h2>Bağlantıyı göndermeden önce</h2>
+<p>Cloudflare hızlı tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez. Aynı anda en çok 200 istek sürebilir, fazlası <code>429</code> alır. Server-Sent Events çalışmaz. Adres her başlatmada değişir.</p>
+<div class="callout"><p><b>Adresi bilen herkes siteyi açabilir ve verilerini görebilir.</b> Tünel, sunucunuza Mac'in kendisinden bağlanır. Bu yüzden <code>Require local</code> ya da <code>allow 127.0.0.1</code> gibi kurallar her ziyaretçiyi içeri alır; örneğin aynı sanal sunucudaki phpMyAdmin de açılır.</p></div>
+<p>Yalnızca bir kişiyi içeri almak için komuta <a href="https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/#restrict-access-by-email"><code>--allowed-mail musteri@example.com</code></a> ekleyin (cloudflared 2026.9.2 ve sonrası). Ziyaretçi bu e-posta adresini yazar ve tek kullanımlık bir kod alır. Uygulamanın ya da web sunucusunun kendi girişi de iş görür. İşiniz bitince tüneli durdurun. Tüneli hiçbir zaman 3306, 5432 ya da 6379 gibi bir veritabanı portuna yöneltmeyin.</p>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p>Homebrew'un Apache, Nginx ve PHP'sini çalıştıran ücretsiz ve açık kaynaklı Mac uygulaması <a href="{{UP}}">BRAMPP</a>, aynı tüneli aynı seçeneklerle sitenin yanındaki düğmeden açar ve adresi karekoduyla birlikte gösterir. Adresin yayımlanıp yayımlanmadığını önce Cloudflare'in ad sunucusuna, sonra Mac'in çözümleyicisine ve üç genel DNS sunucusuna sorar, yayımlanınca haber verir. Ziyaretçiden kullanıcı adı ve parola isteyebilir, paylaşımın 1, 4, 8 ya da 24 saat sonra kapanmasını seçebilirsiniz; BRAMPP'ten çıkınca ya da BRAMPP çökünce paylaşım da kapanır. phpMyAdmin ve Adminer ziyaretçiye kapalı kalır; alan adı olmayan bir geliştirme sunucusu da <code>127.0.0.1</code>'i dinliyor ve herkese açık adı kabul ediyorsa portuyla paylaşılabilir. BRAMPP uygulamanızı değiştirmez, bu yüzden WordPress için yukarıdaki satırlar burada da gerekir.</p>
+<a class="backlink" href="{{UP}}guides/">← Bütün rehberler</a>

@@ -1,12 +1,13 @@
 {
  "published": "2026-08-08",
+ "modified": "2026-12-31",
  "en": {
-  "title": "An MCP server for your local development environment",
-  "desc": "What Model Context Protocol changes for local development, why scoped permissions matter more than tool count, and how to expose a dev environment to an assistant safely."
+  "title": "MCP server for MySQL and local sites on a Mac",
+  "desc": "Connect Claude Code to a MySQL or MariaDB database on your Mac in five steps. SQL only reads unless the call and your permission allow a change."
  },
  "tr": {
-  "title": "Yerel geliştirme ortamınız için MCP sunucusu",
-  "desc": "Model Context Protocol'ün yerel geliştirmede neyi değiştirdiği, izin kapsamlarının araç sayısından neden önemli olduğu ve ortamı bir asistana güvenle açmanın yolu."
+  "title": "Mac'te MySQL ve yerel siteler için MCP sunucusu",
+  "desc": "Claude Code'u Mac'inizdeki MySQL ya da MariaDB veritabanına beş adımda bağlayın. SQL salt okunur çalışır; değişiklik için izniniz ve çağrıda onay gerekir."
  },
  "path": "guides/mcp-local-dev",
  "nav": "guides/",

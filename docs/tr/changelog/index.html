@@ -2,616 +2,319 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Değişiklikler — her BRAMPP sürümünde ne değişti</title>
-<meta name="description" content="Her BRAMPP sürümü, neyi eklediği ve neyi düzelttiği: Cloudflare tüneliyle yerel site paylaşımı, MCP sunucusu ve araçları, veritabanı yedekleme ve geri yükleme, yol boyunca bulunan hatalar.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BRAMPP değişiklik günlüğü: sürüm sürüm neler değişti</title>
+<meta name="description" content="Her BRAMPP sürümünde eklenen, değişen ve düzeltilenler: paylaşımda süre sınırı, PHP 8.6, phpMyAdmin&#x27;de büyük SQL dosyaları, MCP sunucusu ve ötesi.">
 <link rel="canonical" href="https://macitkaraca.github.io/brampp/tr/changelog/">
 <link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/changelog/">
 <link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/changelog/">
 <link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/changelog/">
 <link rel="icon" type="image/png" href="../../assets/icon-256.png">
-<meta property="og:type" content="article">
-<meta property="og:title" content="Değişiklikler — her BRAMPP sürümünde ne değişti">
-<meta property="og:description" content="Her BRAMPP sürümü, neyi eklediği ve neyi düzelttiği: Cloudflare tüneliyle yerel site paylaşımı, MCP sunucusu ve araçları, veritabanı yedekleme ve geri yükleme, yol boyunca bulunan hatalar.">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="BRAMPP değişiklik günlüğü: sürüm sürüm neler değişti">
+<meta property="og:description" content="Her BRAMPP sürümünde eklenen, değişen ve düzeltilenler: paylaşımda süre sınırı, PHP 8.6, phpMyAdmin&#x27;de büyük SQL dosyaları, MCP sunucusu ve ötesi.">
 <meta property="og:url" content="https://macitkaraca.github.io/brampp/tr/changelog/">
-<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-cover.png">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-tr.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">
-{
- "@context": "https://schema.org",
- "@type": "WebPage",
- "name": "Değişiklikler — her BRAMPP sürümünde ne değişti",
- "description": "Her BRAMPP sürümü, neyi eklediği ve neyi düzelttiği: Cloudflare tüneliyle yerel site paylaşımı, MCP sunucusu ve araçları, veritabanı yedekleme ve geri yükleme, yol boyunca bulunan hatalar.",
- "inLanguage": "tr",
- "datePublished": "2026-08-10",
- "image": "https://macitkaraca.github.io/brampp/assets/og-cover.png",
- "author": {
-  "@type": "Person",
-  "name": "Macit Karaca",
-  "url": "https://github.com/macitkaraca"
- },
- "publisher": {
-  "@type": "Organization",
-  "name": "Karaca Teknoloji"
- },
- "mainEntityOfPage": "https://macitkaraca.github.io/brampp/tr/changelog/"
-}
-</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP değişiklik günlüğü: sürüm sürüm neler değişti","description":"Her BRAMPP sürümünde eklenen, değişen ve düzeltilenler: paylaşımda süre sınırı, PHP 8.6, phpMyAdmin'de büyük SQL dosyaları, MCP sunucusu ve ötesi.","inLanguage":"tr","datePublished":"2026-08-10","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/changelog/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"Değişiklikler","item":"https://macitkaraca.github.io/brampp/tr/changelog/"}]}</script>
 <style>
-/* ══ tokens ═════════════════════════════════════════════ */
 :root{
-  --bg:#0b1526; --bg-2:#122540; --bg-3:#0e1c31;
-  --fg:#eaf1fa; --fg-2:#c6d5e8; --muted:#9db1c9; --dim:#7d92ad;
-  --amber:#f59e0b; --amber-lo:#d97706; --amber-hi:#fbbf24;
-  --card:#13233c; --card-2:#101d33; --panel:#0f1e35;
-  --line:#22365a; --line-soft:#1b2d4c; --line-hair:rgba(120,155,200,.14);
-  --green:#34d399;
-  --r-xs:9px; --r-sm:12px; --r-md:16px; --r-lg:22px;
-  --shadow-lg:0 28px 64px -28px rgba(0,0,0,.85);
-  --shadow-md:0 16px 36px -22px rgba(0,0,0,.9);
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Apple Color Emoji",sans-serif;
-  --maxw:1120px;
-  --pad:26px;
-  --bar-h:66px;
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
 }
-
-/* ══ base ═══════════════════════════════════════════════ */
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 16px);-webkit-text-size-adjust:100%}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
 body{
-  font-family:var(--sans);
-  font-size:clamp(16px,0.98rem + 0.12vw,17.5px);
-  line-height:1.7;
-  color:var(--fg);
-  background:var(--bg);
-  background-image:
-    radial-gradient(1200px 680px at 50% -220px,rgba(245,158,11,.15),transparent 68%),
-    radial-gradient(900px 520px at 88% 12%,rgba(56,110,180,.14),transparent 70%),
-    linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 58%,var(--bg-3) 100%);
-  background-attachment:scroll,scroll,fixed;
-  min-height:100vh;
-  overflow-x:hidden;
-  -webkit-font-smoothing:antialiased;
-  text-rendering:optimizeLegibility;
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
 }
-img{max-width:100%;height:auto;display:block}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{color:var(--amber-hi)}
-code,kbd{font-family:var(--mono);font-size:.86em}
-code{
-  background:rgba(6,14,27,.75);border:1px solid rgba(90,130,180,.22);
-  padding:1.5px 7px;border-radius:7px;color:var(--amber-hi);white-space:nowrap;
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
 }
-:focus-visible{outline:2.5px solid var(--amber-hi);outline-offset:3px;border-radius:8px}
-::selection{background:rgba(245,158,11,.28)}
-.wrap{max-width:var(--maxw);margin-inline:auto;padding-inline:var(--pad);width:100%}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-
-/* ══ fixed top bar ══════════════════════════════════════ */
-/* Bölüm menüsü — sabit çubuğun ortasında. Dar ekranda gizlenir: indirme ve
-   dil düğmeleri her zaman erişilebilir kalmalı, menü ikincil. */
-.navlinks{display:flex;align-items:center;gap:2px;flex:1;justify-content:center;
-  overflow:hidden}
-.navlinks a{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:500;
-  padding:6px 10px;border-radius:8px;white-space:nowrap;transition:color .15s,background .15s}
-.navlinks a:hover{color:var(--fg);background:rgba(255,255,255,.07)}
-.navlinks a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-.topbar{
-  position:fixed;inset:0 0 auto 0;z-index:80;
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  min-height:var(--bar-h);
-  padding:12px max(14px,calc((100vw - var(--maxw))/2 + var(--pad)));
-  pointer-events:none;
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
 }
-/* Marka bloğu — solda logo + isim. Çubuğun kimliğini taşır, kaydırmadan
-   bağımsız her zaman görünür. */
-.brandmark{display:flex;align-items:center;gap:9px;text-decoration:none;flex:0 0 auto}
-.brandmark img{width:26px;height:26px;border-radius:6px;display:block}
-.brandmark b{font-size:17px;font-weight:800;letter-spacing:-.3px;color:var(--fg)}
-.brandmark b i{font-style:normal;color:var(--amber-hi)}
-.barcta{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-@media (max-width:620px){.brandmark b{display:none}}
-.topbar::before{
-  content:"";position:absolute;inset:0;z-index:-1;
-  background:rgba(11,21,38,.78);
-  -webkit-backdrop-filter:saturate(1.5) blur(14px);
-  backdrop-filter:saturate(1.5) blur(14px);
-  border-bottom:1px solid var(--line-soft);
-  opacity:0;transition:opacity .22s ease;
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
 }
-/* Zemin yalnızca kaydırınca gelir: hero'nun üstünde kutu görünmesin, ama
-   içerik menünün altından geçerken yazılar okunaksız kalmasın. */
-.topbar.is-scrolled::before{opacity:1}
-@media (prefers-reduced-motion:reduce){.topbar::before{transition:none}}
-.topbar>*{pointer-events:auto;min-width:0}
-.pill{
-  display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;
-  font-size:13.5px;font-weight:600;line-height:1;letter-spacing:.1px;
-  text-decoration:none;white-space:nowrap;
-  padding:10px 16px;border-radius:999px;
-  border:1px solid rgba(130,165,210,.3);
-  background:rgba(11,21,38,.7);color:var(--fg);
-  -webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);
-  box-shadow:0 8px 26px -12px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);
-  transition:border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease;
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
 }
-.pill:hover{color:var(--fg);border-color:rgba(245,158,11,.6);transform:translateY(-1px)}
-.pill-dl{
-  background:linear-gradient(135deg,rgba(217,119,6,.96),rgba(245,158,11,.96));
-  color:#1b1206;border-color:rgba(251,191,36,.55);
-  box-shadow:0 10px 28px -14px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.28);
-}
-.pill-dl:hover{color:#1b1206;border-color:rgba(255,255,255,.6)}
-.pill .ov{overflow:hidden;text-overflow:ellipsis}
-.sticky-dl{
-  opacity:0;visibility:hidden;transform:translateY(-14px) scale(.95);
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear .32s;
-}
-.sticky-dl.is-visible{
-  opacity:1;visibility:visible;transform:none;
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear 0s;
-}
-
-/* ══ hero ═══════════════════════════════════════════════ */
-.hero{padding-top:calc(var(--bar-h) + 42px);padding-bottom:6px;text-align:center}
-.hero-icon{
-  width:116px;height:116px;margin-inline:auto;border-radius:26px;
-  filter:drop-shadow(0 20px 42px rgba(0,0,0,.62)) drop-shadow(0 0 34px rgba(245,158,11,.18));
-}
-h1{
-  font-size:clamp(44px,8.4vw,74px);line-height:1.0;font-weight:800;
-  letter-spacing:-.035em;margin:24px 0 0;
-}
-h1 .amber{
-  background:linear-gradient(112deg,var(--amber-hi) 8%,var(--amber-lo) 92%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
-}
-.h1sub{
-  display:block;margin-top:16px;
-  font-size:clamp(17px,2.5vw,24px);line-height:1.35;font-weight:600;
-  letter-spacing:-.015em;color:var(--fg-2);
-}
-.tag{
-  font-size:clamp(16.5px,1.9vw,19.5px);line-height:1.62;color:var(--muted);
-  max-width:660px;margin:20px auto 0;
-}
-.tag b{color:var(--fg);font-weight:600}
-.cta{margin-top:36px;display:flex;gap:13px;justify-content:center;flex-wrap:wrap}
 .btn{
-  display:inline-flex;align-items:center;gap:9px;
-  padding:15px 30px;border-radius:14px;text-decoration:none;
-  font-weight:650;font-size:16.5px;line-height:1.2;white-space:nowrap;
-  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease;
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
 }
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
 .btn-primary{
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber) 60%,var(--amber-hi));
-  color:#1b1206;
-  box-shadow:0 16px 36px -16px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.3);
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
 }
-.btn-primary:hover{color:#1b1206;transform:translateY(-2px);box-shadow:0 24px 46px -16px rgba(245,158,11,1),inset 0 1px 0 rgba(255,255,255,.34)}
-.btn-ghost{
-  border:1.5px solid rgba(120,160,210,.32);color:var(--fg);
-  background:rgba(19,35,60,.55);
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
 }
-.btn-ghost:hover{color:var(--fg);transform:translateY(-2px);border-color:rgba(150,190,235,.5);background:rgba(24,43,73,.78)}
-.trust{margin-top:22px;font-size:14px;letter-spacing:.25px;color:var(--dim)}
-.trust b{color:var(--fg-2);font-weight:650}
-.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:32px auto 0;max-width:740px}
-.chips span{
-  background:rgba(19,35,60,.6);border:1px solid var(--line-soft);border-radius:10px;
-  padding:6px 12px;font-size:13px;line-height:1.2;color:var(--muted);
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
 }
-.chips b{color:var(--amber);font-weight:750}
-
-/* ══ proof shot ═════════════════════════════════════════ */
-.proof{padding-top:48px}
-.frame{
-  border-radius:var(--r-lg);overflow:hidden;
-  border:1px solid var(--line);background:var(--card);
-  box-shadow:var(--shadow-lg);
-}
-.frame-bar{
-  display:flex;gap:7px;align-items:center;
-  padding:12px 16px;border-bottom:1px solid var(--line-soft);
-  background:linear-gradient(180deg,#13233c,#0e1c31);
-}
-.frame-bar i{width:11px;height:11px;border-radius:50%;background:#2b4166;display:block}
-.frame-bar i:first-child{background:#3f5a80}
-.proof-cap{text-align:center;color:var(--dim);font-size:14.5px;margin-top:18px}
-
-/* ══ sections ═══════════════════════════════════════════ */
-section{padding-block:clamp(58px,7.2vw,100px)}
-.band{
-  background:linear-gradient(180deg,rgba(9,17,31,.5),rgba(9,17,31,.16));
-  border-top:1px solid var(--line-hair);border-bottom:1px solid var(--line-hair);
-}
-.shead{text-align:center;max-width:760px;margin-inline:auto}
-.eyebrow{
-  display:inline-block;font-size:12px;font-weight:750;
-  letter-spacing:.16em;text-transform:uppercase;color:var(--amber);
-  padding:5px 12px;border-radius:999px;
-  border:1px solid rgba(245,158,11,.26);background:rgba(245,158,11,.07);
-  margin-bottom:16px;
-}
-h2{font-size:clamp(27px,3.6vw,41px);line-height:1.14;letter-spacing:-.028em;font-weight:750;margin:0}
-.lede{color:var(--muted);font-size:clamp(16px,1.6vw,17.5px);line-height:1.68;margin-top:16px}
-.lede b{color:var(--fg);font-weight:600}
-.sub-h{
-  font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);text-align:center;margin:40px 0 16px;
-}
-
-/* ══ problem / solution ═════════════════════════════════ */
-.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:38px}
-.vs-card{
-  border-radius:var(--r-md);padding:26px 24px;
-  border:1px solid var(--line-soft);
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.vs-card h3{font-size:17px;font-weight:700;letter-spacing:-.01em;margin-bottom:10px}
-.vs-card p{color:var(--muted);font-size:15.5px;line-height:1.68}
-.vs-card .kicker{
-  display:block;font-size:11.5px;font-weight:750;letter-spacing:.14em;
-  text-transform:uppercase;margin-bottom:12px;
-}
-.vs-old .kicker{color:var(--dim)}
-.vs-new{border-color:rgba(245,158,11,.3);background:linear-gradient(165deg,rgba(37,32,18,.9),var(--card-2))}
-.vs-new .kicker{color:var(--amber)}
-
-/* ══ tables ═════════════════════════════════════════════ */
-.tscroll{
-  overflow-x:auto;-webkit-overflow-scrolling:touch;
-  border-radius:var(--r-md);border:1px solid var(--line-soft);
-  background:var(--card);box-shadow:var(--shadow-md);
-}
-table{width:100%;border-collapse:collapse;min-width:580px}
-th,td{padding:15px 18px;text-align:left;font-size:15px;line-height:1.55;border-bottom:1px solid var(--line-soft);vertical-align:top}
-tr:last-child th,tr:last-child td{border-bottom:0}
-thead th{
-  background:var(--panel);font-weight:700;font-size:13.5px;
-  letter-spacing:.05em;color:var(--fg);white-space:nowrap;
-}
-tbody th{font-weight:600;color:var(--fg);width:24%}
-td{color:var(--muted)}
-td.win{color:var(--fg);font-weight:600;background:rgba(245,158,11,.055)}
-.cmp thead th:last-child{color:var(--amber-hi);background:rgba(245,158,11,.09)}
-
-/* ══ feature cards ══════════════════════════════════════ */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:40px}
-.card{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:26px 24px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
-}
-.card:hover{transform:translateY(-3px);border-color:rgba(150,190,235,.34);box-shadow:0 22px 40px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.06)}
-.card .ico{
-  width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
-  font-size:20px;line-height:1;margin-bottom:15px;
-  background:radial-gradient(120% 120% at 30% 20%,rgba(245,158,11,.24),rgba(245,158,11,.06));
-  border:1px solid rgba(245,158,11,.24);
-}
-.card h3{font-size:17.5px;font-weight:680;letter-spacing:-.012em;margin-bottom:9px}
-.card p{color:var(--muted);font-size:15px;line-height:1.66}
-
-/* ══ tour ═══════════════════════════════════════════════ */
-.tour{display:grid;gap:clamp(40px,5vw,64px);margin-top:44px}
-.tour figure{margin:0}
-.tour .frame{margin-bottom:18px}
-.tour figcaption{color:var(--muted);font-size:15.5px;line-height:1.68;max-width:860px}
-.tour figcaption b{color:var(--fg);display:block;font-size:17.5px;font-weight:680;letter-spacing:-.01em;margin-bottom:6px}
-.tour .n{
-  display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.1em;
-  color:var(--amber);background:rgba(245,158,11,.08);
-  border:1px solid rgba(245,158,11,.24);border-radius:999px;
-  padding:4px 11px;margin-bottom:12px;
-}
-
-/* ══ install ════════════════════════════════════════════ */
-.steps{counter-reset:s;list-style:none;margin:40px auto 0;max-width:780px;display:grid;gap:14px}
-.steps li{
-  position:relative;counter-increment:s;
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:19px 24px 19px 68px;color:var(--muted);font-size:15.5px;line-height:1.66;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.steps li::before{
-  content:counter(s);position:absolute;left:22px;top:18px;
-  width:30px;height:30px;border-radius:50%;
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber-hi));color:#1b1206;
-  font-size:14px;font-weight:750;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 6px 16px -8px rgba(245,158,11,.9);
-}
-.steps b{color:var(--fg);font-weight:650}
-.gate{
-  max-width:860px;margin:40px auto 0;overflow:hidden;
-  border:1px solid rgba(180,140,50,.34);border-radius:var(--r-md);
-  background:linear-gradient(165deg,#1e1a10,#141f33);
-  box-shadow:var(--shadow-md);
-}
-.gate-h{
-  margin:0;padding:17px 24px;border-bottom:1px solid rgba(180,140,50,.26);
-  font-size:16.5px;font-weight:680;letter-spacing:-.01em;
-  display:flex;gap:10px;align-items:center;
-}
-.gate-b{padding:22px 24px}
-.gate-b>p{color:var(--muted);font-size:15px;line-height:1.68;margin-bottom:18px}
-.gate .tscroll{background:#111e33;border-color:rgba(160,130,60,.24);box-shadow:none}
-.gate table{min-width:540px}
-.gate thead th{background:#17243b}
-.gate tbody th{width:32%;color:var(--amber-hi);font-weight:680}
-.note{
-  margin-top:18px;padding:14px 18px;border-left:3px solid var(--amber);
-  background:rgba(245,158,11,.08);border-radius:0 var(--r-xs) var(--r-xs) 0;
-  color:var(--muted);font-size:14.5px;line-height:1.66;
-}
-.note b{color:var(--fg)}
-
-/* ══ mcp ════════════════════════════════════════════════ */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:14px;margin-top:40px}
-.stat{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px 16px;text-align:center;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.stat .num{
-  display:block;font-size:30px;font-weight:780;line-height:1.15;
-  letter-spacing:-.03em;color:var(--amber-hi);
-}
-.stat .lbl{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
-.perms{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:26px}
-.perms span{
-  border:1px solid var(--line);border-radius:999px;
-  padding:8px 16px;font-size:13.5px;line-height:1.3;
-  color:var(--muted);background:rgba(19,35,60,.55);
-}
-.perms b{color:var(--fg);font-weight:680}
-.clients{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin-top:16px}
-.client{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px;text-align:center;font-weight:650;font-size:15.5px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.client small{display:block;color:var(--dim);font-weight:400;font-size:13.5px;margin-top:5px}
-.endpoint{text-align:center;margin-top:26px;color:var(--dim);font-size:14.5px;line-height:1.7}
-
-/* ══ faq ════════════════════════════════════════════════ */
-.faq{max-width:820px;margin:40px auto 0;display:grid;gap:10px}
-details{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);overflow:hidden;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:border-color .2s ease;
-}
-details[open]{border-color:rgba(150,190,235,.32)}
-summary{
-  cursor:pointer;font-weight:650;font-size:16.5px;line-height:1.5;
-  padding:18px 52px 18px 22px;position:relative;list-style:none;
-}
-summary::-webkit-details-marker{display:none}
-summary::after{
-  content:"";position:absolute;right:22px;top:26px;width:9px;height:9px;
-  border-right:2px solid var(--amber);border-bottom:2px solid var(--amber);
-  transform:rotate(45deg);transition:transform .22s ease;
-}
-details[open] summary::after{transform:rotate(-135deg);top:29px}
-details p{color:var(--muted);font-size:15.5px;line-height:1.7;padding:0 22px 20px}
-
-/* ══ footer ═════════════════════════════════════════════ */
-footer{
-  border-top:1px solid var(--line-hair);
-  padding-top:52px;padding-bottom:72px;
-  text-align:center;color:var(--dim);font-size:14.5px;line-height:1.75;
-}
-footer p+p{margin-top:10px}
-footer b{color:var(--fg-2);font-weight:650}
-footer .fine{font-size:13px;color:#8ea3bd;margin-top:16px}
-
-/* ══ responsive ═════════════════════════════════════════ */
-@media (max-width:1200px){:root{--maxw:980px}}
-@media (max-width:900px){
-  :root{--maxw:760px}
-  .vs{grid-template-columns:1fr}
-  .hero{padding-top:calc(var(--bar-h) + 30px)}
-}
-@media (max-width:600px){
-  :root{--pad:18px;--bar-h:58px}
-  .topbar{padding:10px 14px;gap:8px}
-  .pill{font-size:12.5px;padding:9px 13px;gap:6px}
-  .hero{padding-top:calc(var(--bar-h) + 26px)}
-  .hero-icon{width:92px;height:92px;border-radius:21px}
-  h1{letter-spacing:-.03em}
-  .btn{padding:14px 24px;font-size:15.5px;flex:1 1 100%;justify-content:center}
-  .cta{gap:10px}
-  .card,.vs-card{padding:22px 19px}
-  .steps li{padding:17px 19px 17px 60px;font-size:15px}
-  .steps li::before{left:18px}
-  .gate-h,.gate-b{padding-inline:17px}
-  summary{font-size:15.5px;padding:16px 44px 16px 18px}
-  summary::after{right:18px}
-  details p{padding:0 18px 18px;font-size:15px}
-  .frame-bar{padding:10px 13px}
-  .frame-bar i{width:9px;height:9px}
-  .hide-sm{display:none}
-  th,td{padding:13px 15px;font-size:14.5px}
-}
-@media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{transition:none!important;animation:none!important}
-  .sticky-dl{transition:none!important}
-}
-.secmore{margin:30px 0 0;text-align:center}
-.secmore .btn{font-size:15px}
-
-
-
-/* ── Mobil gezinme ─────────────────────────────────────────
-   Tek sayfadan çok sayfaya geçince menüyü dar ekranda gizlemek gezinmeyi
-   tümden kapatıyordu. ≤900px'te bağlantılar hamburger düğmesinin açtığı bir
-   panele taşınıyor; panel çubuğun üstüne bindiği için --bar-h değişmiyor. */
-.navtoggle{display:none;width:40px;height:38px;flex-direction:column;align-items:center;
-  justify-content:center;gap:4px;padding:0;cursor:pointer;
-  background:rgba(255,255,255,.06);border:1px solid var(--line-soft);border-radius:10px}
-.navtoggle span{display:block;width:17px;height:2px;border-radius:2px;background:var(--fg);
-  transition:transform .2s ease,opacity .2s ease}
-.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
 .navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
-.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
-@media (max-width:1024px){
-  .navtoggle{display:flex}
-  .navlinks{display:none;position:absolute;top:100%;left:0;right:0;z-index:79;
-    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;
-    overflow:visible;pointer-events:auto;
-    background:rgba(11,21,38,.98);
-    -webkit-backdrop-filter:saturate(1.5) blur(14px);backdrop-filter:saturate(1.5) blur(14px);
-    border-bottom:1px solid var(--line-soft);
-    padding:8px max(14px,var(--pad)) 12px}
-  .navlinks.open{display:flex}
-  .navlinks a{font-size:15px;padding:11px 12px;border-radius:9px}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
 }
-.navlinks a{white-space:nowrap}
-/* Site CSS'i satır içi <code> için white-space:nowrap veriyor; bu, uzun bir
-   komut satırının ("mysqldump --single-transaction …") dar ekranda sayfayı
-   kendi genişliğine zorlamasına yol açıyordu. Metin içindeki kod sarılabilsin,
-   <pre> içindeki kod bloğu ise biçimini korusun. */
-code{white-space:normal;overflow-wrap:anywhere}
-pre code{white-space:pre;overflow-wrap:normal}
-/* Mobil üst çubuk düzeni: solda logo + marka adı, sağda dil seçimi ve menü
-   düğmesi. İndirme düğmesi dar ekranda çıkarıldı — hem yer kaplıyordu hem de
-   indirme zaten her sayfanın gövdesinde duruyor. */
-@media (max-width:1024px){
-  .topbar .pill-dl{display:none}
-  .brandmark b{display:inline !important}
-  .barcta{gap:6px}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
 }
-@media (max-width:380px){
-  .brandmark b{font-size:15.5px}
-  .pill{font-size:12px;padding:8px 10px}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
 }
-/* ── Dil kutusu ────────────────────────────────────────────
-   Düğme bulunduğunuz dili gösterir; liste iki seçeneği sunar. Panel sağ kenara
-   hizalı çünkü kutu her zaman çubuğun/footer'ın sağ ucunda duruyor. */
-.langsel{position:relative;flex:0 0 auto}
-.langbtn{cursor:pointer;font-family:inherit}
-.langbtn .chev{font-size:10px;opacity:.7;margin-left:1px}
-.langmenu{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:90;
-  min-width:158px;padding:6px;border-radius:12px;
-  background:rgba(13,24,42,.98);border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  box-shadow:0 18px 40px -18px rgba(0,0,0,.85)}
-.langmenu.open{display:block}
-.langmenu a{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;
-  text-decoration:none;color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
-.langmenu a:hover{background:rgba(255,255,255,.07);color:var(--fg)}
-.langmenu a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-
-/* ── Site footer'ı ─────────────────────────────────────────
-   Alt sayfalarda ana sayfadaki kısa footer yerine sütunlu sürüm kullanılıyor;
-   her sayfadan diğer sayfalara ve rehberlere çıkış olsun diye. */
-.sitefoot{border-top:1px solid var(--line-soft);margin-top:80px;padding:44px 0 40px;
-  background:rgba(6,13,26,.5)}
-.footgrid{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.footgrid h2{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);margin:0 0 12px}
-.footgrid a{display:block;color:var(--muted);text-decoration:none;font-size:14.5px;
-  line-height:1.5;margin:0 0 8px}
-.footgrid a:hover{color:var(--amber-hi)}
-.footlang .langmenu{right:auto;left:0;top:auto;bottom:calc(100% + 6px)}
-.footbase{margin-top:34px;padding-top:22px;border-top:1px solid var(--line-soft);
-  color:var(--muted);font-size:14.5px;line-height:1.7}
-.footbase p{margin:0 0 6px}
-.footbase a{color:var(--muted);text-decoration:none}
-.footbase a:hover{color:var(--amber-hi)}
-.footbase .fine{font-size:13px;color:#8ea3bd;margin-top:12px}
-@media (max-width:1024px){
-  /* Dil kutusu menü ikonunun hemen soluna yapışsın — ortada asılı kalmasın. */
-  .topbar .barcta{margin-left:auto}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
 }
-
-main.guide{max-width:760px;margin:0 auto;padding:calc(var(--bar-h) + 48px) var(--pad) 96px}
-main.page{padding-top:calc(var(--bar-h) + 40px)}
-.guide h1,.page h1{font-size:clamp(30px,4.4vw,42px);line-height:1.15;letter-spacing:-.8px;margin:0 0 14px}
-.guide .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:0 0 12px}
-.guide .meta{font-size:13px;color:var(--dim);margin:0 0 40px}
-.guide h2{font-size:25px;letter-spacing:-.3px;margin:44px 0 12px;scroll-margin-top:90px}
-.guide h3{font-size:19px;margin:28px 0 8px}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
 .guide p{margin:0 0 17px}
-.guide h2+p,.guide h3+p{margin-top:0}
-.guide p,.guide li{font-size:17px;line-height:1.72;color:#cfdcec}
-.guide ul,.guide ol{padding-left:22px;margin:12px 0}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
 .guide li{margin:7px 0}
-.guide strong{color:var(--fg)}
-.guide pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:16px 0}
-.guide pre code{background:none;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.guide code{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14.5px}
-.callout{border:1px solid var(--line);border-left:3px solid var(--amber);background:rgba(245,158,11,.06);border-radius:10px;padding:14px 18px;margin:22px 0}
-.callout p{margin:0;font-size:16px}
-.callout b{color:var(--amber-hi)}
-.guide table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15.5px}
-.guide th,.guide td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
-.guide th{background:rgba(255,255,255,.04);font-weight:600}
-.backlink{display:inline-block;margin-top:48px;color:var(--muted);text-decoration:none;font-size:15px}
-.backlink:hover{color:var(--amber-hi)}
-.pagehead{max-width:820px;margin:0 auto 8px;padding:0 var(--pad);text-align:center}
-.pagehead .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:12px auto 0;max-width:660px}
-.crumb{font-size:13px;color:var(--dim);margin:0 0 16px}
-.crumb a{color:var(--muted);text-decoration:none}
-.crumb a:hover{color:var(--amber-hi)}
-.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:900px;margin:56px auto 0;padding:0 var(--pad)}
-.nextprev a{display:block;border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;background:var(--card)}
-.nextprev a:hover{border-color:var(--amber);background:rgba(245,158,11,.05)}
-.nextprev small{display:block;color:var(--dim);font-size:12px;margin-bottom:3px}
-.nextprev b{color:var(--fg);font-size:15.5px}
-/* Tanıtım sayfaları: başlıklar ortalı (.shead ana sayfayla aynı), gövde metni ise
-   ortalanmış 780px'lik bir sütunda sola dayalı — uzun paragraflar böyle okunuyor. */
-.page .para,.page .bullets,.page .callout,.page .sub-h,.page pre{max-width:780px;margin-left:auto;margin-right:auto}
-.page .para{font-size:17px;line-height:1.72;color:#cfdcec;margin-top:0;margin-bottom:17px}
-.page .bullets{margin-top:14px;margin-bottom:14px;padding-left:22px}
-.page .bullets li{font-size:17px;line-height:1.72;color:#cfdcec;margin:8px 0}
-.page .para b,.page .bullets b{color:var(--fg)}
-.page .note{max-width:780px;margin-left:auto;margin-right:auto}
-/* Uzun satır içi kod ("mysqldump --single-transaction …") bölünemediği için dar
-   ekranda sayfayı kendi genişliğine zorluyordu. Site CSS'i <code> için
-   white-space:nowrap veriyor — onu geçmeden overflow-wrap tek başına işe
-   yaramıyor. <pre> içindeki blok kod biçimini korur. */
-.page code,.guide code{white-space:normal;overflow-wrap:anywhere}
-.page pre code,.guide pre code{white-space:pre;overflow-wrap:normal}
-.page section:first-of-type{padding-top:8px}
-.page pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin-top:16px;margin-bottom:16px}
-.page pre code{background:none;border:0;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.page kbd{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14px}
-/* Ana sayfadaki .sub-h tablo etiketi olarak tasarlandı (13px, büyük harf, ortalı).
-   Uzun metin sayfalarında ara başlık gibi okunması gerekiyor. */
-.page .sub-h{font-size:21px;font-weight:650;letter-spacing:-.2px;text-transform:none;
-  color:var(--fg);text-align:left;margin-top:38px;margin-bottom:10px}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
 </style>
 </head>
 <body>
-<nav class="topbar is-scrolled" aria-label="Site">
-  <a class="brandmark" href="../../tr/" aria-label="BRAMPP"><img src="../../assets/icon-256.png" alt="" width="26" height="26"><b>BRA<i>MPP</i></b></a>
+<a class="skip" href="#main">İçeriğe geç</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../../tr/"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
   <div class="navlinks" id="sitenav"><a href="../../tr/features/">Özellikler</a><a href="../../tr/install/">Kurulum</a><a href="../../tr/mcp/">MCP</a><a href="../../tr/compare/">Karşılaştırma</a><a href="../../tr/guides/">Rehberler</a><a href="../../tr/changelog/" aria-current="true">Değişiklikler</a><a href="../../tr/#faq">SSS</a></div>
   <div class="barcta">
-    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ DMG</a>
-    <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-bar"><span aria-hidden="true">🇹🇷</span>Türkçe<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-bar" role="menu"><a href="../../changelog/" hreflang="en" lang="en" role="menuitem"><span aria-hidden="true">🇬🇧</span>English</a><a href="../../tr/changelog/" hreflang="tr" lang="tr" role="menuitem" aria-current="true"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
+    <div class="langs"><a href="../../changelog/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../tr/changelog/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">İndir</a>
   </div>
-  <button class="navtoggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
 </nav>
-<main class="page">
+<main id="main" class="page">
 <div class="pagehead">
   <p class="crumb"><a href="../../tr/">BRAMPP</a> → Değişiklikler</p>
   <span class="eyebrow">Değişiklikler</span>
   <h1>Sürüm sürüm ne değişti</h1>
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
+<nav class="wrap" aria-label="Sürüme git"><p class="ver"><a href="#v210">2.10</a><a href="#v209">2.09</a><a href="#v208">2.08</a><a href="#v207">2.07</a><a href="#v206">2.06</a><a href="#v205">2.05</a><a href="#v204">2.04</a><a href="#v203">2.03</a><a href="#v202">2.02</a><a href="#v201">2.01</a><a href="#v20">2.0</a><a href="#v19">1.9</a><a href="#v18">1.8</a><a href="#v17">1.7</a><a href="#v16">1.6</a><a href="#v15">1.5</a><a href="#v14">1.4</a><a href="#v13">1.3</a><a href="#v12">1.2</a></p></nav>
 
 <section id="v210">
   <div class="wrap">
@@ -631,7 +334,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 
     <h3 class="sub-h">Düzeltildi</h3>
     <ul class="bullets">
-      <li><b>phpMyAdmin ve Adminer büyük SQL dosyalarını yükleyemiyordu.</b> Homebrew'un PHP'siyle 2 MB'ı geçen dosya reddediliyor, sayfa çoğu zaman nedenini de söylemiyordu; uzun süren içe aktarma ise beş dakikada yarıda kesiliyordu. Artık 2 GB'a kadar dosya yükleniyor, içe aktarma bir saate kadar sürebiliyor. Bu sınırlar yalnızca iki araçta geçerli: php.ini dosyanız ve siteleriniz aynı kalıyor.</li>
+      <li><b>phpMyAdmin ve Adminer büyük SQL dosyalarını yükleyemiyordu.</b> Homebrew'un PHP'siyle 2 MB'ı geçen dosya reddediliyor, sayfa çoğu zaman nedenini de söylemiyordu; uzun süren içe aktarma ise beş dakikada yarıda kesiliyordu. Artık phpMyAdmin 2 GB'a, Adminer yaklaşık 1 GB'a kadar dosya alıyor, içe aktarma bir saate kadar sürebiliyor. Bu sınırlar yalnızca iki araçta geçerli: php.ini dosyanız ve siteleriniz aynı kalıyor.</li>
       <li><b>Ayarında hata olan Apache ya da Nginx yeniden başlatılınca bütün siteler kapanıyordu.</b> Yeniden başlatma sunucuyu önce durduruyor, hatalı satır yüzünden sunucu geri açılamıyordu. Artık ayar önce denetleniyor. Hatalıysa çalışan sunucuya dokunulmuyor; hangi dosyanın hangi satırında ne olduğu pencerede yazıyor. Port değiştirirken de başka bir programın kullandığı port reddediliyor, sunucunun kabul etmediği ayar geri alınıyor.</li>
       <li><b>Başlamayan bir servisin nedeni yalnızca konsolda yazıyordu.</b> Bir servisi başlatamaz, durduramaz ya da yeniden başlatamazsanız nedeni artık pencerede çıkıyor; portu başka bir program tutuyorsa adı da yazıyor. Tümünü Başlat'ta nedenler konsolda kalıyor.</li>
       <li><b>Nginx yeni ayarı açamadığında konsol yine "yüklendi" yazıyordu.</b> Nginx eski ayarla çalışmayı sürdürüyordu. Artık nedeni yazıyor.</li>
@@ -671,7 +374,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
     <h3 class="sub-h">Düzeltildi</h3>
     <ul class="bullets">
       <li><b>Paylaşım açılırken Esc'e basılınca site yine de internete açılıyordu.</b> Pencere kapanıyor, tünel arkada açılmayı sürdürüyordu. Port paylaşırken de aynısı oluyordu. Esc artık İptal gibi paylaşımı durduruyor.</li>
-      <li><b>Açılan bir tünel, çok seyrek de olsa BRAMPP'ın gözünden kaçabiliyordu.</b> Durum denetimi tam tünelin açıldığı milisaniyelere denk gelirse pencere "Cloudflare adres vermedi" diyor, site ise parola istemiş olsanız bile internette parolasız açık kalıyordu; BRAMPP'ı kapatmak da onu kapatmıyordu. Emin olmak isterseniz hiçbir paylaşımınız açık değilken Etkinlik Monitörü'nde <code>cloudflared</code> arayın. Listede varsa ve kendi kurduğunuz başka bir Cloudflare tüneli değilse sonlandırın ya da Mac'i yeniden başlatın.</li>
+      <li><b>Açılan bir tünel, çok seyrek de olsa BRAMPP'in gözünden kaçabiliyordu.</b> Durum denetimi tam tünelin açıldığı milisaniyelere denk gelirse pencere "Cloudflare adres vermedi" diyor, site ise parola istemiş olsanız bile internette parolasız açık kalıyordu; BRAMPP'i kapatmak da onu kapatmıyordu. Emin olmak isterseniz hiçbir paylaşımınız açık değilken Etkinlik Monitörü'nde <code>cloudflared</code> arayın. Listede varsa ve kendi kurduğunuz başka bir Cloudflare tüneli değilse sonlandırın ya da Mac'i yeniden başlatın.</li>
       <li><b>Parola istenen bir site, web sunucusu donarsa parolasız açılabiliyordu.</b> Bunun için sunucunun tam paylaşım başlarken 45 saniyeden uzun donması gerekiyordu. Artık parola devreye girmeden site açılmıyor.</li>
       <li><b>Kapatılmakta olan bir site paylaşılınca adres başka bir sayfayı yayınlayabiliyordu.</b> Yönetici parolası beklenirken sitenin dosyası çoktan silinmiş oluyor; web sunucusu o sırada yeniden yüklenirse, örneğin site parolayla paylaşıldığında, adres varsayılan siteyi gösteriyordu. Ad değiştirirken de aynısı olabiliyordu. Böyle bir site artık paylaşılmıyor.</li>
       <li><b>Aynı klasörü kullanan iki Apache sitesi farklı parolalarla paylaşılınca ilkinin ziyaretçisi giremiyordu.</b> Apache parolayı siteye değil klasöre bağlıyor. Artık ikinci paylaşım açılmıyor ve pencere hangi siteyle çakıştığını yazıyor. Aynı kullanıcı adı ve parolayla ikisi de paylaşılabiliyor.</li>
@@ -693,7 +396,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
     <h3 class="sub-h">Eklendi</h3>
     <ul class="bullets">
       <li><b>HTTP/2 artık Apache'de ve bütün site türlerinde açılabiliyor.</b> Eskiden yalnızca Nginx'teki Node.js, Python ve .NET sitelerinde vardı. Apache bunun için "event" kipine geçmek zorunda; ilk sitede açtığınızda BRAMPP kipi değiştirip Apache'yi bir kez yeniden başlatıyor ve bunu kaydetmeden önce yazıyor. Apache yeni kiple açılmazsa eski ayarına dönüyor, site HTTP/1.1 ile çalışmayı sürdürüyor.</li>
-      <li><b>PHP sınırları tek bir siteye verilebiliyor.</b> En büyük yükleme, bellek, çalışma süresi ve hata gösterimi. Boş bıraktığınız alan <code>php.ini</code>'deki değeri kullanıyor. BRAMPP'ta eskiden bir siteye büyük dosya yüklemek için aynı PHP sürümünü kullanan bütün sitelerin sınırını değiştirmek gerekiyordu. Kaydederken PHP yeniden yükleniyor ve o sürümde süren istekler kesiliyor; pencere bunu kaydetmeden önce yazıyor.</li>
+      <li><b>PHP sınırları tek bir siteye verilebiliyor.</b> En büyük yükleme, bellek, çalışma süresi ve hata gösterimi. Boş bıraktığınız alan <code>php.ini</code>'deki değeri kullanıyor. BRAMPP'te eskiden bir siteye büyük dosya yüklemek için aynı PHP sürümünü kullanan bütün sitelerin sınırını değiştirmek gerekiyordu. Kaydederken PHP yeniden yükleniyor ve o sürümde süren istekler kesiliyor; pencere bunu kaydetmeden önce yazıyor.</li>
       <li><b>"Tarayıcı önbelleğini kapat" ve "Klasör listelemeyi kapat".</b> İlkiyle CSS ve JavaScript değişiklikleri sayfayı yenileyince görünüyor; tarayıcının önceden sakladığı dosyalar için bir kez ⌘⇧R'ye (Safari'de ⌥⌘R) basın. İkincisiyle, içinde index dosyası olmayan bir klasör dosya listesi yerine 403 veriyor.</li>
       <li><b>Paylaşırken ziyaretçiden parola istenebiliyor.</b> Varsayılan olarak kapalı. Parola yalnızca internetten gelene soruluyor, sitenin yerel adresinde sorulmuyor. Kendi parolası olan klasörler yine kendi parolasıyla açılıyor. Koruma devreye girmeden adres açılmıyor; giremezse site hiç paylaşılmıyor. phpMyAdmin ve Adminer parolayla da ziyaretçiye kapalı.</li>
       <li><b>Paylaşım penceresi, adresi hangi DNS'in gördüğünü gösteriyor.</b> Bu Mac, Cloudflare, Google ve OpenDNS için "yanıt alındı", "bekleniyor" ya da "yanıt alınamadı" yazıyor. BRAMPP arkadayken adres hazır olunca bildirim geliyor.</li>
@@ -712,7 +415,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <li><b>Bir servisi güncellemek başka bir paketi açılamaz hâle getirebiliyordu.</b> Homebrew servisle birlikte kütüphanelerini de yükseltiyor ama aynı kütüphaneyi kullanan öbür paketlere bakmıyor; MariaDB güncellenince Node.js böyle bozulabiliyordu. BRAMPP artık yeni kütüphanenin içine önceden bakıyor, bozulacak paketi de güncelleme listesine ekliyor. Yenisi olmadığı için güncellenemeyen paket varsa, açılamayacağını siz onaylamadan önce yazıyor.</li>
       <li><b>Devre dışı bir sitenin adı değiştirilince site yayına dönüyordu.</b> Kapatılırken aynı siteye ayar kaydedilirse de kapalı görünen site açık kalabiliyordu.</li>
       <li><b>Aynı siteye yapılan iki değişiklikten biri kaybolabiliyordu.</b> Ayar penceresi açıkken yapay zekâ yardımcısının değiştirdiği bir ayar, Kaydet'e basınca eski hâline dönüyordu.</li>
-      <li><b><code>php.ini</code>'de iki kez yazılmış bir ayar BRAMPP'tan değiştirilemiyordu.</b> PHP sonuncusunu kullanıyor, BRAMPP ilkini değiştiriyordu.</li>
+      <li><b><code>php.ini</code>'de iki kez yazılmış bir ayar BRAMPP'ten değiştirilemiyordu.</b> PHP sonuncusunu kullanıyor, BRAMPP ilkini değiştiriyordu.</li>
       <li><b>Apache arkasındaki uygulamalara sitenin adı iki kez gidiyordu.</b> <code>X-Forwarded-Host</code> başlığında aynı ad yineleniyor, bazı çerçeveler bundan bozuk adres üretiyordu.</li>
       <li><b>Apache yeniden yüklenirken kapanırsa BRAMPP onu geri açıyor.</b> <code>httpd.conf</code>'ta çalışma kipini elle değiştirenlerde bir sonraki kayıt bütün siteleri kapatıyor, BRAMPP da bunu başarı sayıyordu.</li>
     </ul>
@@ -740,7 +443,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <li><b>Güncellemeden önce neyin değişeceğini görüyorsunuz.</b> Onay penceresi değişecek paketleri eski ve yeni sürümleriyle, bu Mac'te derlenecek olanları, yeniden başlayacak servisleri ve siteleri sıralıyor. Homebrew ne yapacağını bildiremiyorsa ya da MariaDB yedek için yanıt vermiyorsa nedeni yazıyor ve düğme kapalı kalıyor. 2.06'da "Seçilenleri güncelle" hiçbir şey sormadan yükseltiyordu.</li>
       <li><b>MariaDB yükseltilmeden önce yedekleniyor, sonra tabloları yeni sürüme uyarlanıyor.</b> Her veritabanı ayrı bir <code>.sql</code> dosyasına dökülüyor; biri bile yedeklenemezse hiçbir şey değişmiyor. Yedeğe giremeyen bir şey olursa, örneğin silinmiş bir tabloya bakan görünüm, ilerleme penceresinde yazıyor. Yükseltmeden sonra <code>mariadb-upgrade</code> çalışıyor ve yedeklenen veritabanlarının hepsinin yerinde olduğu denetleniyor. Yeni sürümden eskisine dönüş yok. PostgreSQL ve Redis yükseltilirken BRAMPP yedek almıyor.</li>
       <li><b>Terminal'den yükselttiğiniz MariaDB için "Tabloları güncelle".</b> MariaDB'yi <code>brew upgrade</code> ile örneğin 13.0'dan 13.1'e geçirip <code>mariadb-upgrade</code> çalıştırmadıysanız Servisler sekmesindeki satırında turuncu bir rozet çıkıyor. Rozete basınca onayınız isteniyor. Sonra yedek alınıyor, MariaDB hâlâ eski sürümle çalışıyorsa yeniden başlatılıyor ve tablolar uyarlanıyor.</li>
-      <li><b>Node.js, Python ya da .NET güncellenince o kurulumdan çalışan siteler de yeniden başlıyor.</b> Yalnızca BRAMPP'ın başlattıkları. Terminal'den başlattığınız siteye dokunulmuyor, yeniden başlatmanız gerektiği yazılıyor.</li>
+      <li><b>Node.js, Python ya da .NET güncellenince o kurulumdan çalışan siteler de yeniden başlıyor.</b> Yalnızca BRAMPP'in başlattıkları. Terminal'den başlattığınız siteye dokunulmuyor, yeniden başlatmanız gerektiği yazılıyor.</li>
       <li><b>Alt alan adları ana alan adının altında duruyor.</b> Listede <code>magaza.test</code> varsa <code>demo.magaza.test</code> onun kartının içinde, girintili görünüyor. Değişen yalnızca görünüm; kayıtlar aynı.</li>
       <li><b>Servis kurulumu ya da güncelleme sürerken çıkmak isterseniz BRAMPP önce soruyor.</b> Eskiden iş, uyarı olmadan yarıda kalabiliyordu.</li>
       <li><b>MCP: <code>db_query</code> ne olduğunu söylüyor.</b> MariaDB'de yazan bir sorgu etkilenen satır sayısını ve son eklenen id'yi, okuyan bir sorgu sütun adlarını ve satır sayısını döndürüyor. Eskiden hiçbir satıra uymayan bir <code>UPDATE</code>, başarılı olanla aynı yanıtı veriyordu.</li>
@@ -766,14 +469,14 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <li><b>Yeniden Başlat üç durumda yanlış davranıyordu.</b> Terminal'de <code>brew services start</code> ile oturum açılışına kaydettiğiniz servis bu kaydı kaybediyordu; artık korunuyor. Eski süreç kapanmadığında servis yeniden başlamış görünüyordu; artık hata veriyor. Apache ya da Nginx'in portunu değiştirince eski porta bakılıyor, çalışan sunucu durmuş görünüyordu; artık doğru porta bakılıyor.</li>
       <li><b>Başarılı kurulumun başlığında kırmızı çarpı duruyordu.</b> Servisler sekmesinden yapılan kurulum ve kaldırmaların sonucu pencereye işlenmiyordu. Artık her iş kendi sonucunu gösteriyor.</li>
       <li><b>Homebrew'un <code>php</code> paketiyle kurulmuş PHP 8.5 tanınmıyordu.</b> Güncelleme listesinde ilgisiz bir paket gibi duruyor, yükseltilince yeniden başlatılmıyordu. Artık tanınıyor. Güncelleme onu PHP 8.6'ya çevirecekse BRAMPP güncellemeyi başlatmıyor ve PHP 8.5'i nasıl koruyacağınızı yazıyor.</li>
-      <li><b>Ana pencerenin üstünde başka bir pencere açıkken çıkış yarıda kalıyordu.</b> Teşhis ya da Yeni Alan Adı gibi bir pencere açıkken servisler duruyor ama uygulama açık kalabiliyordu; BRAMPP'ın kendini güncellemesi de aynı nedenle takılıyordu. İkisi de düzeldi. Ancak 2.07'ye geçişi hâlâ 2.06'nın güncelleyicisi yapıyor: güncellemeden önce ana pencerede ve Ayarlar'da açılmış böyle pencereleri kapatın, süren bir kurulum varsa bitmesini bekleyin.</li>
+      <li><b>Ana pencerenin üstünde başka bir pencere açıkken çıkış yarıda kalıyordu.</b> Teşhis ya da Yeni Alan Adı gibi bir pencere açıkken servisler duruyor ama uygulama açık kalabiliyordu; BRAMPP'in kendini güncellemesi de aynı nedenle takılıyordu. İkisi de düzeldi. Ancak 2.07'ye geçişi hâlâ 2.06'nın güncelleyicisi yapıyor: güncellemeden önce ana pencerede ve Ayarlar'da açılmış böyle pencereleri kapatın, süren bir kurulum varsa bitmesini bekleyin.</li>
       <li><b>MCP veritabanı araçları hatanın gerçek nedenini göstermiyordu.</b> Yanlış yazılmış bir sütun adı "Access denied" diye dönebiliyordu. Artık sunucunun kendi iletisi geliyor.</li>
       <li><b>MCP bazı geçerli istekleri reddediyor ya da yok sayıyordu.</b> <code>SELECT REPLACE(…)</code> yazma sanılıyor, adında tire olan veritabanları kabul edilmiyor, tırnak içinde gönderilen sayılar ve <code>true</code>/<code>false</code> değerleri yok sayılıyordu. <code>LIMIT</code> yazılmamış bir <code>SELECT</code> de tablonun tamamını belleğe alıyordu; artık <code>max_rows</code> satırda kesiliyor (verilmezse 100, en çok 1000).</li>
     </ul>
 
     <h3 class="sub-h">Değişti</h3>
     <ul class="bullets">
-      <li><b>phpMyAdmin ve Adminer'in Apache ayarları ile Nginx'in <code>nginx.conf</code> dosyası 2.07'nin ilk açılışında yeniden yazılıyor.</b> Yukarıdaki düzeltme için. BRAMPP'ın hazırladığı <code>nginx.conf</code>, bu araçlar kurulu olmasa da baştan yazılıyor. Elle eklediğiniz satırlar yeni dosyaya geçmiyor; eski dosya aynı klasörde, adında <code>brampp</code> ve <code>bak</code> geçen bir kopyada duruyor. Apache ya da Nginx ayarında başka bir hata varsa o sunucunun dosyası değiştirilmiyor, araçlar dışarıya açık kalıyor ve bu Konsol'da yazıyor.</li>
+      <li><b>phpMyAdmin ve Adminer'in Apache ayarları ile Nginx'in <code>nginx.conf</code> dosyası 2.07'nin ilk açılışında yeniden yazılıyor.</b> Yukarıdaki düzeltme için. BRAMPP'in hazırladığı <code>nginx.conf</code>, bu araçlar kurulu olmasa da baştan yazılıyor. Elle eklediğiniz satırlar yeni dosyaya geçmiyor; eski dosya aynı klasörde, adında <code>brampp</code> ve <code>bak</code> geçen bir kopyada duruyor. Apache ya da Nginx ayarında başka bir hata varsa o sunucunun dosyası değiştirilmiyor, araçlar dışarıya açık kalıyor ve bu Konsol'da yazıyor.</li>
       <li><b><code>db_query</code>, dosyalara ulaşan SQL'i artık reddediyor.</b> Eskiden <code>allow_write</code> ile <code>allow_destructive</code> birlikte gönderilirse <code>LOAD DATA</code>, <code>INTO OUTFILE</code>, <code>LOAD_FILE</code> ve <code>COPY</code> çalışıyordu. Bu tam bir koruma değildir: iki bayrağı da kullanabilen bir araç, yazdığı saklı yordamla yine dosyalara ulaşabilir. <code>.sql</code> dökümleri için <code>db_import</code> ve <code>db_export</code> var. <code>db_import</code> MariaDB'de bir saat sonra durduruluyor ve veritabanı yarım kalabiliyor; daha uzun sürecek dökümleri Veritabanı sekmesinden yükleyin.</li>
       <li><b>Okuma sorguları her zaman salt okunur.</b> Yazma bayrağı gönderilse bile <code>SELECT</code> hiçbir tabloyu değiştiremiyor. MySQL'in sürüme bağlı yorumları (<code>/*! … */</code>) reddediliyor. PostgreSQL'de bağlantı kesen ya da sunucu ayarını yeniden yükleyen işlevler artık iki bayrağı da istiyor.</li>
       <li><b>BRAMPP <code>/etc/hosts</code>'u yazarken öteki eksikleri de tamamlıyor.</b> Dosya zaten yazılacaksa, satırı eksik olan diğer etkin alan adları da aynı parolayla ekleniyor. Siz bir işlem yapmadan, yalnızca eksik var diye parola sorulmuyor. Yoruma aldığınız ya da başka bir adrese yönlendirdiğiniz adlara dokunulmuyor.</li>
@@ -861,7 +564,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <li><b>mkcert "isteğe bağlı" deniyordu ama atlanamıyordu.</b> Paket zorunlu işaretli olduğu için paket adımı geçilemiyor, localhost kurulumu da mkcert olmadan hiç ilerlemiyordu. CA kurulumunda takılan kullanıcı (kayıp <code>rootCA-key.pem</code>, anahtarlık reddi) ne sihirbazı bitirebiliyor ne de çalışan bir HTTP ortamına geçebiliyordu. Artık mkcert yoksa localhost <b>HTTP olarak</b> kuruluyor ve SSL sonradan eklenebiliyor.</li>
       <li><b>Sihirbazın ikinci <code>httpd.conf</code> yazıcısı korumasızdı.</b> Yedek yok, <code>configtest</code> yok, geri alma yok — üstelik yazdığı şey dosyadaki her PHP handler bloğunu (vhost'lara ait olanlar dâhil) yeniden düzenliyor. Elle kurulmuş bir yapılandırmada geri dönüşü yoktu. Artık yedek → yaz → doğrula → geçmezse geri al.</li>
       <li><b>Homebrew kurulu değilken paket kurmak</b> anlaşılmaz bir <code>command not found</code> hatası veriyordu; artık eksik olanın Homebrew olduğu söyleniyor.</li>
-      <li><b>Durum tazelemesi PHP-FPM yapılandırmasını yeniden yazıyordu.</b> Açılışta, çalışan sürecin altından <code>www.conf</code> 9000'den 908X'e çevriliyor ve hiçbir şey yeniden başlatılmıyordu: dosya bir portu, süreç başkasını söylüyor, vhost'lar dosyadakine yönlendiriyor — bütün PHP siteleri 502. Elle brew php kurmuş kullanıcı için bu "BRAMPP'ı kurdum, çalışan PHP'm bozuldu" demekti. Okuma artık yazmıyor; düzeltme <b>yeniden başlatmayla birlikte</b> yapılıyor.</li>
+      <li><b>Durum tazelemesi PHP-FPM yapılandırmasını yeniden yazıyordu.</b> Açılışta, çalışan sürecin altından <code>www.conf</code> 9000'den 908X'e çevriliyor ve hiçbir şey yeniden başlatılmıyordu: dosya bir portu, süreç başkasını söylüyor, vhost'lar dosyadakine yönlendiriyor — bütün PHP siteleri 502. Elle brew php kurmuş kullanıcı için bu "BRAMPP'i kurdum, çalışan PHP'm bozuldu" demekti. Okuma artık yazmıyor; düzeltme <b>yeniden başlatmayla birlikte</b> yapılıyor.</li>
       <li><b>Açık paylaşım kapatılamadığında vhost yine de siliniyordu</b> — devre dışı bırakma ve yeniden adlandırmada. Herkese açık adres yayında kalıp varsayılan siteyi (phpMyAdmin ve Adminer dâhil) sunmaya başlıyordu. Üç çağrı yerinin üçü de artık korumalı.</li>
     </ul>
   </div>
@@ -877,7 +580,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 
     <h3 class="sub-h">Kaldırıldı</h3>
     <ul class="bullets">
-      <li><b>pgAdmin4 artık kurulmuyor ve yönetilmiyor.</b> Homebrew pgAdmin4'ü formula olmaktan çıkarıp cask'a taşımıştı; BRAMPP hâlâ eski formula yolunu sınadığı için "kurulu değil" diyor, dolayısıyla Kaldır düğmesi de hiç görünmüyordu — kendi yazdığı yapılandırma dosyası arayüzden temizlenemez hâldeydi. Bir masaüstü uygulamasının kurulumunu üstlenmek BRAMPP'ın işi değil; PostgreSQL yönetimi için <b>Adminer</b> duruyor (tek dosya, hem MySQL hem PostgreSQL) ve o hep çalışıyordu. PostgreSQL'in kendisine dokunulmadı. Güncelleyince pgAdmin4 kendiliğinden kaldırılmaz — dilerseniz <code>brew uninstall --cask pgadmin4</code> ile kaldırabilirsiniz.</li>
+      <li><b>pgAdmin4 artık kurulmuyor ve yönetilmiyor.</b> Homebrew pgAdmin4'ü formula olmaktan çıkarıp cask'a taşımıştı; BRAMPP hâlâ eski formula yolunu sınadığı için "kurulu değil" diyor, dolayısıyla Kaldır düğmesi de hiç görünmüyordu — kendi yazdığı yapılandırma dosyası arayüzden temizlenemez hâldeydi. Bir masaüstü uygulamasının kurulumunu üstlenmek BRAMPP'in işi değil; PostgreSQL yönetimi için <b>Adminer</b> duruyor (tek dosya, hem MySQL hem PostgreSQL) ve o hep çalışıyordu. PostgreSQL'in kendisine dokunulmadı. Güncelleyince pgAdmin4 kendiliğinden kaldırılmaz — dilerseniz <code>brew uninstall --cask pgadmin4</code> ile kaldırabilirsiniz.</li>
     </ul>
 
     <h3 class="sub-h">Düzeltildi</h3>
@@ -932,10 +635,10 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
       <li><b>Çok havuzlu bir <code>www.conf</code>'ta PHP-FPM hiç başlamıyordu</b> — her havuzun <code>listen</code> satırı aynı porta çevriliyordu.</li>
       <li><b>Sihirbaz paylaşılan Apache yapılandırmasını geri alınamaz biçimde yazıyordu.</b> Artık yedek alınıyor, <code>configtest</code> çalıştırılıyor ve geçmezse yedekten dönülüyor. <code>httpd-ssl.conf</code> de üzerine yazılmadan önce yedekleniyor.</li>
       <li><b>MariaDB "root parolasız mı" yoklaması yanlış şeyi ölçüyordu</b>: makinede bir yerden (ör. <code>~/.my.cnf</code>) parola bulunduğunda da başarılı sayıyordu.</li>
-      <li><b>Veritabanı ayar panelinde tek bir alanı değiştirmek, dokunulmamış dört ayarı da sıfırlıyordu.</b> BRAMPP'ın dosyası kullanıcınınkinden sonra okunduğu için yazdığı her satır onunkini eziyordu.</li>
+      <li><b>Veritabanı ayar panelinde tek bir alanı değiştirmek, dokunulmamış dört ayarı da sıfırlıyordu.</b> BRAMPP'in dosyası kullanıcınınkinden sonra okunduğu için yazdığı her satır onunkini eziyordu.</li>
       <li><b>Sertifika güven denetimi her koşulda "geçti" diyordu</b>; sistemdeki tüm sertifikaları sayıyor, aradığı kökü hiç aramıyordu. Sertifika süresi de hiç denetlenmiyordu.</li>
       <li><b>mkcert kurulumu takılan kullanıcı sihirbazı hiç bitiremiyordu</b> — HTTPS isteğe bağlı, grup da öyle işaretlendi.</li>
-      <li><b>Apache, Nginx'in portuna oturabiliyordu — ikisi aynı anda çalışamıyordu.</b> BRAMPP'ın şeması Apache 80/443, Nginx 8080/8443; ikisinin birlikte çalışabilmesi bu ayrıma dayanıyor. Ama Homebrew'un stok <code>httpd-ssl.conf</code>'u <code>Listen 8443</code> ile geliyor ve sihirbaz onu "kullanıcının seçimi" sayıp koruyordu. Sonuç: iki servis de 8443'e bağlanmaya çalışıyor, ikinci başlayan <code>Address already in use</code> ile düşüyor — ekranda görünen tek şey "Nginx başlamıyor" oluyor, sebebi Apache'de olduğu hâlde. Yazılacak port artık çakışmayı denetliyor; gerçekten kullanıcı seçimi olan bir port (ör. 9443) korunuyor. Teşhis paneli de çakışmayı ayrı bir bulgu olarak bildiriyor.</li>
+      <li><b>Apache, Nginx'in portuna oturabiliyordu — ikisi aynı anda çalışamıyordu.</b> BRAMPP'in şeması Apache 80/443, Nginx 8080/8443; ikisinin birlikte çalışabilmesi bu ayrıma dayanıyor. Ama Homebrew'un stok <code>httpd-ssl.conf</code>'u <code>Listen 8443</code> ile geliyor ve sihirbaz onu "kullanıcının seçimi" sayıp koruyordu. Sonuç: iki servis de 8443'e bağlanmaya çalışıyor, ikinci başlayan <code>Address already in use</code> ile düşüyor — ekranda görünen tek şey "Nginx başlamıyor" oluyor, sebebi Apache'de olduğu hâlde. Yazılacak port artık çakışmayı denetliyor; gerçekten kullanıcı seçimi olan bir port (ör. 9443) korunuyor. Teşhis paneli de çakışmayı ayrı bir bulgu olarak bildiriyor.</li>
       <li><b>phpMyAdmin ve pgAdmin bağlantıları standart olmayan HTTPS portunda çalışmıyordu.</b></li>
     </ul>
   </div>
@@ -951,7 +654,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 
     <h3 class="sub-h">Eklendi</h3>
     <ul class="bullets">
-      <li><b>Homebrew paketleri kendi sekmesinde, tek tek seçilip güncellenebiliyor.</b> <code>brew outdated</code> makinedeki her formülü sayar; burada elli paket ediyor ve <code>httpd</code> ile <code>php</code>, <code>cocoapods</code> ile <code>jadx</code> arasında kayboluyordu. Üçe ayrılıyor: BRAMPP'ın yönettikleri, onların bağımlılıkları, dokunmadığı geri kalanı. Çalışan bir servis yükseltilirse yeniden başlatılıyor — yükseltme ikiliyi değiştirir ama çalışan süreç eskisini tutmaya devam eder.</li>
+      <li><b>Homebrew paketleri kendi sekmesinde, tek tek seçilip güncellenebiliyor.</b> <code>brew outdated</code> makinedeki her formülü sayar; burada elli paket ediyor ve <code>httpd</code> ile <code>php</code>, <code>cocoapods</code> ile <code>jadx</code> arasında kayboluyordu. Üçe ayrılıyor: BRAMPP'in yönettikleri, onların bağımlılıkları, dokunmadığı geri kalanı. Çalışan bir servis yükseltilirse yeniden başlatılıyor — yükseltme ikiliyi değiştirir ama çalışan süreç eskisini tutmaya devam eder.</li>
       <li><b>Elle güncelleme denetimi anında yanıt veriyor.</b> Pencere tıklamayla birlikte açılıyor ve sonucu aynı pencerede gösteriyor. Açılıştaki denetim sessiz kalmaya devam ediyor.</li>
     </ul>
 
@@ -1057,7 +760,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 
     <h3 class="sub-h">Düzeltildi</h3>
     <ul class="bullets">
-      <li><b>Birim testleri çalıştırmak — ya da yalnızca ikinci bir BRAMPP kopyasının açık olması — canlı Cloudflare tünellerini öldürüyordu.</b> Tünellerin pid ve log dosyaları siliniyor, MCP portu çalışan kopyanın üstüne bağlanmaya çalışılıyor, Homebrew servisleri başlatılıyor ve "son çalışan servisler" listesi üzerine yazılıyordu. BRAMPP'ın tuttuğu makine düzeyindeki durum makineye aittir, bir sürece değil: ona artık yalnızca birincil kopya dokunuyor (<code>Core/ProcessRole.swift</code>). Konsol satırları da hangi sürecin yazdığını taşıyor — kurulu uygulama, Xcode derlemesi, test ana uygulaması ve önizlemeler aynı dosyaya eklediği için bunu görmek bu kadar zordu.</li>
+      <li><b>Birim testleri çalıştırmak — ya da yalnızca ikinci bir BRAMPP kopyasının açık olması — canlı Cloudflare tünellerini öldürüyordu.</b> Tünellerin pid ve log dosyaları siliniyor, MCP portu çalışan kopyanın üstüne bağlanmaya çalışılıyor, Homebrew servisleri başlatılıyor ve "son çalışan servisler" listesi üzerine yazılıyordu. BRAMPP'in tuttuğu makine düzeyindeki durum makineye aittir, bir sürece değil: ona artık yalnızca birincil kopya dokunuyor (<code>Core/ProcessRole.swift</code>). Konsol satırları da hangi sürecin yazdığını taşıyor — kurulu uygulama, Xcode derlemesi, test ana uygulaması ve önizlemeler aynı dosyaya eklediği için bunu görmek bu kadar zordu.</li>
       <li><b>cloudflared'i ölmüş bir paylaşım canlı bildirilmeye devam ediyordu.</b> Servisler satırı yeşil kalıyor, MCP <code>list_shares</code> aracı adresi vermeyi sürdürüyor, Cloudflare ise Error 1033 döndürüyordu. Tüneller artık zaten dönen tazeleme döngüsünde gerçekle karşılaştırılıyor.</li>
       <li><b>İkinci bir BRAMPP kopyasını kapatmak, birincinin canlı tünellerini öldürüyordu.</b> Kapanan süreç artık yalnızca kendi başlattığı tünelleri durduruyor.</li>
       <li><b>"Paylaşımı durdur", site herkese açık kalırken başarı bildiriyordu.</b> SIGKILL'e yükseltme yoktu ve bekleme, cloudflared'in 30 saniyelik kapanma payına karşı 0,4 saniyeydi.</li>
@@ -1117,7 +820,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 
     <h3 class="sub-h">Eklendi</h3>
     <ul class="bullets">
-      <li><b>Servisler asistandan da kurulabiliyor</b> — <code>install_service</code>, yalnızca BRAMPP'ın kendi kataloğuyla sınırlı; katalog dışı formül adı reddediliyor.</li>
+      <li><b>Servisler asistandan da kurulabiliyor</b> — <code>install_service</code>, yalnızca BRAMPP'in kendi kataloğuyla sınırlı; katalog dışı formül adı reddediliyor.</li>
       <li><b>Alan adı satırında proje eylemleri</b>: klasörü kurulu bir düzenleyicide açma, orada terminal açma, <code>composer</code> ya da <code>npm</code> çalıştırma. Hiçbiri geçerli değilse görünmüyor — <code>composer.json</code> yoksa composer girdisi de yok, npm betikleri <code>package.json</code>'dan okunuyor. Tıklandığında hata veren bir menü öğesi, hiç olmayandan kötüdür. Düzenleyiciler komutlarıyla değil <code>.app</code> paketleriyle aranıyor; gayet normal bir kurulum CLI'ı <code>PATH</code>'in dışında bırakabiliyor.</li>
       <li><b>Mailpit</b>, cloudflared'in aksine gerçek bir daemon olduğu için düzgün bir brew servisi olarak katıldı. <code>127.0.0.1:1025</code>'e gönderilen posta makineden çıkmıyor; çalışırken kutuyu açan bir düğme var.</li>
       <li><b>Ortam tanılama paneli.</b> Port sahipliği, yapılandırma sözdizimi ve mkcert güven deposu denetimleri artık bir şey bozulduktan sonra log satırı olarak değil, Servisler sekmesinden istendiğinde birlikte çalışıyor. Portla ilgili bulgu, "kullanımda" demek yerine portu tutan süreci adı ve PID'iyle söylüyor — hangisi olduğu ne yapacağınıza karar veriyor.</li>
@@ -1161,7 +864,7 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 
     <h3 class="sub-h">Değişti</h3>
     <ul class="bullets">
-      <li><b>Örnekler artık <code>.local</code> yerine <code>.test</code> öneriyor.</b> <code>.local</code>, <a href="https://www.rfc-editor.org/rfc/rfc6762">RFC 6762</a> ile Multicast DNS'e ayrılmış ve macOS'ta çözümlemeyi geciktirebiliyor. Yerel HTTPS rehberimiz bunu bir süredir söylüyordu ama uygulama hâlâ <code>.local</code> dağıtıyordu. Mevcut alan adları çalışmaya devam ediyor — doğrulama zaten uzantıya bakmıyordu.</li>
+      <li><b>Örnekler artık <code>.local</code> yerine <code>.test</code> öneriyor.</b> <code>.local</code>, <a href="https://www.rfc-editor.org/rfc/rfc6762">RFC 6762</a> ile Multicast DNS'e ayrılmış ve macOS'te çözümlemeyi geciktirebiliyor. Yerel HTTPS rehberimiz bunu bir süredir söylüyordu ama uygulama hâlâ <code>.local</code> dağıtıyordu. Mevcut alan adları çalışmaya devam ediyor — doğrulama zaten uzantıya bakmıyordu.</li>
       <li><b>Log pencereleri artık akıtıyor, yoklamıyor.</b> Eskiden beş saniyede bir <code>tail</code> çalıştırıyor, kabuk süreci doğuruyor ve birkaç yeni satır için dosyayı baştan okuyordu. Dosya izleyici yalnızca eklenen kısmı okuyor ve gözetmen uygulamayı yeniden başlattığında logun yeniden yaratılmasına dayanıyor.</li>
       <li><b>Alan adı satırı, sitenin internete açık olup olmadığını kendisi söylüyor</b> — yayındayken yeşil anten, değilken üzeri çizili kırmızısı. Paylaşım penceresi ayrıca Kapat düğmesi kazandı: eskiden pencereden çıkmanın tek yolu tüneli öldürmekti, oysa yaygın durum adresin ayakta kalmasını istemek.</li>
     </ul>
@@ -1217,69 +920,33 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 
 <div class="nextprev">
   <a href="https://github.com/macitkaraca/brampp/releases"><small>GitHub</small><b>Tüm sürümler ve DMG indirmeleri →</b></a>
-  <a href="../../tr/install/"><small>Sıradaki</small><b>BRAMPP'ı kurun →</b></a>
+  <a href="../../tr/install/"><small>Sıradaki</small><b>BRAMPP'i kurun →</b></a>
 </div>
-
 </main>
 <footer class="sitefoot">
   <div class="wrap footgrid">
-    <div>
-      <h2>Sayfalar</h2>
-      <a href="../../tr/">Ana sayfa</a>
-      <a href="../../tr/features/">Özellikler</a>
-      <a href="../../tr/install/">Kurulum</a>
-      <a href="../../tr/mcp/">MCP</a>
-      <a href="../../tr/compare/">Karşılaştırma</a>
-    </div>
-    <div>
-      <h2>Rehberler</h2>
-      <a href="../../tr/guides/">Rehberler</a>
-      <a href="../../tr/guides/local-https/">Yerel HTTPS</a>
-      <a href="../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a>
-      <a href="../../tr/guides/mcp-local-dev/">Yerel geliştirme için MCP</a>
-    </div>
-    <div>
-      <h2>Proje</h2>
-      <a href="https://github.com/macitkaraca/brampp">Depo</a>
-      <a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a>
-      <a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a>
-    </div>
-    <div class="footlang">
-      <h2>Dil</h2>
-      <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-foot"><span aria-hidden="true">🇹🇷</span>Türkçe<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-foot" role="menu"><a href="../../changelog/" hreflang="en" lang="en" role="menuitem"><span aria-hidden="true">🇬🇧</span>English</a><a href="../../tr/changelog/" hreflang="tr" lang="tr" role="menuitem" aria-current="true"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
-    </div>
+    <div><h2>Sayfalar</h2><a href="../../tr/">Ana sayfa</a><a href="../../tr/features/">Özellikler</a><a href="../../tr/install/">Kurulum</a><a href="../../tr/mcp/">MCP</a><a href="../../tr/compare/">Karşılaştırma</a><a href="../../tr/changelog/">Değişiklikler</a></div>
+    <div><h2>Rehberler</h2><a href="../../tr/guides/">Bütün rehberler</a><a href="../../tr/guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL</a><a href="../../tr/guides/php-versions/">Birden çok PHP sürümü</a><a href="../../tr/guides/phpmyadmin-mac/">phpMyAdmin kurulumu</a><a href="../../tr/guides/local-site-on-phone/">Yerel site telefonda</a><a href="../../tr/guides/local-https/">Yerel HTTPS</a><a href="../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a><a href="../../tr/guides/mcp-local-dev/">MySQL için MCP</a></div>
+    <div><h2>Proje</h2><a href="https://github.com/macitkaraca/brampp">Depo</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a><a href="https://github.com/macitkaraca/brampp/issues">Sorun bildir</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a></div>
+    <div><h2>Dil</h2><div class="langs"><a href="../../changelog/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../tr/changelog/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div></div>
   </div>
   <div class="wrap footbase">
     <p><a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> tarafından <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> bünyesinde geliştirildi · MIT © 2023–2026 Karaca Teknoloji</p>
-    <p class="fine">"bremp" diye okunur. Ücretsiz ve açık kaynak, MIT lisanslı.</p>
+    <p>"bremp" diye okunur.</p>
   </div>
 </footer>
 <script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
 (function () {
-  // Açılır her şey (menü paneli + dil kutuları) tek bir listeden yönetiliyor:
-  // biri açılırken diğerleri kapanmalı, sayfa boşluğuna tıklamak hepsini kapatmalı.
-  var groups = [];
-  var btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
-  if (btn && nav) groups.push([btn, nav]);
-  document.querySelectorAll('.langsel').forEach(function (sel) {
-    var b = sel.querySelector('.langbtn'), m = sel.querySelector('.langmenu');
-    if (b && m) groups.push([b, m]);
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
   });
-  function closeAll() {
-    groups.forEach(function (g) { g[1].classList.remove('open'); g[0].setAttribute('aria-expanded', 'false'); });
-  }
-  groups.forEach(function (g) {
-    g[0].addEventListener('click', function (e) {
-      e.stopPropagation();
-      var wasOpen = g[1].classList.contains('open');
-      closeAll();
-      if (!wasOpen) { g[1].classList.add('open'); g[0].setAttribute('aria-expanded', 'true'); }
-    });
-    g[1].addEventListener('click', function (e) { if (e.target.closest('a')) closeAll(); });
-  });
-  document.addEventListener('click', closeAll);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
-  addEventListener('resize', function () { if (innerWidth > 1024) closeAll(); });
 })();
 </script>
 </body>

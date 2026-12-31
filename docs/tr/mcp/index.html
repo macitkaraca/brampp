@@ -2,685 +2,347 @@
 <html lang="tr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MCP sunucusu — yerel ortamınızı yapay zekâ asistanına açın</title>
-<meta name="description" content="BRAMPP yerel bir Model Context Protocol sunucusuyla gelir: alan adları, servisler, veritabanları, günlükler ve paylaşım için 25 araç; alan bazlı izinlerin arkasında, yalnızca loopback'e bağlı ve öntanımlı kapalı.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mac&#x27;te yerel geliştirme için MCP sunucusu | BRAMPP</title>
+<meta name="description" content="Claude Code&#x27;a MCP sunucusu ekleyin, Mac&#x27;inizdeki siteleri, servisleri ve MySQL veritabanlarını yönetsin: kurulum dosyaları, 25 araç, izinler, çözümler.">
 <link rel="canonical" href="https://macitkaraca.github.io/brampp/tr/mcp/">
 <link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/mcp/">
 <link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/mcp/">
 <link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/mcp/">
 <link rel="icon" type="image/png" href="../../assets/icon-256.png">
-<meta property="og:type" content="article">
-<meta property="og:title" content="MCP sunucusu — yerel ortamınızı yapay zekâ asistanına açın">
-<meta property="og:description" content="BRAMPP yerel bir Model Context Protocol sunucusuyla gelir: alan adları, servisler, veritabanları, günlükler ve paylaşım için 25 araç; alan bazlı izinlerin arkasında, yalnızca loopback'e bağlı ve öntanımlı kapalı.">
+<link rel="apple-touch-icon" href="../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Mac&#x27;te yerel geliştirme için MCP sunucusu | BRAMPP">
+<meta property="og:description" content="Claude Code&#x27;a MCP sunucusu ekleyin, Mac&#x27;inizdeki siteleri, servisleri ve MySQL veritabanlarını yönetsin: kurulum dosyaları, 25 araç, izinler, çözümler.">
 <meta property="og:url" content="https://macitkaraca.github.io/brampp/tr/mcp/">
-<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-cover.png">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-tr.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">
-{
- "@context": "https://schema.org",
- "@type": "WebPage",
- "name": "MCP sunucusu — yerel ortamınızı yapay zekâ asistanına açın",
- "description": "BRAMPP yerel bir Model Context Protocol sunucusuyla gelir: alan adları, servisler, veritabanları, günlükler ve paylaşım için 25 araç; alan bazlı izinlerin arkasında, yalnızca loopback'e bağlı ve öntanımlı kapalı.",
- "inLanguage": "tr",
- "datePublished": "2026-08-08",
- "image": "https://macitkaraca.github.io/brampp/assets/og-cover.png",
- "author": {
-  "@type": "Person",
-  "name": "Macit Karaca",
-  "url": "https://github.com/macitkaraca"
- },
- "publisher": {
-  "@type": "Organization",
-  "name": "Karaca Teknoloji"
- },
- "mainEntityOfPage": "https://macitkaraca.github.io/brampp/tr/mcp/"
-}
-</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Mac'te yerel geliştirme için MCP sunucusu | BRAMPP","description":"Claude Code'a MCP sunucusu ekleyin, Mac'inizdeki siteleri, servisleri ve MySQL veritabanlarını yönetsin: kurulum dosyaları, 25 araç, izinler, çözümler.","inLanguage":"tr","datePublished":"2026-08-08","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/mcp/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"MCP","item":"https://macitkaraca.github.io/brampp/tr/mcp/"}]}</script>
 <style>
-/* ══ tokens ═════════════════════════════════════════════ */
 :root{
-  --bg:#0b1526; --bg-2:#122540; --bg-3:#0e1c31;
-  --fg:#eaf1fa; --fg-2:#c6d5e8; --muted:#9db1c9; --dim:#7d92ad;
-  --amber:#f59e0b; --amber-lo:#d97706; --amber-hi:#fbbf24;
-  --card:#13233c; --card-2:#101d33; --panel:#0f1e35;
-  --line:#22365a; --line-soft:#1b2d4c; --line-hair:rgba(120,155,200,.14);
-  --green:#34d399;
-  --r-xs:9px; --r-sm:12px; --r-md:16px; --r-lg:22px;
-  --shadow-lg:0 28px 64px -28px rgba(0,0,0,.85);
-  --shadow-md:0 16px 36px -22px rgba(0,0,0,.9);
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Apple Color Emoji",sans-serif;
-  --maxw:1120px;
-  --pad:26px;
-  --bar-h:66px;
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
 }
-
-/* ══ base ═══════════════════════════════════════════════ */
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 16px);-webkit-text-size-adjust:100%}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
 body{
-  font-family:var(--sans);
-  font-size:clamp(16px,0.98rem + 0.12vw,17.5px);
-  line-height:1.7;
-  color:var(--fg);
-  background:var(--bg);
-  background-image:
-    radial-gradient(1200px 680px at 50% -220px,rgba(245,158,11,.15),transparent 68%),
-    radial-gradient(900px 520px at 88% 12%,rgba(56,110,180,.14),transparent 70%),
-    linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 58%,var(--bg-3) 100%);
-  background-attachment:scroll,scroll,fixed;
-  min-height:100vh;
-  overflow-x:hidden;
-  -webkit-font-smoothing:antialiased;
-  text-rendering:optimizeLegibility;
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
 }
-img{max-width:100%;height:auto;display:block}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{color:var(--amber-hi)}
-code,kbd{font-family:var(--mono);font-size:.86em}
-code{
-  background:rgba(6,14,27,.75);border:1px solid rgba(90,130,180,.22);
-  padding:1.5px 7px;border-radius:7px;color:var(--amber-hi);white-space:nowrap;
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
 }
-:focus-visible{outline:2.5px solid var(--amber-hi);outline-offset:3px;border-radius:8px}
-::selection{background:rgba(245,158,11,.28)}
-.wrap{max-width:var(--maxw);margin-inline:auto;padding-inline:var(--pad);width:100%}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-
-/* ══ fixed top bar ══════════════════════════════════════ */
-/* Bölüm menüsü — sabit çubuğun ortasında. Dar ekranda gizlenir: indirme ve
-   dil düğmeleri her zaman erişilebilir kalmalı, menü ikincil. */
-.navlinks{display:flex;align-items:center;gap:2px;flex:1;justify-content:center;
-  overflow:hidden}
-.navlinks a{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:500;
-  padding:6px 10px;border-radius:8px;white-space:nowrap;transition:color .15s,background .15s}
-.navlinks a:hover{color:var(--fg);background:rgba(255,255,255,.07)}
-.navlinks a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-.topbar{
-  position:fixed;inset:0 0 auto 0;z-index:80;
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  min-height:var(--bar-h);
-  padding:12px max(14px,calc((100vw - var(--maxw))/2 + var(--pad)));
-  pointer-events:none;
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
 }
-/* Marka bloğu — solda logo + isim. Çubuğun kimliğini taşır, kaydırmadan
-   bağımsız her zaman görünür. */
-.brandmark{display:flex;align-items:center;gap:9px;text-decoration:none;flex:0 0 auto}
-.brandmark img{width:26px;height:26px;border-radius:6px;display:block}
-.brandmark b{font-size:17px;font-weight:800;letter-spacing:-.3px;color:var(--fg)}
-.brandmark b i{font-style:normal;color:var(--amber-hi)}
-.barcta{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-@media (max-width:620px){.brandmark b{display:none}}
-.topbar::before{
-  content:"";position:absolute;inset:0;z-index:-1;
-  background:rgba(11,21,38,.78);
-  -webkit-backdrop-filter:saturate(1.5) blur(14px);
-  backdrop-filter:saturate(1.5) blur(14px);
-  border-bottom:1px solid var(--line-soft);
-  opacity:0;transition:opacity .22s ease;
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
 }
-/* Zemin yalnızca kaydırınca gelir: hero'nun üstünde kutu görünmesin, ama
-   içerik menünün altından geçerken yazılar okunaksız kalmasın. */
-.topbar.is-scrolled::before{opacity:1}
-@media (prefers-reduced-motion:reduce){.topbar::before{transition:none}}
-.topbar>*{pointer-events:auto;min-width:0}
-.pill{
-  display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;
-  font-size:13.5px;font-weight:600;line-height:1;letter-spacing:.1px;
-  text-decoration:none;white-space:nowrap;
-  padding:10px 16px;border-radius:999px;
-  border:1px solid rgba(130,165,210,.3);
-  background:rgba(11,21,38,.7);color:var(--fg);
-  -webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);
-  box-shadow:0 8px 26px -12px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);
-  transition:border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease;
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
 }
-.pill:hover{color:var(--fg);border-color:rgba(245,158,11,.6);transform:translateY(-1px)}
-.pill-dl{
-  background:linear-gradient(135deg,rgba(217,119,6,.96),rgba(245,158,11,.96));
-  color:#1b1206;border-color:rgba(251,191,36,.55);
-  box-shadow:0 10px 28px -14px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.28);
-}
-.pill-dl:hover{color:#1b1206;border-color:rgba(255,255,255,.6)}
-.pill .ov{overflow:hidden;text-overflow:ellipsis}
-.sticky-dl{
-  opacity:0;visibility:hidden;transform:translateY(-14px) scale(.95);
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear .32s;
-}
-.sticky-dl.is-visible{
-  opacity:1;visibility:visible;transform:none;
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear 0s;
-}
-
-/* ══ hero ═══════════════════════════════════════════════ */
-.hero{padding-top:calc(var(--bar-h) + 42px);padding-bottom:6px;text-align:center}
-.hero-icon{
-  width:116px;height:116px;margin-inline:auto;border-radius:26px;
-  filter:drop-shadow(0 20px 42px rgba(0,0,0,.62)) drop-shadow(0 0 34px rgba(245,158,11,.18));
-}
-h1{
-  font-size:clamp(44px,8.4vw,74px);line-height:1.0;font-weight:800;
-  letter-spacing:-.035em;margin:24px 0 0;
-}
-h1 .amber{
-  background:linear-gradient(112deg,var(--amber-hi) 8%,var(--amber-lo) 92%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
-}
-.h1sub{
-  display:block;margin-top:16px;
-  font-size:clamp(17px,2.5vw,24px);line-height:1.35;font-weight:600;
-  letter-spacing:-.015em;color:var(--fg-2);
-}
-.tag{
-  font-size:clamp(16.5px,1.9vw,19.5px);line-height:1.62;color:var(--muted);
-  max-width:660px;margin:20px auto 0;
-}
-.tag b{color:var(--fg);font-weight:600}
-.cta{margin-top:36px;display:flex;gap:13px;justify-content:center;flex-wrap:wrap}
 .btn{
-  display:inline-flex;align-items:center;gap:9px;
-  padding:15px 30px;border-radius:14px;text-decoration:none;
-  font-weight:650;font-size:16.5px;line-height:1.2;white-space:nowrap;
-  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease;
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
 }
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
 .btn-primary{
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber) 60%,var(--amber-hi));
-  color:#1b1206;
-  box-shadow:0 16px 36px -16px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.3);
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
 }
-.btn-primary:hover{color:#1b1206;transform:translateY(-2px);box-shadow:0 24px 46px -16px rgba(245,158,11,1),inset 0 1px 0 rgba(255,255,255,.34)}
-.btn-ghost{
-  border:1.5px solid rgba(120,160,210,.32);color:var(--fg);
-  background:rgba(19,35,60,.55);
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
 }
-.btn-ghost:hover{color:var(--fg);transform:translateY(-2px);border-color:rgba(150,190,235,.5);background:rgba(24,43,73,.78)}
-.trust{margin-top:22px;font-size:14px;letter-spacing:.25px;color:var(--dim)}
-.trust b{color:var(--fg-2);font-weight:650}
-.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:32px auto 0;max-width:740px}
-.chips span{
-  background:rgba(19,35,60,.6);border:1px solid var(--line-soft);border-radius:10px;
-  padding:6px 12px;font-size:13px;line-height:1.2;color:var(--muted);
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
 }
-.chips b{color:var(--amber);font-weight:750}
-
-/* ══ proof shot ═════════════════════════════════════════ */
-.proof{padding-top:48px}
-.frame{
-  border-radius:var(--r-lg);overflow:hidden;
-  border:1px solid var(--line);background:var(--card);
-  box-shadow:var(--shadow-lg);
-}
-.frame-bar{
-  display:flex;gap:7px;align-items:center;
-  padding:12px 16px;border-bottom:1px solid var(--line-soft);
-  background:linear-gradient(180deg,#13233c,#0e1c31);
-}
-.frame-bar i{width:11px;height:11px;border-radius:50%;background:#2b4166;display:block}
-.frame-bar i:first-child{background:#3f5a80}
-.proof-cap{text-align:center;color:var(--dim);font-size:14.5px;margin-top:18px}
-
-/* ══ sections ═══════════════════════════════════════════ */
-section{padding-block:clamp(58px,7.2vw,100px)}
-.band{
-  background:linear-gradient(180deg,rgba(9,17,31,.5),rgba(9,17,31,.16));
-  border-top:1px solid var(--line-hair);border-bottom:1px solid var(--line-hair);
-}
-.shead{text-align:center;max-width:760px;margin-inline:auto}
-.eyebrow{
-  display:inline-block;font-size:12px;font-weight:750;
-  letter-spacing:.16em;text-transform:uppercase;color:var(--amber);
-  padding:5px 12px;border-radius:999px;
-  border:1px solid rgba(245,158,11,.26);background:rgba(245,158,11,.07);
-  margin-bottom:16px;
-}
-h2{font-size:clamp(27px,3.6vw,41px);line-height:1.14;letter-spacing:-.028em;font-weight:750;margin:0}
-.lede{color:var(--muted);font-size:clamp(16px,1.6vw,17.5px);line-height:1.68;margin-top:16px}
-.lede b{color:var(--fg);font-weight:600}
-.sub-h{
-  font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);text-align:center;margin:40px 0 16px;
-}
-
-/* ══ problem / solution ═════════════════════════════════ */
-.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:38px}
-.vs-card{
-  border-radius:var(--r-md);padding:26px 24px;
-  border:1px solid var(--line-soft);
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.vs-card h3{font-size:17px;font-weight:700;letter-spacing:-.01em;margin-bottom:10px}
-.vs-card p{color:var(--muted);font-size:15.5px;line-height:1.68}
-.vs-card .kicker{
-  display:block;font-size:11.5px;font-weight:750;letter-spacing:.14em;
-  text-transform:uppercase;margin-bottom:12px;
-}
-.vs-old .kicker{color:var(--dim)}
-.vs-new{border-color:rgba(245,158,11,.3);background:linear-gradient(165deg,rgba(37,32,18,.9),var(--card-2))}
-.vs-new .kicker{color:var(--amber)}
-
-/* ══ tables ═════════════════════════════════════════════ */
-.tscroll{
-  overflow-x:auto;-webkit-overflow-scrolling:touch;
-  border-radius:var(--r-md);border:1px solid var(--line-soft);
-  background:var(--card);box-shadow:var(--shadow-md);
-}
-table{width:100%;border-collapse:collapse;min-width:580px}
-th,td{padding:15px 18px;text-align:left;font-size:15px;line-height:1.55;border-bottom:1px solid var(--line-soft);vertical-align:top}
-tr:last-child th,tr:last-child td{border-bottom:0}
-thead th{
-  background:var(--panel);font-weight:700;font-size:13.5px;
-  letter-spacing:.05em;color:var(--fg);white-space:nowrap;
-}
-tbody th{font-weight:600;color:var(--fg);width:24%}
-td{color:var(--muted)}
-td.win{color:var(--fg);font-weight:600;background:rgba(245,158,11,.055)}
-.cmp thead th:last-child{color:var(--amber-hi);background:rgba(245,158,11,.09)}
-
-/* ══ feature cards ══════════════════════════════════════ */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:40px}
-.card{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:26px 24px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
-}
-.card:hover{transform:translateY(-3px);border-color:rgba(150,190,235,.34);box-shadow:0 22px 40px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.06)}
-.card .ico{
-  width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
-  font-size:20px;line-height:1;margin-bottom:15px;
-  background:radial-gradient(120% 120% at 30% 20%,rgba(245,158,11,.24),rgba(245,158,11,.06));
-  border:1px solid rgba(245,158,11,.24);
-}
-.card h3{font-size:17.5px;font-weight:680;letter-spacing:-.012em;margin-bottom:9px}
-.card p{color:var(--muted);font-size:15px;line-height:1.66}
-
-/* ══ tour ═══════════════════════════════════════════════ */
-.tour{display:grid;gap:clamp(40px,5vw,64px);margin-top:44px}
-.tour figure{margin:0}
-.tour .frame{margin-bottom:18px}
-.tour figcaption{color:var(--muted);font-size:15.5px;line-height:1.68;max-width:860px}
-.tour figcaption b{color:var(--fg);display:block;font-size:17.5px;font-weight:680;letter-spacing:-.01em;margin-bottom:6px}
-.tour .n{
-  display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.1em;
-  color:var(--amber);background:rgba(245,158,11,.08);
-  border:1px solid rgba(245,158,11,.24);border-radius:999px;
-  padding:4px 11px;margin-bottom:12px;
-}
-
-/* ══ install ════════════════════════════════════════════ */
-.steps{counter-reset:s;list-style:none;margin:40px auto 0;max-width:780px;display:grid;gap:14px}
-.steps li{
-  position:relative;counter-increment:s;
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:19px 24px 19px 68px;color:var(--muted);font-size:15.5px;line-height:1.66;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.steps li::before{
-  content:counter(s);position:absolute;left:22px;top:18px;
-  width:30px;height:30px;border-radius:50%;
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber-hi));color:#1b1206;
-  font-size:14px;font-weight:750;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 6px 16px -8px rgba(245,158,11,.9);
-}
-.steps b{color:var(--fg);font-weight:650}
-.gate{
-  max-width:860px;margin:40px auto 0;overflow:hidden;
-  border:1px solid rgba(180,140,50,.34);border-radius:var(--r-md);
-  background:linear-gradient(165deg,#1e1a10,#141f33);
-  box-shadow:var(--shadow-md);
-}
-.gate-h{
-  margin:0;padding:17px 24px;border-bottom:1px solid rgba(180,140,50,.26);
-  font-size:16.5px;font-weight:680;letter-spacing:-.01em;
-  display:flex;gap:10px;align-items:center;
-}
-.gate-b{padding:22px 24px}
-.gate-b>p{color:var(--muted);font-size:15px;line-height:1.68;margin-bottom:18px}
-.gate .tscroll{background:#111e33;border-color:rgba(160,130,60,.24);box-shadow:none}
-.gate table{min-width:540px}
-.gate thead th{background:#17243b}
-.gate tbody th{width:32%;color:var(--amber-hi);font-weight:680}
-.note{
-  margin-top:18px;padding:14px 18px;border-left:3px solid var(--amber);
-  background:rgba(245,158,11,.08);border-radius:0 var(--r-xs) var(--r-xs) 0;
-  color:var(--muted);font-size:14.5px;line-height:1.66;
-}
-.note b{color:var(--fg)}
-
-/* ══ mcp ════════════════════════════════════════════════ */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:14px;margin-top:40px}
-.stat{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px 16px;text-align:center;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.stat .num{
-  display:block;font-size:30px;font-weight:780;line-height:1.15;
-  letter-spacing:-.03em;color:var(--amber-hi);
-}
-.stat .lbl{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
-.perms{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:26px}
-.perms span{
-  border:1px solid var(--line);border-radius:999px;
-  padding:8px 16px;font-size:13.5px;line-height:1.3;
-  color:var(--muted);background:rgba(19,35,60,.55);
-}
-.perms b{color:var(--fg);font-weight:680}
-.clients{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin-top:16px}
-.client{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px;text-align:center;font-weight:650;font-size:15.5px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.client small{display:block;color:var(--dim);font-weight:400;font-size:13.5px;margin-top:5px}
-.endpoint{text-align:center;margin-top:26px;color:var(--dim);font-size:14.5px;line-height:1.7}
-
-/* ══ faq ════════════════════════════════════════════════ */
-.faq{max-width:820px;margin:40px auto 0;display:grid;gap:10px}
-details{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);overflow:hidden;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:border-color .2s ease;
-}
-details[open]{border-color:rgba(150,190,235,.32)}
-summary{
-  cursor:pointer;font-weight:650;font-size:16.5px;line-height:1.5;
-  padding:18px 52px 18px 22px;position:relative;list-style:none;
-}
-summary::-webkit-details-marker{display:none}
-summary::after{
-  content:"";position:absolute;right:22px;top:26px;width:9px;height:9px;
-  border-right:2px solid var(--amber);border-bottom:2px solid var(--amber);
-  transform:rotate(45deg);transition:transform .22s ease;
-}
-details[open] summary::after{transform:rotate(-135deg);top:29px}
-details p{color:var(--muted);font-size:15.5px;line-height:1.7;padding:0 22px 20px}
-
-/* ══ footer ═════════════════════════════════════════════ */
-footer{
-  border-top:1px solid var(--line-hair);
-  padding-top:52px;padding-bottom:72px;
-  text-align:center;color:var(--dim);font-size:14.5px;line-height:1.75;
-}
-footer p+p{margin-top:10px}
-footer b{color:var(--fg-2);font-weight:650}
-footer .fine{font-size:13px;color:#8ea3bd;margin-top:16px}
-
-/* ══ responsive ═════════════════════════════════════════ */
-@media (max-width:1200px){:root{--maxw:980px}}
-@media (max-width:900px){
-  :root{--maxw:760px}
-  .vs{grid-template-columns:1fr}
-  .hero{padding-top:calc(var(--bar-h) + 30px)}
-}
-@media (max-width:600px){
-  :root{--pad:18px;--bar-h:58px}
-  .topbar{padding:10px 14px;gap:8px}
-  .pill{font-size:12.5px;padding:9px 13px;gap:6px}
-  .hero{padding-top:calc(var(--bar-h) + 26px)}
-  .hero-icon{width:92px;height:92px;border-radius:21px}
-  h1{letter-spacing:-.03em}
-  .btn{padding:14px 24px;font-size:15.5px;flex:1 1 100%;justify-content:center}
-  .cta{gap:10px}
-  .card,.vs-card{padding:22px 19px}
-  .steps li{padding:17px 19px 17px 60px;font-size:15px}
-  .steps li::before{left:18px}
-  .gate-h,.gate-b{padding-inline:17px}
-  summary{font-size:15.5px;padding:16px 44px 16px 18px}
-  summary::after{right:18px}
-  details p{padding:0 18px 18px;font-size:15px}
-  .frame-bar{padding:10px 13px}
-  .frame-bar i{width:9px;height:9px}
-  .hide-sm{display:none}
-  th,td{padding:13px 15px;font-size:14.5px}
-}
-@media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{transition:none!important;animation:none!important}
-  .sticky-dl{transition:none!important}
-}
-.secmore{margin:30px 0 0;text-align:center}
-.secmore .btn{font-size:15px}
-
-
-
-/* ── Mobil gezinme ─────────────────────────────────────────
-   Tek sayfadan çok sayfaya geçince menüyü dar ekranda gizlemek gezinmeyi
-   tümden kapatıyordu. ≤900px'te bağlantılar hamburger düğmesinin açtığı bir
-   panele taşınıyor; panel çubuğun üstüne bindiği için --bar-h değişmiyor. */
-.navtoggle{display:none;width:40px;height:38px;flex-direction:column;align-items:center;
-  justify-content:center;gap:4px;padding:0;cursor:pointer;
-  background:rgba(255,255,255,.06);border:1px solid var(--line-soft);border-radius:10px}
-.navtoggle span{display:block;width:17px;height:2px;border-radius:2px;background:var(--fg);
-  transition:transform .2s ease,opacity .2s ease}
-.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
 .navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
-.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
-@media (max-width:1024px){
-  .navtoggle{display:flex}
-  .navlinks{display:none;position:absolute;top:100%;left:0;right:0;z-index:79;
-    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;
-    overflow:visible;pointer-events:auto;
-    background:rgba(11,21,38,.98);
-    -webkit-backdrop-filter:saturate(1.5) blur(14px);backdrop-filter:saturate(1.5) blur(14px);
-    border-bottom:1px solid var(--line-soft);
-    padding:8px max(14px,var(--pad)) 12px}
-  .navlinks.open{display:flex}
-  .navlinks a{font-size:15px;padding:11px 12px;border-radius:9px}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
 }
-.navlinks a{white-space:nowrap}
-/* Site CSS'i satır içi <code> için white-space:nowrap veriyor; bu, uzun bir
-   komut satırının ("mysqldump --single-transaction …") dar ekranda sayfayı
-   kendi genişliğine zorlamasına yol açıyordu. Metin içindeki kod sarılabilsin,
-   <pre> içindeki kod bloğu ise biçimini korusun. */
-code{white-space:normal;overflow-wrap:anywhere}
-pre code{white-space:pre;overflow-wrap:normal}
-/* Mobil üst çubuk düzeni: solda logo + marka adı, sağda dil seçimi ve menü
-   düğmesi. İndirme düğmesi dar ekranda çıkarıldı — hem yer kaplıyordu hem de
-   indirme zaten her sayfanın gövdesinde duruyor. */
-@media (max-width:1024px){
-  .topbar .pill-dl{display:none}
-  .brandmark b{display:inline !important}
-  .barcta{gap:6px}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
 }
-@media (max-width:380px){
-  .brandmark b{font-size:15.5px}
-  .pill{font-size:12px;padding:8px 10px}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
 }
-/* ── Dil kutusu ────────────────────────────────────────────
-   Düğme bulunduğunuz dili gösterir; liste iki seçeneği sunar. Panel sağ kenara
-   hizalı çünkü kutu her zaman çubuğun/footer'ın sağ ucunda duruyor. */
-.langsel{position:relative;flex:0 0 auto}
-.langbtn{cursor:pointer;font-family:inherit}
-.langbtn .chev{font-size:10px;opacity:.7;margin-left:1px}
-.langmenu{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:90;
-  min-width:158px;padding:6px;border-radius:12px;
-  background:rgba(13,24,42,.98);border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  box-shadow:0 18px 40px -18px rgba(0,0,0,.85)}
-.langmenu.open{display:block}
-.langmenu a{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;
-  text-decoration:none;color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
-.langmenu a:hover{background:rgba(255,255,255,.07);color:var(--fg)}
-.langmenu a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-
-/* ── Site footer'ı ─────────────────────────────────────────
-   Alt sayfalarda ana sayfadaki kısa footer yerine sütunlu sürüm kullanılıyor;
-   her sayfadan diğer sayfalara ve rehberlere çıkış olsun diye. */
-.sitefoot{border-top:1px solid var(--line-soft);margin-top:80px;padding:44px 0 40px;
-  background:rgba(6,13,26,.5)}
-.footgrid{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.footgrid h2{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);margin:0 0 12px}
-.footgrid a{display:block;color:var(--muted);text-decoration:none;font-size:14.5px;
-  line-height:1.5;margin:0 0 8px}
-.footgrid a:hover{color:var(--amber-hi)}
-.footlang .langmenu{right:auto;left:0;top:auto;bottom:calc(100% + 6px)}
-.footbase{margin-top:34px;padding-top:22px;border-top:1px solid var(--line-soft);
-  color:var(--muted);font-size:14.5px;line-height:1.7}
-.footbase p{margin:0 0 6px}
-.footbase a{color:var(--muted);text-decoration:none}
-.footbase a:hover{color:var(--amber-hi)}
-.footbase .fine{font-size:13px;color:#8ea3bd;margin-top:12px}
-@media (max-width:1024px){
-  /* Dil kutusu menü ikonunun hemen soluna yapışsın — ortada asılı kalmasın. */
-  .topbar .barcta{margin-left:auto}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
 }
-
-main.guide{max-width:760px;margin:0 auto;padding:calc(var(--bar-h) + 48px) var(--pad) 96px}
-main.page{padding-top:calc(var(--bar-h) + 40px)}
-.guide h1,.page h1{font-size:clamp(30px,4.4vw,42px);line-height:1.15;letter-spacing:-.8px;margin:0 0 14px}
-.guide .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:0 0 12px}
-.guide .meta{font-size:13px;color:var(--dim);margin:0 0 40px}
-.guide h2{font-size:25px;letter-spacing:-.3px;margin:44px 0 12px;scroll-margin-top:90px}
-.guide h3{font-size:19px;margin:28px 0 8px}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
 .guide p{margin:0 0 17px}
-.guide h2+p,.guide h3+p{margin-top:0}
-.guide p,.guide li{font-size:17px;line-height:1.72;color:#cfdcec}
-.guide ul,.guide ol{padding-left:22px;margin:12px 0}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
 .guide li{margin:7px 0}
-.guide strong{color:var(--fg)}
-.guide pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:16px 0}
-.guide pre code{background:none;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.guide code{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14.5px}
-.callout{border:1px solid var(--line);border-left:3px solid var(--amber);background:rgba(245,158,11,.06);border-radius:10px;padding:14px 18px;margin:22px 0}
-.callout p{margin:0;font-size:16px}
-.callout b{color:var(--amber-hi)}
-.guide table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15.5px}
-.guide th,.guide td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
-.guide th{background:rgba(255,255,255,.04);font-weight:600}
-.backlink{display:inline-block;margin-top:48px;color:var(--muted);text-decoration:none;font-size:15px}
-.backlink:hover{color:var(--amber-hi)}
-.pagehead{max-width:820px;margin:0 auto 8px;padding:0 var(--pad);text-align:center}
-.pagehead .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:12px auto 0;max-width:660px}
-.crumb{font-size:13px;color:var(--dim);margin:0 0 16px}
-.crumb a{color:var(--muted);text-decoration:none}
-.crumb a:hover{color:var(--amber-hi)}
-.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:900px;margin:56px auto 0;padding:0 var(--pad)}
-.nextprev a{display:block;border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;background:var(--card)}
-.nextprev a:hover{border-color:var(--amber);background:rgba(245,158,11,.05)}
-.nextprev small{display:block;color:var(--dim);font-size:12px;margin-bottom:3px}
-.nextprev b{color:var(--fg);font-size:15.5px}
-/* Tanıtım sayfaları: başlıklar ortalı (.shead ana sayfayla aynı), gövde metni ise
-   ortalanmış 780px'lik bir sütunda sola dayalı — uzun paragraflar böyle okunuyor. */
-.page .para,.page .bullets,.page .callout,.page .sub-h,.page pre{max-width:780px;margin-left:auto;margin-right:auto}
-.page .para{font-size:17px;line-height:1.72;color:#cfdcec;margin-top:0;margin-bottom:17px}
-.page .bullets{margin-top:14px;margin-bottom:14px;padding-left:22px}
-.page .bullets li{font-size:17px;line-height:1.72;color:#cfdcec;margin:8px 0}
-.page .para b,.page .bullets b{color:var(--fg)}
-.page .note{max-width:780px;margin-left:auto;margin-right:auto}
-/* Uzun satır içi kod ("mysqldump --single-transaction …") bölünemediği için dar
-   ekranda sayfayı kendi genişliğine zorluyordu. Site CSS'i <code> için
-   white-space:nowrap veriyor — onu geçmeden overflow-wrap tek başına işe
-   yaramıyor. <pre> içindeki blok kod biçimini korur. */
-.page code,.guide code{white-space:normal;overflow-wrap:anywhere}
-.page pre code,.guide pre code{white-space:pre;overflow-wrap:normal}
-.page section:first-of-type{padding-top:8px}
-.page pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin-top:16px;margin-bottom:16px}
-.page pre code{background:none;border:0;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.page kbd{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14px}
-/* Ana sayfadaki .sub-h tablo etiketi olarak tasarlandı (13px, büyük harf, ortalı).
-   Uzun metin sayfalarında ara başlık gibi okunması gerekiyor. */
-.page .sub-h{font-size:21px;font-weight:650;letter-spacing:-.2px;text-transform:none;
-  color:var(--fg);text-align:left;margin-top:38px;margin-bottom:10px}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
 </style>
 </head>
 <body>
-<nav class="topbar is-scrolled" aria-label="Site">
-  <a class="brandmark" href="../../tr/" aria-label="BRAMPP"><img src="../../assets/icon-256.png" alt="" width="26" height="26"><b>BRA<i>MPP</i></b></a>
+<a class="skip" href="#main">İçeriğe geç</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../../tr/"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
   <div class="navlinks" id="sitenav"><a href="../../tr/features/">Özellikler</a><a href="../../tr/install/">Kurulum</a><a href="../../tr/mcp/" aria-current="true">MCP</a><a href="../../tr/compare/">Karşılaştırma</a><a href="../../tr/guides/">Rehberler</a><a href="../../tr/changelog/">Değişiklikler</a><a href="../../tr/#faq">SSS</a></div>
   <div class="barcta">
-    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ DMG</a>
-    <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-bar"><span aria-hidden="true">🇹🇷</span>Türkçe<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-bar" role="menu"><a href="../../mcp/" hreflang="en" lang="en" role="menuitem"><span aria-hidden="true">🇬🇧</span>English</a><a href="../../tr/mcp/" hreflang="tr" lang="tr" role="menuitem" aria-current="true"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
+    <div class="langs"><a href="../../mcp/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../tr/mcp/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">İndir</a>
   </div>
-  <button class="navtoggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
 </nav>
-<main class="page">
+<main id="main" class="page">
 <div class="pagehead">
   <p class="crumb"><a href="../../tr/">BRAMPP</a> → MCP</p>
   <span class="eyebrow">Yapay zekâ &amp; MCP</span>
-  <h1>Asistanınız ortamı sizin için yönetsin</h1>
-  <p class="lede">Tek bir anahtarı açın, BRAMPP bir Model Context Protocol sunucusuna dönüşsün. Asistanınız alan adı oluşturabilir, ihtiyaç duyduğu servisleri başlatabilir ve günlükleri okuyabilir — siz pencerenin canlı güncellenmesini izlerken.</p>
+  <h1>Claude Code, Claude Desktop ve Codex için MCP sunucusu</h1>
+  <p class="lede">BRAMPP, Mac'te yerel web geliştirme için ücretsiz bir uygulamadır ve kendi MCP sunucusuyla gelir. Claude Code, Claude Desktop ve ChatGPT Codex <code>http://127.0.0.1:8765/mcp</code> adresine bağlanır; alan adları, servisler, veritabanları, loglar ve paylaşım için 25 araç kullanır. Sunucu varsayılan olarak kapalıdır, ona yalnızca aynı Mac'ten erişilir. Her alan için İzin yok, Okuma ya da Okuma + Yazma seçersiniz.</p>
+  <p class="meta"><time datetime="2026-12-31">Son güncelleme: 31 Aralık 2026</time></p>
 </div>
+
+<nav class="wrap" aria-label="Bu sayfada"><p class="ver"><a href="#setup">Sunucuyu açmak</a> <a href="#claude-code">Claude Code</a> <a href="#claude-desktop">Claude Desktop</a> <a href="#codex">Codex</a> <a href="#skills">Beceri dosyaları</a> <a href="#tools">Araçlar</a> <a href="#permissions">İzinler</a> <a href="#sql">SQL</a> <a href="#security">Güvenlik</a> <a href="#trouble">Sorun giderme</a></p></nav>
 
 <section id="what">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Fikir</span>
-      <h2>Kabuğun etrafına sarılmış bir katman değil</h2>
+      <span class="eyebrow">Genel bakış</span>
+      <h2>Mac'te yerel geliştirme için bir MCP sunucusu</h2>
     </div>
-    <p class="para">Bir asistana geliştirme ortamı erişimi vermenin akla ilk gelen yolu ona bir terminal uzatmaktır. İşe yarar, ama yanlış biçimdedir: kabuğun neye izin vermek istediğinize dair bir kavrayışı yoktur, dolayısıyla her istek ya tümüyle güvenilirdir ya da engellidir; üstelik asistan işe yarar bir şey yapabilmek için kurulumunuzu yapılandırma dosyalarından geri mühendislikle çıkarmak zorundadır.</p>
-    <p class="para">BRAMPP, uygulamanın kendi kullandığı yöneticileri dışa açar. Her aracın dar bir görevi ve doğrulanmış argümanları vardır; uygulama zaten alan adlarınızın nerede olduğunu, hangisinin hangi PHP sürümünü kullandığını ve hangi servislerin ayakta olduğunu bilir. Asistan altı komut kurup umut etmek yerine bir sonuç ister: "shop adında bir Node alan adı oluştur ve gerekenleri başlat".</p>
-    <div class="callout"><p><b>Her şey canlı uygulamanın üzerinden geçer.</b> Ayrı bir durum dosyası ya da ikinci bir doğruluk kaynağı yok. MCP üzerinden yapılan bir değişiklik BRAMPP penceresinde anında görünür; çünkü düğmeye basmakla <i>aynı</i> kod yoludur.</p></div>
-  </div>
-</section>
-
-<section class="band" id="tools">
-  <div class="wrap">
-    <div class="shead">
-      <span class="eyebrow">Yüzey</span>
-      <h2>25 araç, beş alan</h2>
-      <p class="lede">Her alanın kendi izin ayarı var; asistanın nereye kadar uzanacağına siz karar veriyorsunuz.</p>
-    </div>
-    <div class="stats">
-      <div class="stat"><span class="num">8</span><span class="lbl">Alan adı aracı</span></div>
-      <div class="stat"><span class="num">5</span><span class="lbl">Servis aracı</span></div>
-      <div class="stat"><span class="num">7</span><span class="lbl">Veritabanı aracı</span></div>
-      <div class="stat"><span class="num">2</span><span class="lbl">Günlük aracı</span></div>
-      <div class="stat"><span class="num">3</span><span class="lbl">Paylaşım aracı</span></div>
-    </div>
+    <p class="para"><a href="https://modelcontextprotocol.io">MCP</a> (Model Context Protocol), bir yapay zekâ istemcisinin başka bir programın araçlarını çağırmasını sağlayan açık bir standarttır. BRAMPP'in araçlarıyla yapay zekâ yardımcınız HTTPS'li yerel bir site oluşturabilir, gereken servisleri başlatabilir, hata logunu okuyabilir, veritabanındaki tablolara bakabilir ve SQL çalıştırabilir.</p>
+    <p class="para">Sunucu BRAMPP uygulamasının içinde çalışır; araçları, penceredeki düğmelerle aynı kodu kullanır. Yardımcının oluşturduğu site listede hemen görünür. BRAMPP'ten çıkınca sunucu da durur.</p>
     <div class="tscroll">
-      <table class="cmp">
-        <thead><tr><th scope="col">Alan</th><th scope="col">Araçlar</th><th scope="col">Ne yaparlar</th></tr></thead>
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="colgroup" colspan="2">Sunucunun özeti</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Alan adları</th>
-              <td><code>list_domains</code>, <code>create_domain</code>, <code>update_domain</code>, <code>set_domain_enabled</code>, <code>health_check</code>, <code>start_app</code>, <code>stop_app</code>, <code>app_status</code></td>
-              <td>Her platformda alan adı oluşturma ve düzenleme, etkinleştirme/devre dışı bırakma, sağlık denetimi ve alan adının arkasındaki gözetlenen uygulama sunucusunu denetleme.</td></tr>
-          <tr><th scope="row">Servisler</th>
-              <td><code>service_status</code>, <code>start_service</code>, <code>stop_service</code>, <code>restart_service</code>, <code>install_service</code></td>
-              <td>Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL, Redis ve Servisler sekmesindeki diğerleri — arayüzde görünen durumun aynısı. Eksik bir servis kurulabilir de.</td></tr>
-          <tr><th scope="row">Veritabanları</th>
-              <td><code>db_list</code>, <code>db_create</code>, <code>db_tables</code>, <code>db_describe</code>, <code>db_query</code>, <code>db_export</code>, <code>db_import</code></td>
-              <td>Veritabanı listeleme ve oluşturma, tabloları listeleme ve sütunlarını gösterme, tek bir SQL ifadesi çalıştırma, <code>.sql</code> yedeği alma ve geri yükleme.</td></tr>
-          <tr><th scope="row">Günlükler</th>
-              <td><code>read_log</code>, <code>read_domain_log</code></td>
-              <td>BRAMPP'ın kendi konsolu ile alan adı başına hata, erişim ve uygulama günlükleri; asistan tahmin etmek yerine teşhis koyabilsin diye. <code>read_log</code> düzeye, metne ve zamana göre süzer; canlı tampon yerine diskteki günlük dosyayı da okuyabilir.</td></tr>
-          <tr><th scope="row">Paylaşım</th>
-              <td><code>list_shares</code>, <code>start_share</code>, <code>stop_share</code></td>
-              <td>Cloudflare Quick Tunnel açarak yerel siteye geçici, herkese açık bir adres verir. <b>Varsayılanı İzin yok</b> — diğer tüm alanlardan farklı, çünkü bu araçlar siteyi açık internete çıkarır.</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Adres</th><td role="cell"><code>http://127.0.0.1:8765/mcp</code></td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Taşıma</th><td role="cell">Streamable HTTP: <code>POST</code> üzerinden JSON-RPC 2.0</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Nereden erişilir</th><td role="cell">Yalnızca bu Mac'ten</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Kurulumdan sonra</th><td role="cell">Kapalı</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Port</th><td role="cell">8765; 1024 ile 65535 arasında başka bir port seçebilirsiniz</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Parola ya da anahtar</th><td role="cell">Yok</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Araçlar</th><td role="cell">Beş alanda 25 araç</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">İstemciler</th><td role="cell">Claude Code, Claude Desktop, ChatGPT Codex ve Streamable HTTP destekleyen diğer MCP istemcileri</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Gerekenler</th><td role="cell">Apple Silicon işlemcili, macOS 14 ya da üstü bir Mac'te BRAMPP; Node.js yalnızca Claude Desktop için</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Fiyat</th><td role="cell">Ücretsiz, açık kaynak (MIT)</td></tr>
         </tbody>
       </table>
     </div>
-  </div>
-</section>
-
-<section id="permissions">
-  <div class="wrap">
-    <div class="shead">
-      <span class="eyebrow">İzinler</span>
-      <h2>İzin vermediğiniz araç hiç görünmez</h2>
-      <p class="lede">Beş alanın her biri bağımsız olarak İzin yok, Okuma ya da Okuma + Yazma değerine ayarlanır.</p>
-    </div>
-    <div class="perms">
-      <span>Alan bazlı: <b>İzin yok</b></span>
-      <span><b>Okuma</b></span>
-      <span><b>Okuma + yazma</b></span>
-      <span>İzin verilmeyen araçlar istemciye <b>hiç görünmez</b></span>
-    </div>
-    <p class="para">Süzme bilerek iki kez yapılır. İzin vermediğiniz bir araç <code>tools/list</code> yanıtına hiç konmaz, yani asistan onun varlığını öğrenmez ve denemeye karar edemez. Yine de o araç için bir çağrı gelirse sınırda reddedilir. Yalnızca gizlemek arayüz kolaylığı olurdu; yalnızca reddetmek kurulumunuzun biçimini sızdırırdı. İkisini birden yapmak, bunu bir öneri değil bir sınır hâline getiriyor.</p>
-    <h3 class="sub-h">Siz izin verene kadar SQL salt okunurdur</h3>
-    <p class="para"><code>db_query</code> öntanımlı olarak <code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code> ve <code>WITH</code> kabul eder. <code>INSERT</code>, <code>UPDATE</code> ve <code>REPLACE</code> için <code>allow_write</code>; <code>DELETE</code>, <code>DROP</code>, <code>ALTER</code>, <code>CREATE</code> ve veri ya da şema kaybettirebilecek diğer ifadeler için ayrıca <code>allow_destructive</code> gerekir. İkisi de veritabanları alanında yazma izni ister. Bir CTE arkasına saklanan yazma, gövdesine göre değerlendirilir. Dosya işlemi adı geçen ifadeler (<code>LOAD_FILE</code>, <code>pg_read_file</code>, <code>lo_import</code>) hiçbir bayrakla çalışmaz. Yine de iki bayrak birlikte tam bir koruma sağlamaz: istemcinin yazdığı bir saklı yordam dosyalara ulaşabilir. Yedek alma ve geri yükleme yolları mutlak olmalı, <code>.sql</code> ile bitmeli ve kabuk meta karakteri içermemelidir.</p>
-    <p class="para">Araçların tam dökümü için <a href="../../tr/guides/mcp-local-dev/">yerel geliştirme için MCP rehberine</a> bakın; orada izin kapsamlarının araç sayısından neden daha önemli olduğu anlatılıyor.</p>
   </div>
 </section>
 
@@ -688,88 +350,412 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">Kurulum</span>
-      <h2>Nasıl açılır</h2>
+      <h2>Sunucuyu açmak</h2>
     </div>
     <ol class="steps">
-      <li><b>BRAMPP'ta Ayarlar → MCP</b> bölümünü açın ve sunucuyu açın. Yalnızca <code>127.0.0.1</code> adresine bağlanır ve siz açana kadar kapalıdır.</li>
-      <li><b>Beş izni</b> rahat ettiğiniz seviyeye getirin. Hepsini salt okunur bırakmak makul bir başlangıçtır.</li>
-      <li><b>İstemcinizi bağlayın.</b> Claude Code tek bir CLI komutuyla; Claude Desktop ve ChatGPT Codex aynı paneldeki tek tıklık yapılandırma düğmesiyle bağlanır.</li>
-      <li><b>"Girişte BRAMPP'i başlat"</b> seçeneğini açın — bunu her gün kullanıyorsanız işe yarar; sunucu yalnızca uygulama çalışırken yanıt verir ve bu, "asistanım araçları neden görmüyor" anını ortadan kaldırır.</li>
+      <li><b>BRAMPP'te Ayarlar → MCP bölümüne gidin</b> ve <b>MCP sunucusunu etkinleştir</b> anahtarını açın. Durum "Çalışıyor" olur, adres hemen altında yazar.</li>
+      <li><b>8765 kullanılıyorsa başka bir port seçin.</b> 1024 ile 65535 arasında bir port yazıp Return'e basın. Sunucu yeni portta yeniden başlar.</li>
+      <li><b>İzinleri gözden geçirin.</b> <b>Erişim İzinleri</b> altında Alan Adları, Servisler, Veritabanları ve Loglar <b>Okuma + Yazma</b> düzeyinde, Paylaşım <b>İzin yok</b> düzeyinde başlar. Yardımcınızın ihtiyaç duymadığı alanlarda düzeyi düşürün.</li>
+      <li><b>İstemcinizi bağlayın.</b> Claude Code için projenize küçük bir dosya koyarsınız. Claude Desktop ve Codex için aynı ekranda <b>Yapılandırmaya Ekle</b> düğmesine basın.</li>
+      <li><b>İsterseniz BRAMPP'i Mac'inizle birlikte başlatın.</b> Bunun için Ayarlar → Genel'de <b>Girişte BRAMPP'i başlat</b> seçeneğini açın. Sunucu yalnızca BRAMPP açıkken yanıt verir.</li>
     </ol>
-    <p class="endpoint">Uç nokta: <code>http://127.0.0.1:8765/mcp</code> — POST üzerinden JSON-RPC 2.0, yalnızca loopback, öntanımlı kapalı.</p>
+    <p class="para">Siz açana kadar sunucu kapalı kalır. Açtıktan sonra, siz kapatana kadar BRAMPP her açıldığında sunucu da başlar. Aynı ekrandaki <b>Tarayıcıda Aç</b> düğmesi, bütün istemciler için bir kurulum sayfası gösterir; portunuz orada yazılıdır.</p>
+  </div>
+</section>
+
+<section id="clients">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">İstemciler</span>
+      <h2>MCP sunucusunu Claude Code, Claude Desktop ya da Codex'e eklemek</h2>
+      <p class="lede">Her istemcinin kendi yapılandırma dosyası vardır. Portu değiştirdiyseniz aşağıdaki satırlarda da değiştirin.</p>
+    </div>
     <div class="clients">
-      <div class="client">Claude Code<small>tek CLI komutu</small></div>
-      <div class="client">Claude Desktop<small>tek tıkla yapılandırma</small></div>
-      <div class="client">ChatGPT Codex<small>tek tıkla yapılandırma</small></div>
+      <div class="client">Claude Code <small>projede .mcp.json</small></div>
+      <div class="client">Claude Desktop <small>claude_desktop_config.json, Node.js gerekir</small></div>
+      <div class="client">ChatGPT Codex <small>~/.codex içinde config.toml</small></div>
+    </div>
+
+    <h3 class="sub-h" id="claude-code">Claude Code</h3>
+    <p class="para">Claude Code'a MCP sunucusu eklemek için şunu projenizin kök klasörüne <code>.mcp.json</code> adıyla kaydedin:</p>
+    <pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}</code></pre>
+    <p class="para">Claude Code'u o klasörde başlatın ve sorduğunda sunucuyu onaylayın. <code>/mcp</code> komutu sunucunun bağlı olup olmadığını gösterir. Dosyada parola yoktur, projenizle birlikte depoya ekleyebilirsiniz. Sunucuyu dosya eklemeden bütün projelerinizde kullanmak isterseniz Terminal'de bir kez şunu çalıştırın:</p>
+    <pre><code>claude mcp add --transport http brampp --scope user http://127.0.0.1:8765/mcp</code></pre>
+    <p class="para">Claude Code'dan veritabanı sorgulamak için <a href="../../tr/guides/mcp-local-dev/#mysql">Claude Code'u yerel MySQL ya da MariaDB veritabanına bağlama</a> adımlarını izleyin.</p>
+
+    <h3 class="sub-h" id="claude-desktop">Claude Desktop</h3>
+    <p class="para">Claude Desktop, yapılandırma dosyasında yalnızca bir komutla başlayan sunucuları kabul eder; <code>"type": "http"</code> yazan girişi atlar. İstekleri BRAMPP'e <code>mcp-remote</code> adlı npm paketi iletir. Paket <code>npx</code> ile çalışır ve Node.js 18 ya da üstünü ister; Node.js 22'yi BRAMPP'in Servisler sekmesinden kurabilirsiniz. Şunu <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> dosyasına ekleyin:</p>
+    <pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:8765/mcp", "--allow-http"]
+    }
+  }
+}</code></pre>
+    <p class="para">Claude Desktop uygulamasından tamamen çıkın ve uygulamayı yeniden açın. <code>npx</code> bulunamazsa tam yolunu yazın; yolu Terminal'de <code>which npx</code> gösterir. BRAMPP'in <b>Yapılandırmaya Ekle</b> düğmesi, Homebrew'dan ya da nodejs.org'un yükleyicisinden gelen <code>npx</code> programını bulursa tam yolu kendisi yazar.</p>
+    <p class="para">Claude'daki özel bağlayıcılar (custom connector) bu adresle çalışmaz. Claude o bağlantıları Anthropic'in bulutundan açar ve Mac'inize oradan erişilemez.</p>
+
+    <h3 class="sub-h" id="codex">ChatGPT Codex</h3>
+    <p class="para">Codex adrese doğrudan bağlanır, Node.js gerekmez. Şunu <code>~/.codex/config.toml</code> dosyasına ekleyin:</p>
+    <pre><code>[mcp_servers.brampp]
+url = "http://127.0.0.1:8765/mcp"</code></pre>
+    <p class="para">Ad alt çizgiyle yazılır: <code>mcp_servers</code>. ChatGPT masaüstü uygulaması, Codex CLI ve IDE eklentisi aynı dosyayı kullanır. Sunucu tek bir projede geçerli olsun isterseniz aynı iki satırı o projedeki <code>.codex/config.toml</code> dosyasına yazın. Codex bu dosyayı yalnızca güvendiğiniz projelerde okur.</p>
+  </div>
+</section>
+
+<section class="band" id="one-click">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Tek tık</span>
+      <h2>Ayarlar'daki düğmeler hangi dosyaları değiştirir</h2>
+      <p class="lede">Ayarlar → MCP → Claude Entegrasyonu bölümünde üç satır vardır. Her satırda, girişi ekleyen ya da eklenmişse kaldıran bir düğme bulunur.</p>
+    </div>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Satır</th><th role="columnheader" scope="col">Düğme</th><th role="columnheader" scope="col">Ne yazar</th><th role="columnheader" scope="col">Kaldırınca ne silinir</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row">Claude Desktop</th><td role="cell" data-label="Düğme">Yapılandırmaya Ekle</td><td role="cell" data-label="Ne yazar"><code>claude_desktop_config.json</code> içine <code>mcp-remote</code> girişi; <code>npx</code> programının yolu ve bir <code>PATH</code> değeriyle</td><td role="cell" data-label="Kaldırınca ne silinir">Yalnızca <code>brampp</code> girişi</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">ChatGPT Codex</th><td role="cell" data-label="Düğme">Yapılandırmaya Ekle</td><td role="cell" data-label="Ne yazar"><code>~/.codex/config.toml</code> içine <code>[mcp_servers.brampp]</code> tablosu; dosya yoksa oluşturulur</td><td role="cell" data-label="Kaldırınca ne silinir">Yalnızca o tablo</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Claude Becerisi (Skill)</th><td role="cell" data-label="Düğme">Beceriyi Kur</td><td role="cell" data-label="Ne yazar"><code>~/.claude/skills</code> içine iki beceri dosyası; <code>~/.codex</code> klasörü varsa <code>~/.codex/AGENTS.md</code> içine işaretli bir bölüm</td><td role="cell" data-label="Kaldırınca ne silinir">İki dosya ve o bölüm</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="bullets">
+      <li><b>Diğer girişleriniz korunur.</b> Başka MCP sunucularının girişleri ve diğer ayarlar değişmez. Claude Desktop dosyası yeniden yazıldığı için anahtarların sırası değişebilir. <code>config.toml</code> dosyasında <code>[mcp_servers.brampp]</code> başlığından bir sonraki tablo başlığına kadar olan kısım yenilenir; araya sizin eklediğiniz satırlar da buna dâhildir.</li>
+      <li><b>Önce yedek alınır.</b> Bir yapılandırma dosyası ya da <code>AGENTS.md</code> değişmeden önce BRAMPP onu <code>&lt;dosya&gt;.bak-YYYYAAGG-SSddss</code> adıyla kopyalar. İki yapılandırma dosyası için Ayarlar'da yedeğin adı ve <b>Yedeği Göster</b> düğmesi görünür. Beceri dosyaları yedeksiz yenilenir.</li>
+      <li><b>Port güncel kalır.</b> Portu Ayarlar'da değiştirdiğinizde Claude Desktop ve Codex girişlerini BRAMPP düzeltir. <code>.mcp.json</code> dosyasını siz düzeltin, beceriyi de yeniden kurun.</li>
+      <li><b>Claude Desktop yeniden başlatılmalıdır.</b> Claude Code ve Codex değişikliği en geç bir sonraki oturumda kullanır.</li>
+      <li><b>Claude Desktop düğmesi soluksa</b> yapılandırma dosyası henüz yoktur. Claude Desktop'ta Settings → Developer → Edit Config dosyayı oluşturur.</li>
+    </ul>
+    <p class="para">BRAMPP <code>.mcp.json</code> dosyasını yazmaz, çünkü o dosya tek bir projeye aittir.</p>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Beceriler</span>
+      <h2>mcptools ve brampp_mysql beceri dosyaları</h2>
+      <p class="lede">Beceri dosyası, yardımcıya hangi aracı ne zaman kullanacağını anlatır. Araçlar onsuz da çalışır, ama yardımcının elinde daha az bilgi olur. <b>Beceriyi Kur</b> iki dosya kurar.</p>
+    </div>
+    <ul class="bullets">
+      <li><b><code>mcptools</code></b> bütün alanları anlatır: araçların argümanları, hangi adımın parola istediği, hangisinin uzun sürdüğü ve bir aracın neden görünmeyebileceği. <code>~/.claude/skills/mcptools/SKILL.md</code> olarak kurulur.</li>
+      <li><b><code>brampp_mysql</code></b> veritabanı araçlarını anlatır: sorgu yazmadan önce tabloları okumak, değiştirmeden önce satırları saymak, içe aktarmadan önce dışa aktarmak. <code>~/.claude/skills/brampp_mysql/SKILL.md</code> olarak kurulur.</li>
+    </ul>
+    <p class="para">Claude Code ikisini de her projede bulur. Codex için BRAMPP, <code>mcptools</code> metnini <code>~/.codex/AGENTS.md</code> dosyasında iki işaretin arasına yazar. İşaretlerin dışında kalan her şey olduğu gibi durur:</p>
+    <pre><code>&lt;!-- BRAMPP-MCP:START --&gt;
+…
+&lt;!-- BRAMPP-MCP:END --&gt;</code></pre>
+    <p class="note"><b>BRAMPP'i güncelledikten sonra</b> önce <b>Beceriyi Kaldır</b>, sonra <b>Beceriyi Kur</b> düğmesine basın. Kurulu kopya kendiliğinden güncellenmez.</p>
+  </div>
+</section>
+
+<section class="band" id="tools">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Araçlar</span>
+      <h2>25 aracın tamamı</h2>
+      <p class="lede">11 araç kendi alanında Okuma izni, 14 araç Okuma + Yazma izni ister. <code>db_query</code> için Okuma yeter; ifade bir şeyi değiştiriyorsa Okuma + Yazma gerekir.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="num">8</span> <span class="lbl">Alan Adları</span></div>
+      <div class="stat"><span class="num">5</span> <span class="lbl">Servisler</span></div>
+      <div class="stat"><span class="num">7</span> <span class="lbl">Veritabanları</span></div>
+      <div class="stat"><span class="num">2</span> <span class="lbl">Loglar</span></div>
+      <div class="stat"><span class="num">3</span> <span class="lbl">Paylaşım</span></div>
+    </div>
+
+    <h3 class="sub-h" id="tools-domains">Alan Adları</h3>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Araç</th><th role="columnheader" scope="col">Ne yapar</th><th role="columnheader" scope="col">Argümanlar</th><th role="columnheader" scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row"><code>list_domains</code></th>
+              <td role="cell" data-label="Ne yapar">Bütün alan adlarını listeler; yanıtta platform, web sunucusu, port, site klasörü, adres, durum, HTTPS, HTTP/2 ve varsayılandan farklı site ayarları bulunur.</td>
+              <td role="cell" data-label="Argümanlar">Yok</td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>create_domain</code></th>
+              <td role="cell" data-label="Ne yapar">Site klasörü, sanal sunucusu, HTTPS sertifikası ve <code>/etc/hosts</code> satırlarıyla bir alan adı oluşturur.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu), <code>platform</code>, <code>web_server</code>, <code>port</code>, <code>ssl</code>, <code>http2</code></td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>update_domain</code></th>
+              <td role="cell" data-label="Ne yapar">Yalnızca verilen ayarları değiştirir ve sanal sunucuyu yeniden yazar; web sunucusu kabul etmezse eski ayarlar geri gelir.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu), <code>php_version</code>, <code>port</code>, <code>ssl</code>, <code>redirect_to_https</code>, <code>http2</code>, <code>web_server</code>, <code>document_root</code>, <code>max_request_size</code>, <code>memory_limit</code>, <code>max_execution_time</code>, <code>display_errors</code>, <code>browser_cache</code>, <code>directory_listing</code>, <code>service_dependencies</code></td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>set_domain_enabled</code></th>
+              <td role="cell" data-label="Ne yapar">Alan adını etkinleştirir ya da devre dışı bırakır; kaydı ve dosyaları korunur, sanal sunucusu ile <code>/etc/hosts</code> satırları yazılır ya da kaldırılır.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code>, <code>enabled</code> (ikisi de zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>health_check</code></th>
+              <td role="cell" data-label="Ne yapar">Siteye gerçek bir HTTP isteği gönderir ve durum kodunu bildirir.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>start_app</code></th>
+              <td role="cell" data-label="Ne yapar">Node.js, Python ya da .NET alan adının arkasındaki uygulamayı başlatır, eksik paketlerini önce kurar.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>stop_app</code></th>
+              <td role="cell" data-label="Ne yapar">Node.js, Python ya da .NET alan adının arkasındaki uygulamayı durdurur.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>app_status</code></th>
+              <td role="cell" data-label="Ne yapar">Alan adının arkasındaki uygulamanın çalışıp çalışmadığını, süreç kimliklerini, komutunu, CPU ve bellek kullanımını gösterir.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Yalnızca ad verilirse <code>create_domain</code>, Apache üzerinde HTTPS'li bir PHP sitesi oluşturur. Diğer platformlar <code>nodejs</code>, <code>python</code>, <code>dotnet</code> ve <code>static</code>. Yeni <code>/etc/hosts</code> satırları yönetici parolası ister; parola sizin ekranınızda sorulur. Vazgeçerseniz <code>create_domain</code> hiçbir şey oluşturmaz.</p>
+    <p class="para"><code>update_domain</code> aracındaki PHP ayarları (<code>memory_limit</code>, <code>max_execution_time</code>, <code>display_errors</code>) yalnızca o site için geçerlidir; diğer siteler <code>php.ini</code> değerlerini kullanmayı sürdürür. Apache'deki ilk site HTTP/2'ye geçtiğinde Apache bir kez yeniden başlar.</p>
+
+    <h3 class="sub-h" id="tools-services">Servisler</h3>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Araç</th><th role="columnheader" scope="col">Ne yapar</th><th role="columnheader" scope="col">Argümanlar</th><th role="columnheader" scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row"><code>service_status</code></th>
+              <td role="cell" data-label="Ne yapar">Bütün servisleri kimliği, adı, durumu, portu ve sürümüyle listeler.</td>
+              <td role="cell" data-label="Argümanlar">Yok</td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>start_service</code></th>
+              <td role="cell" data-label="Ne yapar"><code>httpd</code>, <code>nginx</code>, <code>mariadb</code>, <code>php@8.5</code> ya da <code>redis</code> gibi bir Homebrew servisini başlatır; Apache ve Nginx yalnızca ayarı geçerliyse başlar.</td>
+              <td role="cell" data-label="Argümanlar"><code>id</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>stop_service</code></th>
+              <td role="cell" data-label="Ne yapar">Bir Homebrew servisini durdurur.</td>
+              <td role="cell" data-label="Argümanlar"><code>id</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>restart_service</code></th>
+              <td role="cell" data-label="Ne yapar">Bir servisi kısa bir kesintiyle yeniden başlatır; Apache ya da Nginx'in ayarında hata varsa çalışan sunucuya dokunmaz ve nedenini bildirir.</td>
+              <td role="cell" data-label="Argümanlar"><code>id</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>install_service</code></th>
+              <td role="cell" data-label="Ne yapar">BRAMPP'in kendi listesindeki bir servisi Homebrew ile kurar, başka paket adlarını reddeder.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>id</code> ve <code>name</code> argümanları <code>service_status</code> yanıtındaki kimliği alır. Başlatma, durdurma ve kurulum, araç yanıt verdikten sonra da sürer; sonucu <code>service_status</code> gösterir. Yalnızca Apache ve Nginx başlatılırken ya da yeniden başlatılırken araç, web sunucusunun yanıt vermesini bekler.</p>
+
+    <h3 class="sub-h" id="tools-databases">Veritabanları</h3>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Araç</th><th role="columnheader" scope="col">Ne yapar</th><th role="columnheader" scope="col">Argümanlar</th><th role="columnheader" scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row"><code>db_list</code></th>
+              <td role="cell" data-label="Ne yapar">MariaDB/MySQL ya da PostgreSQL veritabanlarını listeler.</td>
+              <td role="cell" data-label="Argümanlar"><code>engine</code></td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>db_tables</code></th>
+              <td role="cell" data-label="Ne yapar">Bir veritabanındaki tabloları tahmini satır sayısı ve boyutuyla, MariaDB/MySQL'de ayrıca depolama motoruyla listeler.</td>
+              <td role="cell" data-label="Argümanlar"><code>database</code> (zorunlu), <code>engine</code>, <code>max_rows</code></td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>db_describe</code></th>
+              <td role="cell" data-label="Ne yapar">Bir tablonun sütunlarını tipi, <code>NULL</code> bilgisi ve varsayılan değeriyle, MariaDB/MySQL'de ayrıca anahtar ve <code>auto_increment</code> bilgisiyle listeler.</td>
+              <td role="cell" data-label="Argümanlar"><code>database</code>, <code>table</code> (ikisi de zorunlu), <code>engine</code></td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>db_query</code></th>
+              <td role="cell" data-label="Ne yapar">Tek bir SQL ifadesi çalıştırır; çağrı değişikliğe izin vermiyorsa ifade yalnızca okuyabilir.</td>
+              <td role="cell" data-label="Argümanlar"><code>sql</code> (zorunlu), <code>database</code>, <code>engine</code>, <code>allow_write</code>, <code>allow_destructive</code>, <code>max_rows</code>, <code>timeout_seconds</code></td><td role="cell" data-label="İzin">Okuma; değişiklik için Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>db_create</code></th>
+              <td role="cell" data-label="Ne yapar">Bir veritabanı oluşturur, aynı adda bir veritabanı varsa ona dokunmaz.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu), <code>engine</code></td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>db_export</code></th>
+              <td role="cell" data-label="Ne yapar">Bir veritabanını standart bir <code>.sql</code> dökümü olarak kaydeder, var olan bir dosyanın üzerine yazmaz.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu), <code>engine</code>, <code>path</code></td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>db_import</code></th>
+              <td role="cell" data-label="Ne yapar">Bir <code>.sql</code> dökümünü veritabanına uygular, veritabanı yoksa oluşturur.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code>, <code>path</code> (ikisi de zorunlu), <code>engine</code>, <code>create_if_missing</code></td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>engine</code> değeri <code>mysql</code> (varsayılan, MariaDB ve MySQL için) ya da <code>postgres</code> olur. Birden çok PostgreSQL sürümü kuruluysa araçlar o anda çalışan sürümü kullanır.</p>
+    <p class="para">Dökümler <code>mysqldump --single-transaction --routines --triggers</code> ya da <code>pg_dump</code> ile alınır. <code>path</code> verilmezse <code>~/Library/Application Support/BRAMPP/backups</code> klasörüne yazılır. Dışa aktarma başarısız olursa eksik dosya silinir. PostgreSQL'de başarısız bir içe aktarma bütünüyle geri alınır. MariaDB'de bir saatten uzun süren içe aktarma durdurulur ve veritabanı yarım kalabilir.</p>
+
+    <h3 class="sub-h" id="tools-logs">Loglar</h3>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Araç</th><th role="columnheader" scope="col">Ne yapar</th><th role="columnheader" scope="col">Argümanlar</th><th role="columnheader" scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row"><code>read_log</code></th>
+              <td role="cell" data-label="Ne yapar">BRAMPP'in kendi konsolundan en çok 500 satır okur; bellekten (son 300 satır) ya da son 7 günün dosyalarından.</td>
+              <td role="cell" data-label="Argümanlar"><code>lines</code>, <code>level</code>, <code>search</code>, <code>since_minutes</code>, <code>source</code></td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>read_domain_log</code></th>
+              <td role="cell" data-label="Ne yapar">Bir alan adının hata, erişim ya da uygulama logunu okur; varsayılan 100, en çok 1000 satır.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu), <code>kind</code>, <code>lines</code></td><td role="cell" data-label="İzin">Okuma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>read_log</code>, <code>level</code> ile düzeye (<code>error</code> ya da <code>warning</code>), ayrıca metne ve zamana göre süzer; dosyaları <code>source: "file"</code> ile okur. <code>read_domain_log</code> aracında <code>kind</code> değeri <code>error</code> (varsayılan), <code>access</code> ya da <code>app</code> olur.</p>
+
+    <h3 class="sub-h" id="tools-sharing">Paylaşım</h3>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Araç</th><th role="columnheader" scope="col">Ne yapar</th><th role="columnheader" scope="col">Argümanlar</th><th role="columnheader" scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row"><code>list_shares</code></th>
+              <td role="cell" data-label="Ne yapar">Açık paylaşımları internet adresleriyle listeler; adresin DNS'e yazılıp yazılmadığını ve ne zaman kapanacağını da gösterir.</td>
+              <td role="cell" data-label="Argümanlar">Yok</td><td role="cell" data-label="İzin">Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>start_share</code></th>
+              <td role="cell" data-label="Ne yapar">Bir alan adını ya da yerel bir HTTP portunu herkese açık, geçici bir <code>trycloudflare.com</code> adresinden yayınlar; istenirse kullanıcı adı, parola ve süreyle.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> ya da <code>port</code> (biri zorunlu), <code>username</code>, <code>password</code>, <code>minutes</code></td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row"><code>stop_share</code></th>
+              <td role="cell" data-label="Ne yapar">Bir alan adının ya da portun herkese açık adresini kapatır.</td>
+              <td role="cell" data-label="Argümanlar"><code>name</code> (zorunlu)</td><td role="cell" data-label="İzin">Okuma + Yazma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Paylaşım için <code>cloudflared</code> paketi gerekir; <code>install_service</code> onu kurabilir. Parola yoksa adresi bilen herkes siteyi açabilir; parola yalnızca alan adlarında kullanılır, port paylaşımında kullanılamaz. <code>minutes</code> 1 ile 1440 arasında olur. Paylaşım, süresi dolunca, siz durdurunca ya da BRAMPP'ten çıkınca sona erer. Veritabanı ve önbellek portları reddedilir.</p>
+  </div>
+</section>
+
+<section id="permissions">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">İzinler</span>
+      <h2>Her alan için ayrı izin</h2>
+      <p class="lede">Ayarlar → MCP → Erişim İzinleri'nde her alan için üç düzeyden birini seçersiniz: İzin yok, Okuma ya da Okuma + Yazma.</p>
+    </div>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Alan</th><th role="columnheader" scope="col">Başlangıçta</th><th role="columnheader" scope="col">Okuma neye izin verir</th><th role="columnheader" scope="col">Okuma + Yazma ne ekler</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row">Alan Adları</th><td role="cell" data-label="Başlangıçta">Okuma + Yazma</td><td role="cell" data-label="Okuma neye izin verir">Alan adlarını listelemek, siteyi sınamak, uygulamasının çalışıp çalışmadığını görmek</td><td role="cell" data-label="Okuma + Yazma ne ekler">Alan adı oluşturmak, değiştirmek, etkinleştirmek ve devre dışı bırakmak; uygulamaları başlatmak ve durdurmak</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Servisler</th><td role="cell" data-label="Başlangıçta">Okuma + Yazma</td><td role="cell" data-label="Okuma neye izin verir">Bütün servislerin durumunu görmek</td><td role="cell" data-label="Okuma + Yazma ne ekler">Servis başlatmak, durdurmak, yeniden başlatmak ve kurmak</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Veritabanları</th><td role="cell" data-label="Başlangıçta">Okuma + Yazma</td><td role="cell" data-label="Okuma neye izin verir">Veritabanlarını, tabloları ve sütunları listelemek; yalnızca okuyan SQL çalıştırmak</td><td role="cell" data-label="Okuma + Yazma ne ekler">Veritabanı oluşturmak, dışa ve içe aktarmak; veri değiştiren SQL çalıştırmak</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Loglar</th><td role="cell" data-label="Başlangıçta">Okuma + Yazma</td><td role="cell" data-label="Okuma neye izin verir">Konsolu ve alan adlarının loglarını okumak</td><td role="cell" data-label="Okuma + Yazma ne ekler">Hiçbir şey, iki araç da yalnızca okur</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Paylaşım</th><td role="cell" data-label="Başlangıçta">İzin yok</td><td role="cell" data-label="Okuma neye izin verir">Açık paylaşımları listelemek</td><td role="cell" data-label="Okuma + Yazma ne ekler">Herkese açık adres açmak ve kapatmak</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Bu ayarlarla istemci 25 aracın 22'sini görür. İlk dört alanı Okuma yaparsanız 10 araç görür ve bunların hiçbiri sitelerinizi, servislerinizi ya da verinizi değiştirmez. Etkin araçların sayısı ve adları Ayarlar'da <b>Kullanılabilir Araçlar</b> altında yazar.</p>
+    <p class="para">BRAMPP izni iki kez denetler. İzin verilmeyen araç, istemcinin aldığı listede yer almaz; yardımcı onun varlığını bilmez. İstemci o aracı yine de çağırırsa çağrı reddedilir; yanıtta alanın adı ve gereken düzey yazar.</p>
+    <div class="callout"><p><b>Değişiklikten sonra istemciyi yeniden bağlayın.</b> Yeni düzey bir sonraki çağrıda geçerlidir. İstemci ise bağlanırken aldığı araç listesini kullanmayı sürdürür. Claude Code'da <code>/mcp</code> altından yeniden bağlanın ya da yeni bir oturum başlatın.</p></div>
+  </div>
+</section>
+
+<section class="band" id="sql">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">SQL</span>
+      <h2>db_query hangi SQL'i çalıştırır</h2>
+      <p class="lede"><code>db_query</code> her çağrıda tek bir SQL ifadesini üç düzeyden birinde çalıştırır. Düzeyi ifadenin kendisi belirler.</p>
+    </div>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Düzey</th><th role="columnheader" scope="col">İfadeler</th><th role="columnheader" scope="col">Ne gerekir</th></tr></thead>
+        <tbody>
+          <tr role="row"><th role="rowheader" scope="row">Okuma</th><td role="cell" data-label="İfadeler"><code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code>, <code>TABLE</code>, <code>VALUES</code> ve yalnızca okuyan <code>WITH</code></td><td role="cell" data-label="Ne gerekir">Veritabanları alanında Okuma</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Yazma</th><td role="cell" data-label="İfadeler"><code>INSERT</code>, <code>UPDATE</code>, <code>REPLACE</code>, <code>MERGE</code></td><td role="cell" data-label="Ne gerekir">Veritabanları alanında Okuma + Yazma ve <code>allow_write: true</code></td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Yıkıcı</th><td role="cell" data-label="İfadeler"><code>DELETE</code>, <code>DROP</code>, <code>TRUNCATE</code>, <code>ALTER</code>, <code>CREATE</code>, <code>GRANT</code> ve geri kalan her şey</td><td role="cell" data-label="Ne gerekir">Veritabanları alanında Okuma + Yazma, <code>allow_write: true</code> ve <code>allow_destructive: true</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="bullets">
+      <li>Okuma ifadeleri, hangi argüman gönderilirse gönderilsin salt okunur bir işlemde (transaction) çalışır.</li>
+      <li><code>LOAD_FILE</code>, <code>INTO OUTFILE</code>, <code>LOAD DATA</code>, <code>COPY</code>, <code>pg_read_file</code> ve <code>lo_import</code> her düzeyde reddedilir. Tek çağrıda birden çok ifade ve MySQL'in sürüme bağlı yorumları (<code>/*! … */</code>) da reddedilir.</li>
+      <li>Yanıtta en çok 100 satır döner; <code>max_rows</code> bunu 1000'e kadar çıkarır.</li>
+      <li>Okuma 60, yazma 300 saniye sonra durdurulur. <code>timeout_seconds</code> bu süreyi 1800 saniyeye kadar uzatabilir.</li>
+      <li>Dışa ve içe aktarmadaki <code>path</code> mutlak olmalı ya da <code>~</code> ile başlamalı, <code>.sql</code> ile bitmeli ve kabuk karakteri içermemelidir.</li>
+    </ul>
+    <div class="callout"><p><b><code>allow_write</code> ile <code>allow_destructive</code> birlikte, veritabanı sunucusuna tam erişim demektir.</b> Bu düzeyde yazılan bir saklı yordam, sunucunun ulaşabildiği her dosyaya ve programa ulaşabilir. Bunu istemiyorsanız Veritabanları iznini Okuma'da bırakın.</p></div>
+    <p class="para">BRAMPP'in bir ifadenin düzeyini nasıl bulduğunu <a href="../../tr/guides/mcp-local-dev/#sql-limits">MySQL ve yerel siteler için MCP sunucusu</a> rehberi örneklerle gösterir.</p>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Güvenlik</span>
+      <h2>Sunucu nasıl korunur, sınırları nelerdir</h2>
+    </div>
+    <ul class="bullets">
+      <li><b>Yalnızca bu Mac.</b> Sunucu <code>127.0.0.1</code> adresini dinler. Ağınızdaki başka cihazlar ona ulaşamaz.</li>
+      <li><b>Web siteleri erişemez.</b> Sunucu <code>Origin</code> ve <code>Host</code> başlıklarını denetler. <code>localhost</code> ya da <code>127.0.0.1</code> üzerinde olmayan her web sayfasının isteğini reddeder; bu, DNS rebinding saldırısını da önler.</li>
+      <li><b>Parola yoktur.</b> Sunucu açıkken bu Mac'te çalışan her program ona bağlanabilir. İzinler hepsi için geçerlidir. İhtiyacınız olmadığında sunucuyu kapatın.</li>
+      <li><b>Ek yetkisi yoktur.</b> <code>/etc/hosts</code> dosyasını değiştirmek yine ekranınızda yönetici parolası ister.</li>
+      <li><b>Paylaşım kapalı başlar,</b> çünkü araçları bir siteyi internete açar.</li>
+      <li><b>Yanıtlar Mac'inizden çıkabilir.</b> Sorgudan dönen satırlar ve log satırları konuşmanın parçası olur. İstemciniz bulutta çalışan bir model kullanıyorsa bunlar modelin sağlayıcısına gider. Mac'inizde kalmaları gerekiyorsa Veritabanları ve Loglar için İzin yok seçin.</li>
+    </ul>
+    <p class="para">Kaynak kodu açıktır: <a href="https://github.com/macitkaraca/brampp/blob/main/macos/BRAMPP/Core/MCPServer.swift">sunucu</a>, <a href="https://github.com/macitkaraca/brampp/blob/main/macos/BRAMPP/Core/SQLGate.swift">SQL denetimi</a> ve bir sorunu nasıl bildireceğinizi anlatan <a href="https://github.com/macitkaraca/brampp/blob/main/SECURITY.tr.md">güvenlik belgesi</a>.</p>
+  </div>
+</section>
+
+<section class="band" id="prompts">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Örnekler</span>
+      <h2>Neler isteyebilirsiniz</h2>
+    </div>
+    <div class="tscroll">
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Yazdığınız</th><th role="columnheader" scope="col">Kullanılan araçlar</th></tr></thead>
+        <tbody>
+          <tr role="row"><td role="cell" data-label="Yazdığınız" class="win">"BRAMPP'te projem.test adında bir PHP sitesi oluştur."</td><td role="cell" data-label="Kullanılan araçlar"><code>create_domain</code></td></tr>
+          <tr role="row"><td role="cell" data-label="Yazdığınız" class="win">"magaza.test 502 yanıtı veriyor. Uygulaması çalışıyor mu bak, logunu oku."</td><td role="cell" data-label="Kullanılan araçlar"><code>health_check</code>, <code>app_status</code>, <code>read_domain_log</code></td></tr>
+          <tr role="row"><td role="cell" data-label="Yazdığınız" class="win">"MariaDB'yi başlat ve magaza veritabanındaki tabloları göster."</td><td role="cell" data-label="Kullanılan araçlar"><code>start_service</code>, <code>service_status</code>, <code>db_tables</code></td></tr>
+          <tr role="row"><td role="cell" data-label="Yazdığınız" class="win">"magaza veritabanını dışa aktar, sonra 1042 numaralı siparişi ödendi yap."</td><td role="cell" data-label="Kullanılan araçlar"><code>db_export</code>, <code>db_describe</code>, <code>db_query</code></td></tr>
+          <tr role="row"><td role="cell" data-label="Yazdığınız" class="win">"magaza.test 256 MB'a kadar dosya yüklemeyi kabul etsin."</td><td role="cell" data-label="Kullanılan araçlar"><code>update_domain</code></td></tr>
+          <tr role="row"><td role="cell" data-label="Yazdığınız" class="win">"projem.test'i bir saatliğine parolayla paylaş."</td><td role="cell" data-label="Kullanılan araçlar"><code>start_share</code>; Paylaşım izni Okuma + Yazma olmalıdır</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
 
-<div class="nextprev">
-  <a href="../../tr/guides/mcp-local-dev/"><small>Rehber</small><b>Yerel geliştirme için MCP →</b></a>
-  <a href="../../tr/features/"><small>Ayrıca</small><b>Tüm özellikler →</b></a>
-</div>
+<section id="trouble">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Sorun giderme</span>
+      <h2>Araçlar görünmüyorsa</h2>
+      <p class="lede">Önce sunucunun yanıt verip vermediğine bakın. Şu komut, sunucu yanıt veriyorsa <code>405</code>, o portu dinleyen yoksa <code>000</code> yazar:</p>
+    </div>
+    <pre><code>curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/mcp</code></pre>
+    <ul class="bullets">
+      <li><b><code>000</code>:</b> BRAMPP'i açın ve sunucuyu Ayarlar → MCP'den etkinleştirin.</li>
+      <li><b>Başka bir sayı:</b> portu başka bir program kullanıyordur. Ayarlar → MCP'de farklı bir port yazın.</li>
+      <li><b><code>405</code>:</b> sunucu çalışıyordur. Sorun izinlerde ya da istemcidedir.</li>
+    </ul>
+    <p class="para">Ayarlar → MCP'deki <b>Tarayıcıda Aç</b> düğmesi de aynı işi görür: kurulum sayfası açılıyorsa sunucu çalışıyordur. Sonra şu noktalara sırayla bakın:</p>
+    <ol class="steps">
+      <li><b>Portları karşılaştırın.</b> İstemcinin dosyasındaki port, Ayarlar → MCP'deki portla aynı olmalı.</li>
+      <li><b>İzinlere bakın.</b> <b>İzin yok</b> düzeyi bir alanın bütün araçlarını, <b>Okuma</b> düzeyi ise yalnızca değişiklik yapan araçlarını gizler. Değişiklikten sonra istemciyi yeniden bağlayın.</li>
+      <li><b>Claude Code:</b> proje klasöründe <code>claude mcp list</code> çalıştırın. "Pending approval" yazıyorsa sunucuyu henüz onaylamamışsınızdır; o klasörde <code>claude</code> komutunu başlatıp onaylayın.</li>
+      <li><b>Claude Desktop:</b> uygulamadan tamamen çıkın, penceresini kapatmak yetmez. Node.js açılmıyorsa BRAMPP'te Ayarlar → MCP bunu yazar. Bağlantının hataları <code>~/Library/Logs/Claude/mcp-server-brampp.log</code> dosyasındadır.</li>
+      <li><b>Codex:</b> tablonun adı <code>[mcp_servers.brampp]</code> olmalı ve içinde <code>url</code> bulunmalı. <code>codex mcp list</code>, Codex'in bildiği sunucuları gösterir.</li>
+    </ol>
+    <h3 class="sub-h">Araç hata döndürüyorsa</h3>
+    <ul class="bullets">
+      <li><b>İzin eksik.</b> Yanıtta alanın adı yazar. Düzeyini Erişim İzinleri'nde değiştirin.</li>
+      <li><b><code>ERROR 1045</code> (Access denied):</b> veritabanının <code>root</code> kullanıcısında parola vardır. Parolayı <code>~/.my.cnf</code> dosyasındaki <code>[client]</code> bölümüne <code>password=…</code> olarak yazın.</li>
+      <li><b><code>ERROR 2002</code>:</b> veritabanı sunucusu çalışmıyordur. Servisler sekmesinden ya da <code>start_service</code> ile başlatın.</li>
+      <li><b>Codex çağrıyı 60 saniyede kesiyor.</b> Bu, Codex'in varsayılan sınırıdır. <code>config.toml</code> dosyasındaki <code>brampp</code> tablosuna <code>tool_timeout_sec = 600</code> ekleyin.</li>
+    </ul>
+  </div>
+</section>
 
+<div class="nextprev">
+  <a href="../../tr/guides/mcp-local-dev/"><small>Rehber</small> <b>MySQL ve yerel siteler için MCP sunucusu</b></a>
+  <a href="../../tr/features/"><small>Ayrıca</small> <b>BRAMPP'in yönettiği her şey</b></a>
+</div>
 </main>
 <footer class="sitefoot">
   <div class="wrap footgrid">
-    <div>
-      <h2>Sayfalar</h2>
-      <a href="../../tr/">Ana sayfa</a>
-      <a href="../../tr/features/">Özellikler</a>
-      <a href="../../tr/install/">Kurulum</a>
-      <a href="../../tr/mcp/">MCP</a>
-      <a href="../../tr/compare/">Karşılaştırma</a>
-    </div>
-    <div>
-      <h2>Rehberler</h2>
-      <a href="../../tr/guides/">Rehberler</a>
-      <a href="../../tr/guides/local-https/">Yerel HTTPS</a>
-      <a href="../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a>
-      <a href="../../tr/guides/mcp-local-dev/">Yerel geliştirme için MCP</a>
-    </div>
-    <div>
-      <h2>Proje</h2>
-      <a href="https://github.com/macitkaraca/brampp">Depo</a>
-      <a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a>
-      <a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a>
-    </div>
-    <div class="footlang">
-      <h2>Dil</h2>
-      <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-foot"><span aria-hidden="true">🇹🇷</span>Türkçe<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-foot" role="menu"><a href="../../mcp/" hreflang="en" lang="en" role="menuitem"><span aria-hidden="true">🇬🇧</span>English</a><a href="../../tr/mcp/" hreflang="tr" lang="tr" role="menuitem" aria-current="true"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
-    </div>
+    <div><h2>Sayfalar</h2><a href="../../tr/">Ana sayfa</a><a href="../../tr/features/">Özellikler</a><a href="../../tr/install/">Kurulum</a><a href="../../tr/mcp/">MCP</a><a href="../../tr/compare/">Karşılaştırma</a><a href="../../tr/changelog/">Değişiklikler</a></div>
+    <div><h2>Rehberler</h2><a href="../../tr/guides/">Bütün rehberler</a><a href="../../tr/guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL</a><a href="../../tr/guides/php-versions/">Birden çok PHP sürümü</a><a href="../../tr/guides/phpmyadmin-mac/">phpMyAdmin kurulumu</a><a href="../../tr/guides/local-site-on-phone/">Yerel site telefonda</a><a href="../../tr/guides/local-https/">Yerel HTTPS</a><a href="../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a><a href="../../tr/guides/mcp-local-dev/">MySQL için MCP</a></div>
+    <div><h2>Proje</h2><a href="https://github.com/macitkaraca/brampp">Depo</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a><a href="https://github.com/macitkaraca/brampp/issues">Sorun bildir</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a></div>
+    <div><h2>Dil</h2><div class="langs"><a href="../../mcp/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../tr/mcp/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div></div>
   </div>
   <div class="wrap footbase">
     <p><a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> tarafından <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> bünyesinde geliştirildi · MIT © 2023–2026 Karaca Teknoloji</p>
-    <p class="fine">"bremp" diye okunur. Ücretsiz ve açık kaynak, MIT lisanslı.</p>
+    <p>"bremp" diye okunur.</p>
   </div>
 </footer>
 <script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
 (function () {
-  // Açılır her şey (menü paneli + dil kutuları) tek bir listeden yönetiliyor:
-  // biri açılırken diğerleri kapanmalı, sayfa boşluğuna tıklamak hepsini kapatmalı.
-  var groups = [];
-  var btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
-  if (btn && nav) groups.push([btn, nav]);
-  document.querySelectorAll('.langsel').forEach(function (sel) {
-    var b = sel.querySelector('.langbtn'), m = sel.querySelector('.langmenu');
-    if (b && m) groups.push([b, m]);
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
   });
-  function closeAll() {
-    groups.forEach(function (g) { g[1].classList.remove('open'); g[0].setAttribute('aria-expanded', 'false'); });
-  }
-  groups.forEach(function (g) {
-    g[0].addEventListener('click', function (e) {
-      e.stopPropagation();
-      var wasOpen = g[1].classList.contains('open');
-      closeAll();
-      if (!wasOpen) { g[1].classList.add('open'); g[0].setAttribute('aria-expanded', 'true'); }
-    });
-    g[1].addEventListener('click', function (e) { if (e.target.closest('a')) closeAll(); });
-  });
-  document.addEventListener('click', closeAll);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
-  addEventListener('resize', function () { if (innerWidth > 1024) closeAll(); });
 })();
 </script>
 </body>

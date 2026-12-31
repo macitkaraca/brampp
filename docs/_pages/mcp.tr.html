@@ -1,78 +1,37 @@
 <div class="pagehead">
   <p class="crumb"><a href="{{UP}}">BRAMPP</a> → MCP</p>
   <span class="eyebrow">Yapay zekâ &amp; MCP</span>
-  <h1>Asistanınız ortamı sizin için yönetsin</h1>
-  <p class="lede">Tek bir anahtarı açın, BRAMPP bir Model Context Protocol sunucusuna dönüşsün. Asistanınız alan adı oluşturabilir, ihtiyaç duyduğu servisleri başlatabilir ve günlükleri okuyabilir — siz pencerenin canlı güncellenmesini izlerken.</p>
+  <h1>Claude Code, Claude Desktop ve Codex için MCP sunucusu</h1>
+  <p class="lede">BRAMPP, Mac'te yerel web geliştirme için ücretsiz bir uygulamadır ve kendi MCP sunucusuyla gelir. Claude Code, Claude Desktop ve ChatGPT Codex <code>http://127.0.0.1:8765/mcp</code> adresine bağlanır; alan adları, servisler, veritabanları, loglar ve paylaşım için 25 araç kullanır. Sunucu varsayılan olarak kapalıdır, ona yalnızca aynı Mac'ten erişilir. Her alan için İzin yok, Okuma ya da Okuma + Yazma seçersiniz.</p>
 </div>
+
+<nav class="wrap" aria-label="Bu sayfada"><p class="ver"><a href="#setup">Sunucuyu açmak</a> <a href="#claude-code">Claude Code</a> <a href="#claude-desktop">Claude Desktop</a> <a href="#codex">Codex</a> <a href="#skills">Beceri dosyaları</a> <a href="#tools">Araçlar</a> <a href="#permissions">İzinler</a> <a href="#sql">SQL</a> <a href="#security">Güvenlik</a> <a href="#trouble">Sorun giderme</a></p></nav>
 
 <section id="what">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Fikir</span>
-      <h2>Kabuğun etrafına sarılmış bir katman değil</h2>
+      <span class="eyebrow">Genel bakış</span>
+      <h2>Mac'te yerel geliştirme için bir MCP sunucusu</h2>
     </div>
-    <p class="para">Bir asistana geliştirme ortamı erişimi vermenin akla ilk gelen yolu ona bir terminal uzatmaktır. İşe yarar, ama yanlış biçimdedir: kabuğun neye izin vermek istediğinize dair bir kavrayışı yoktur, dolayısıyla her istek ya tümüyle güvenilirdir ya da engellidir; üstelik asistan işe yarar bir şey yapabilmek için kurulumunuzu yapılandırma dosyalarından geri mühendislikle çıkarmak zorundadır.</p>
-    <p class="para">BRAMPP, uygulamanın kendi kullandığı yöneticileri dışa açar. Her aracın dar bir görevi ve doğrulanmış argümanları vardır; uygulama zaten alan adlarınızın nerede olduğunu, hangisinin hangi PHP sürümünü kullandığını ve hangi servislerin ayakta olduğunu bilir. Asistan altı komut kurup umut etmek yerine bir sonuç ister: "shop adında bir Node alan adı oluştur ve gerekenleri başlat".</p>
-    <div class="callout"><p><b>Her şey canlı uygulamanın üzerinden geçer.</b> Ayrı bir durum dosyası ya da ikinci bir doğruluk kaynağı yok. MCP üzerinden yapılan bir değişiklik BRAMPP penceresinde anında görünür; çünkü düğmeye basmakla <i>aynı</i> kod yoludur.</p></div>
-  </div>
-</section>
-
-<section class="band" id="tools">
-  <div class="wrap">
-    <div class="shead">
-      <span class="eyebrow">Yüzey</span>
-      <h2>25 araç, beş alan</h2>
-      <p class="lede">Her alanın kendi izin ayarı var; asistanın nereye kadar uzanacağına siz karar veriyorsunuz.</p>
-    </div>
-    <div class="stats">
-      <div class="stat"><span class="num">8</span><span class="lbl">Alan adı aracı</span></div>
-      <div class="stat"><span class="num">5</span><span class="lbl">Servis aracı</span></div>
-      <div class="stat"><span class="num">7</span><span class="lbl">Veritabanı aracı</span></div>
-      <div class="stat"><span class="num">2</span><span class="lbl">Günlük aracı</span></div>
-      <div class="stat"><span class="num">3</span><span class="lbl">Paylaşım aracı</span></div>
-    </div>
+    <p class="para"><a href="https://modelcontextprotocol.io">MCP</a> (Model Context Protocol), bir yapay zekâ istemcisinin başka bir programın araçlarını çağırmasını sağlayan açık bir standarttır. BRAMPP'in araçlarıyla yapay zekâ yardımcınız HTTPS'li yerel bir site oluşturabilir, gereken servisleri başlatabilir, hata logunu okuyabilir, veritabanındaki tablolara bakabilir ve SQL çalıştırabilir.</p>
+    <p class="para">Sunucu BRAMPP uygulamasının içinde çalışır; araçları, penceredeki düğmelerle aynı kodu kullanır. Yardımcının oluşturduğu site listede hemen görünür. BRAMPP'ten çıkınca sunucu da durur.</p>
     <div class="tscroll">
       <table class="cmp">
-        <thead><tr><th scope="col">Alan</th><th scope="col">Araçlar</th><th scope="col">Ne yaparlar</th></tr></thead>
+        <thead><tr><th scope="colgroup" colspan="2">Sunucunun özeti</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Alan adları</th>
-              <td><code>list_domains</code>, <code>create_domain</code>, <code>update_domain</code>, <code>set_domain_enabled</code>, <code>health_check</code>, <code>start_app</code>, <code>stop_app</code>, <code>app_status</code></td>
-              <td>Her platformda alan adı oluşturma ve düzenleme, etkinleştirme/devre dışı bırakma, sağlık denetimi ve alan adının arkasındaki gözetlenen uygulama sunucusunu denetleme.</td></tr>
-          <tr><th scope="row">Servisler</th>
-              <td><code>service_status</code>, <code>start_service</code>, <code>stop_service</code>, <code>restart_service</code>, <code>install_service</code></td>
-              <td>Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL, Redis ve Servisler sekmesindeki diğerleri — arayüzde görünen durumun aynısı. Eksik bir servis kurulabilir de.</td></tr>
-          <tr><th scope="row">Veritabanları</th>
-              <td><code>db_list</code>, <code>db_create</code>, <code>db_tables</code>, <code>db_describe</code>, <code>db_query</code>, <code>db_export</code>, <code>db_import</code></td>
-              <td>Veritabanı listeleme ve oluşturma, tabloları listeleme ve sütunlarını gösterme, tek bir SQL ifadesi çalıştırma, <code>.sql</code> yedeği alma ve geri yükleme.</td></tr>
-          <tr><th scope="row">Günlükler</th>
-              <td><code>read_log</code>, <code>read_domain_log</code></td>
-              <td>BRAMPP'ın kendi konsolu ile alan adı başına hata, erişim ve uygulama günlükleri; asistan tahmin etmek yerine teşhis koyabilsin diye. <code>read_log</code> düzeye, metne ve zamana göre süzer; canlı tampon yerine diskteki günlük dosyayı da okuyabilir.</td></tr>
-          <tr><th scope="row">Paylaşım</th>
-              <td><code>list_shares</code>, <code>start_share</code>, <code>stop_share</code></td>
-              <td>Cloudflare Quick Tunnel açarak yerel siteye geçici, herkese açık bir adres verir. <b>Varsayılanı İzin yok</b> — diğer tüm alanlardan farklı, çünkü bu araçlar siteyi açık internete çıkarır.</td></tr>
+          <tr><th scope="row">Adres</th><td><code>http://127.0.0.1:8765/mcp</code></td></tr>
+          <tr><th scope="row">Taşıma</th><td>Streamable HTTP: <code>POST</code> üzerinden JSON-RPC 2.0</td></tr>
+          <tr><th scope="row">Nereden erişilir</th><td>Yalnızca bu Mac'ten</td></tr>
+          <tr><th scope="row">Kurulumdan sonra</th><td>Kapalı</td></tr>
+          <tr><th scope="row">Port</th><td>8765; 1024 ile 65535 arasında başka bir port seçebilirsiniz</td></tr>
+          <tr><th scope="row">Parola ya da anahtar</th><td>Yok</td></tr>
+          <tr><th scope="row">Araçlar</th><td>Beş alanda 25 araç</td></tr>
+          <tr><th scope="row">İstemciler</th><td>Claude Code, Claude Desktop, ChatGPT Codex ve Streamable HTTP destekleyen diğer MCP istemcileri</td></tr>
+          <tr><th scope="row">Gerekenler</th><td>Apple Silicon işlemcili, macOS 14 ya da üstü bir Mac'te BRAMPP; Node.js yalnızca Claude Desktop için</td></tr>
+          <tr><th scope="row">Fiyat</th><td>Ücretsiz, açık kaynak (MIT)</td></tr>
         </tbody>
       </table>
     </div>
-  </div>
-</section>
-
-<section id="permissions">
-  <div class="wrap">
-    <div class="shead">
-      <span class="eyebrow">İzinler</span>
-      <h2>İzin vermediğiniz araç hiç görünmez</h2>
-      <p class="lede">Beş alanın her biri bağımsız olarak İzin yok, Okuma ya da Okuma + Yazma değerine ayarlanır.</p>
-    </div>
-    <div class="perms">
-      <span>Alan bazlı: <b>İzin yok</b></span>
-      <span><b>Okuma</b></span>
-      <span><b>Okuma + yazma</b></span>
-      <span>İzin verilmeyen araçlar istemciye <b>hiç görünmez</b></span>
-    </div>
-    <p class="para">Süzme bilerek iki kez yapılır. İzin vermediğiniz bir araç <code>tools/list</code> yanıtına hiç konmaz, yani asistan onun varlığını öğrenmez ve denemeye karar edemez. Yine de o araç için bir çağrı gelirse sınırda reddedilir. Yalnızca gizlemek arayüz kolaylığı olurdu; yalnızca reddetmek kurulumunuzun biçimini sızdırırdı. İkisini birden yapmak, bunu bir öneri değil bir sınır hâline getiriyor.</p>
-    <h3 class="sub-h">Siz izin verene kadar SQL salt okunurdur</h3>
-    <p class="para"><code>db_query</code> öntanımlı olarak <code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code> ve <code>WITH</code> kabul eder. <code>INSERT</code>, <code>UPDATE</code> ve <code>REPLACE</code> için <code>allow_write</code>; <code>DELETE</code>, <code>DROP</code>, <code>ALTER</code>, <code>CREATE</code> ve veri ya da şema kaybettirebilecek diğer ifadeler için ayrıca <code>allow_destructive</code> gerekir. İkisi de veritabanları alanında yazma izni ister. Bir CTE arkasına saklanan yazma, gövdesine göre değerlendirilir. Dosya işlemi adı geçen ifadeler (<code>LOAD_FILE</code>, <code>pg_read_file</code>, <code>lo_import</code>) hiçbir bayrakla çalışmaz. Yine de iki bayrak birlikte tam bir koruma sağlamaz: istemcinin yazdığı bir saklı yordam dosyalara ulaşabilir. Yedek alma ve geri yükleme yolları mutlak olmalı, <code>.sql</code> ile bitmeli ve kabuk meta karakteri içermemelidir.</p>
-    <p class="para">Araçların tam dökümü için <a href="{{UP}}guides/mcp-local-dev/">yerel geliştirme için MCP rehberine</a> bakın; orada izin kapsamlarının araç sayısından neden daha önemli olduğu anlatılıyor.</p>
   </div>
 </section>
 
@@ -80,24 +39,384 @@
   <div class="wrap">
     <div class="shead">
       <span class="eyebrow">Kurulum</span>
-      <h2>Nasıl açılır</h2>
+      <h2>Sunucuyu açmak</h2>
     </div>
     <ol class="steps">
-      <li><b>BRAMPP'ta Ayarlar → MCP</b> bölümünü açın ve sunucuyu açın. Yalnızca <code>127.0.0.1</code> adresine bağlanır ve siz açana kadar kapalıdır.</li>
-      <li><b>Beş izni</b> rahat ettiğiniz seviyeye getirin. Hepsini salt okunur bırakmak makul bir başlangıçtır.</li>
-      <li><b>İstemcinizi bağlayın.</b> Claude Code tek bir CLI komutuyla; Claude Desktop ve ChatGPT Codex aynı paneldeki tek tıklık yapılandırma düğmesiyle bağlanır.</li>
-      <li><b>"Girişte BRAMPP'i başlat"</b> seçeneğini açın — bunu her gün kullanıyorsanız işe yarar; sunucu yalnızca uygulama çalışırken yanıt verir ve bu, "asistanım araçları neden görmüyor" anını ortadan kaldırır.</li>
+      <li><b>BRAMPP'te Ayarlar → MCP bölümüne gidin</b> ve <b>MCP sunucusunu etkinleştir</b> anahtarını açın. Durum "Çalışıyor" olur, adres hemen altında yazar.</li>
+      <li><b>8765 kullanılıyorsa başka bir port seçin.</b> 1024 ile 65535 arasında bir port yazıp Return'e basın. Sunucu yeni portta yeniden başlar.</li>
+      <li><b>İzinleri gözden geçirin.</b> <b>Erişim İzinleri</b> altında Alan Adları, Servisler, Veritabanları ve Loglar <b>Okuma + Yazma</b> düzeyinde, Paylaşım <b>İzin yok</b> düzeyinde başlar. Yardımcınızın ihtiyaç duymadığı alanlarda düzeyi düşürün.</li>
+      <li><b>İstemcinizi bağlayın.</b> Claude Code için projenize küçük bir dosya koyarsınız. Claude Desktop ve Codex için aynı ekranda <b>Yapılandırmaya Ekle</b> düğmesine basın.</li>
+      <li><b>İsterseniz BRAMPP'i Mac'inizle birlikte başlatın.</b> Bunun için Ayarlar → Genel'de <b>Girişte BRAMPP'i başlat</b> seçeneğini açın. Sunucu yalnızca BRAMPP açıkken yanıt verir.</li>
     </ol>
-    <p class="endpoint">Uç nokta: <code>http://127.0.0.1:8765/mcp</code> — POST üzerinden JSON-RPC 2.0, yalnızca loopback, öntanımlı kapalı.</p>
+    <p class="para">Siz açana kadar sunucu kapalı kalır. Açtıktan sonra, siz kapatana kadar BRAMPP her açıldığında sunucu da başlar. Aynı ekrandaki <b>Tarayıcıda Aç</b> düğmesi, bütün istemciler için bir kurulum sayfası gösterir; portunuz orada yazılıdır.</p>
+  </div>
+</section>
+
+<section id="clients">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">İstemciler</span>
+      <h2>MCP sunucusunu Claude Code, Claude Desktop ya da Codex'e eklemek</h2>
+      <p class="lede">Her istemcinin kendi yapılandırma dosyası vardır. Portu değiştirdiyseniz aşağıdaki satırlarda da değiştirin.</p>
+    </div>
     <div class="clients">
-      <div class="client">Claude Code<small>tek CLI komutu</small></div>
-      <div class="client">Claude Desktop<small>tek tıkla yapılandırma</small></div>
-      <div class="client">ChatGPT Codex<small>tek tıkla yapılandırma</small></div>
+      <div class="client">Claude Code <small>projede .mcp.json</small></div>
+      <div class="client">Claude Desktop <small>claude_desktop_config.json, Node.js gerekir</small></div>
+      <div class="client">ChatGPT Codex <small>~/.codex içinde config.toml</small></div>
+    </div>
+
+    <h3 class="sub-h" id="claude-code">Claude Code</h3>
+    <p class="para">Claude Code'a MCP sunucusu eklemek için şunu projenizin kök klasörüne <code>.mcp.json</code> adıyla kaydedin:</p>
+    <pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}</code></pre>
+    <p class="para">Claude Code'u o klasörde başlatın ve sorduğunda sunucuyu onaylayın. <code>/mcp</code> komutu sunucunun bağlı olup olmadığını gösterir. Dosyada parola yoktur, projenizle birlikte depoya ekleyebilirsiniz. Sunucuyu dosya eklemeden bütün projelerinizde kullanmak isterseniz Terminal'de bir kez şunu çalıştırın:</p>
+    <pre><code>claude mcp add --transport http brampp --scope user http://127.0.0.1:8765/mcp</code></pre>
+    <p class="para">Claude Code'dan veritabanı sorgulamak için <a href="{{UP}}guides/mcp-local-dev/#mysql">Claude Code'u yerel MySQL ya da MariaDB veritabanına bağlama</a> adımlarını izleyin.</p>
+
+    <h3 class="sub-h" id="claude-desktop">Claude Desktop</h3>
+    <p class="para">Claude Desktop, yapılandırma dosyasında yalnızca bir komutla başlayan sunucuları kabul eder; <code>"type": "http"</code> yazan girişi atlar. İstekleri BRAMPP'e <code>mcp-remote</code> adlı npm paketi iletir. Paket <code>npx</code> ile çalışır ve Node.js 18 ya da üstünü ister; Node.js 22'yi BRAMPP'in Servisler sekmesinden kurabilirsiniz. Şunu <code>~/Library/Application Support/Claude/claude_desktop_config.json</code> dosyasına ekleyin:</p>
+    <pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:8765/mcp", "--allow-http"]
+    }
+  }
+}</code></pre>
+    <p class="para">Claude Desktop uygulamasından tamamen çıkın ve uygulamayı yeniden açın. <code>npx</code> bulunamazsa tam yolunu yazın; yolu Terminal'de <code>which npx</code> gösterir. BRAMPP'in <b>Yapılandırmaya Ekle</b> düğmesi, Homebrew'dan ya da nodejs.org'un yükleyicisinden gelen <code>npx</code> programını bulursa tam yolu kendisi yazar.</p>
+    <p class="para">Claude'daki özel bağlayıcılar (custom connector) bu adresle çalışmaz. Claude o bağlantıları Anthropic'in bulutundan açar ve Mac'inize oradan erişilemez.</p>
+
+    <h3 class="sub-h" id="codex">ChatGPT Codex</h3>
+    <p class="para">Codex adrese doğrudan bağlanır, Node.js gerekmez. Şunu <code>~/.codex/config.toml</code> dosyasına ekleyin:</p>
+    <pre><code>[mcp_servers.brampp]
+url = "http://127.0.0.1:8765/mcp"</code></pre>
+    <p class="para">Ad alt çizgiyle yazılır: <code>mcp_servers</code>. ChatGPT masaüstü uygulaması, Codex CLI ve IDE eklentisi aynı dosyayı kullanır. Sunucu tek bir projede geçerli olsun isterseniz aynı iki satırı o projedeki <code>.codex/config.toml</code> dosyasına yazın. Codex bu dosyayı yalnızca güvendiğiniz projelerde okur.</p>
+  </div>
+</section>
+
+<section class="band" id="one-click">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Tek tık</span>
+      <h2>Ayarlar'daki düğmeler hangi dosyaları değiştirir</h2>
+      <p class="lede">Ayarlar → MCP → Claude Entegrasyonu bölümünde üç satır vardır. Her satırda, girişi ekleyen ya da eklenmişse kaldıran bir düğme bulunur.</p>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Satır</th><th scope="col">Düğme</th><th scope="col">Ne yazar</th><th scope="col">Kaldırınca ne silinir</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Claude Desktop</th><td>Yapılandırmaya Ekle</td><td><code>claude_desktop_config.json</code> içine <code>mcp-remote</code> girişi; <code>npx</code> programının yolu ve bir <code>PATH</code> değeriyle</td><td>Yalnızca <code>brampp</code> girişi</td></tr>
+          <tr><th scope="row">ChatGPT Codex</th><td>Yapılandırmaya Ekle</td><td><code>~/.codex/config.toml</code> içine <code>[mcp_servers.brampp]</code> tablosu; dosya yoksa oluşturulur</td><td>Yalnızca o tablo</td></tr>
+          <tr><th scope="row">Claude Becerisi (Skill)</th><td>Beceriyi Kur</td><td><code>~/.claude/skills</code> içine iki beceri dosyası; <code>~/.codex</code> klasörü varsa <code>~/.codex/AGENTS.md</code> içine işaretli bir bölüm</td><td>İki dosya ve o bölüm</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="bullets">
+      <li><b>Diğer girişleriniz korunur.</b> Başka MCP sunucularının girişleri ve diğer ayarlar değişmez. Claude Desktop dosyası yeniden yazıldığı için anahtarların sırası değişebilir. <code>config.toml</code> dosyasında <code>[mcp_servers.brampp]</code> başlığından bir sonraki tablo başlığına kadar olan kısım yenilenir; araya sizin eklediğiniz satırlar da buna dâhildir.</li>
+      <li><b>Önce yedek alınır.</b> Bir yapılandırma dosyası ya da <code>AGENTS.md</code> değişmeden önce BRAMPP onu <code>&lt;dosya&gt;.bak-YYYYAAGG-SSddss</code> adıyla kopyalar. İki yapılandırma dosyası için Ayarlar'da yedeğin adı ve <b>Yedeği Göster</b> düğmesi görünür. Beceri dosyaları yedeksiz yenilenir.</li>
+      <li><b>Port güncel kalır.</b> Portu Ayarlar'da değiştirdiğinizde Claude Desktop ve Codex girişlerini BRAMPP düzeltir. <code>.mcp.json</code> dosyasını siz düzeltin, beceriyi de yeniden kurun.</li>
+      <li><b>Claude Desktop yeniden başlatılmalıdır.</b> Claude Code ve Codex değişikliği en geç bir sonraki oturumda kullanır.</li>
+      <li><b>Claude Desktop düğmesi soluksa</b> yapılandırma dosyası henüz yoktur. Claude Desktop'ta Settings → Developer → Edit Config dosyayı oluşturur.</li>
+    </ul>
+    <p class="para">BRAMPP <code>.mcp.json</code> dosyasını yazmaz, çünkü o dosya tek bir projeye aittir.</p>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Beceriler</span>
+      <h2>mcptools ve brampp_mysql beceri dosyaları</h2>
+      <p class="lede">Beceri dosyası, yardımcıya hangi aracı ne zaman kullanacağını anlatır. Araçlar onsuz da çalışır, ama yardımcının elinde daha az bilgi olur. <b>Beceriyi Kur</b> iki dosya kurar.</p>
+    </div>
+    <ul class="bullets">
+      <li><b><code>mcptools</code></b> bütün alanları anlatır: araçların argümanları, hangi adımın parola istediği, hangisinin uzun sürdüğü ve bir aracın neden görünmeyebileceği. <code>~/.claude/skills/mcptools/SKILL.md</code> olarak kurulur.</li>
+      <li><b><code>brampp_mysql</code></b> veritabanı araçlarını anlatır: sorgu yazmadan önce tabloları okumak, değiştirmeden önce satırları saymak, içe aktarmadan önce dışa aktarmak. <code>~/.claude/skills/brampp_mysql/SKILL.md</code> olarak kurulur.</li>
+    </ul>
+    <p class="para">Claude Code ikisini de her projede bulur. Codex için BRAMPP, <code>mcptools</code> metnini <code>~/.codex/AGENTS.md</code> dosyasında iki işaretin arasına yazar. İşaretlerin dışında kalan her şey olduğu gibi durur:</p>
+    <pre><code>&lt;!-- BRAMPP-MCP:START --&gt;
+…
+&lt;!-- BRAMPP-MCP:END --&gt;</code></pre>
+    <p class="note"><b>BRAMPP'i güncelledikten sonra</b> önce <b>Beceriyi Kaldır</b>, sonra <b>Beceriyi Kur</b> düğmesine basın. Kurulu kopya kendiliğinden güncellenmez.</p>
+  </div>
+</section>
+
+<section class="band" id="tools">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Araçlar</span>
+      <h2>25 aracın tamamı</h2>
+      <p class="lede">11 araç kendi alanında Okuma izni, 14 araç Okuma + Yazma izni ister. <code>db_query</code> için Okuma yeter; ifade bir şeyi değiştiriyorsa Okuma + Yazma gerekir.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="num">8</span> <span class="lbl">Alan Adları</span></div>
+      <div class="stat"><span class="num">5</span> <span class="lbl">Servisler</span></div>
+      <div class="stat"><span class="num">7</span> <span class="lbl">Veritabanları</span></div>
+      <div class="stat"><span class="num">2</span> <span class="lbl">Loglar</span></div>
+      <div class="stat"><span class="num">3</span> <span class="lbl">Paylaşım</span></div>
+    </div>
+
+    <h3 class="sub-h" id="tools-domains">Alan Adları</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Araç</th><th scope="col">Ne yapar</th><th scope="col">Argümanlar</th><th scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>list_domains</code></th>
+              <td>Bütün alan adlarını listeler; yanıtta platform, web sunucusu, port, site klasörü, adres, durum, HTTPS, HTTP/2 ve varsayılandan farklı site ayarları bulunur.</td>
+              <td>Yok</td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>create_domain</code></th>
+              <td>Site klasörü, sanal sunucusu, HTTPS sertifikası ve <code>/etc/hosts</code> satırlarıyla bir alan adı oluşturur.</td>
+              <td><code>name</code> (zorunlu), <code>platform</code>, <code>web_server</code>, <code>port</code>, <code>ssl</code>, <code>http2</code></td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>update_domain</code></th>
+              <td>Yalnızca verilen ayarları değiştirir ve sanal sunucuyu yeniden yazar; web sunucusu kabul etmezse eski ayarlar geri gelir.</td>
+              <td><code>name</code> (zorunlu), <code>php_version</code>, <code>port</code>, <code>ssl</code>, <code>redirect_to_https</code>, <code>http2</code>, <code>web_server</code>, <code>document_root</code>, <code>max_request_size</code>, <code>memory_limit</code>, <code>max_execution_time</code>, <code>display_errors</code>, <code>browser_cache</code>, <code>directory_listing</code>, <code>service_dependencies</code></td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>set_domain_enabled</code></th>
+              <td>Alan adını etkinleştirir ya da devre dışı bırakır; kaydı ve dosyaları korunur, sanal sunucusu ile <code>/etc/hosts</code> satırları yazılır ya da kaldırılır.</td>
+              <td><code>name</code>, <code>enabled</code> (ikisi de zorunlu)</td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>health_check</code></th>
+              <td>Siteye gerçek bir HTTP isteği gönderir ve durum kodunu bildirir.</td>
+              <td><code>name</code> (zorunlu)</td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>start_app</code></th>
+              <td>Node.js, Python ya da .NET alan adının arkasındaki uygulamayı başlatır, eksik paketlerini önce kurar.</td>
+              <td><code>name</code> (zorunlu)</td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>stop_app</code></th>
+              <td>Node.js, Python ya da .NET alan adının arkasındaki uygulamayı durdurur.</td>
+              <td><code>name</code> (zorunlu)</td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>app_status</code></th>
+              <td>Alan adının arkasındaki uygulamanın çalışıp çalışmadığını, süreç kimliklerini, komutunu, CPU ve bellek kullanımını gösterir.</td>
+              <td><code>name</code> (zorunlu)</td><td>Okuma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Yalnızca ad verilirse <code>create_domain</code>, Apache üzerinde HTTPS'li bir PHP sitesi oluşturur. Diğer platformlar <code>nodejs</code>, <code>python</code>, <code>dotnet</code> ve <code>static</code>. Yeni <code>/etc/hosts</code> satırları yönetici parolası ister; parola sizin ekranınızda sorulur. Vazgeçerseniz <code>create_domain</code> hiçbir şey oluşturmaz.</p>
+    <p class="para"><code>update_domain</code> aracındaki PHP ayarları (<code>memory_limit</code>, <code>max_execution_time</code>, <code>display_errors</code>) yalnızca o site için geçerlidir; diğer siteler <code>php.ini</code> değerlerini kullanmayı sürdürür. Apache'deki ilk site HTTP/2'ye geçtiğinde Apache bir kez yeniden başlar.</p>
+
+    <h3 class="sub-h" id="tools-services">Servisler</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Araç</th><th scope="col">Ne yapar</th><th scope="col">Argümanlar</th><th scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>service_status</code></th>
+              <td>Bütün servisleri kimliği, adı, durumu, portu ve sürümüyle listeler.</td>
+              <td>Yok</td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>start_service</code></th>
+              <td><code>httpd</code>, <code>nginx</code>, <code>mariadb</code>, <code>php@8.5</code> ya da <code>redis</code> gibi bir Homebrew servisini başlatır; Apache ve Nginx yalnızca ayarı geçerliyse başlar.</td>
+              <td><code>id</code> (zorunlu)</td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>stop_service</code></th>
+              <td>Bir Homebrew servisini durdurur.</td>
+              <td><code>id</code> (zorunlu)</td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>restart_service</code></th>
+              <td>Bir servisi kısa bir kesintiyle yeniden başlatır; Apache ya da Nginx'in ayarında hata varsa çalışan sunucuya dokunmaz ve nedenini bildirir.</td>
+              <td><code>id</code> (zorunlu)</td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>install_service</code></th>
+              <td>BRAMPP'in kendi listesindeki bir servisi Homebrew ile kurar, başka paket adlarını reddeder.</td>
+              <td><code>name</code> (zorunlu)</td><td>Okuma + Yazma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>id</code> ve <code>name</code> argümanları <code>service_status</code> yanıtındaki kimliği alır. Başlatma, durdurma ve kurulum, araç yanıt verdikten sonra da sürer; sonucu <code>service_status</code> gösterir. Yalnızca Apache ve Nginx başlatılırken ya da yeniden başlatılırken araç, web sunucusunun yanıt vermesini bekler.</p>
+
+    <h3 class="sub-h" id="tools-databases">Veritabanları</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Araç</th><th scope="col">Ne yapar</th><th scope="col">Argümanlar</th><th scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>db_list</code></th>
+              <td>MariaDB/MySQL ya da PostgreSQL veritabanlarını listeler.</td>
+              <td><code>engine</code></td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>db_tables</code></th>
+              <td>Bir veritabanındaki tabloları tahmini satır sayısı ve boyutuyla, MariaDB/MySQL'de ayrıca depolama motoruyla listeler.</td>
+              <td><code>database</code> (zorunlu), <code>engine</code>, <code>max_rows</code></td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>db_describe</code></th>
+              <td>Bir tablonun sütunlarını tipi, <code>NULL</code> bilgisi ve varsayılan değeriyle, MariaDB/MySQL'de ayrıca anahtar ve <code>auto_increment</code> bilgisiyle listeler.</td>
+              <td><code>database</code>, <code>table</code> (ikisi de zorunlu), <code>engine</code></td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>db_query</code></th>
+              <td>Tek bir SQL ifadesi çalıştırır; çağrı değişikliğe izin vermiyorsa ifade yalnızca okuyabilir.</td>
+              <td><code>sql</code> (zorunlu), <code>database</code>, <code>engine</code>, <code>allow_write</code>, <code>allow_destructive</code>, <code>max_rows</code>, <code>timeout_seconds</code></td><td>Okuma; değişiklik için Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>db_create</code></th>
+              <td>Bir veritabanı oluşturur, aynı adda bir veritabanı varsa ona dokunmaz.</td>
+              <td><code>name</code> (zorunlu), <code>engine</code></td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>db_export</code></th>
+              <td>Bir veritabanını standart bir <code>.sql</code> dökümü olarak kaydeder, var olan bir dosyanın üzerine yazmaz.</td>
+              <td><code>name</code> (zorunlu), <code>engine</code>, <code>path</code></td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>db_import</code></th>
+              <td>Bir <code>.sql</code> dökümünü veritabanına uygular, veritabanı yoksa oluşturur.</td>
+              <td><code>name</code>, <code>path</code> (ikisi de zorunlu), <code>engine</code>, <code>create_if_missing</code></td><td>Okuma + Yazma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>engine</code> değeri <code>mysql</code> (varsayılan, MariaDB ve MySQL için) ya da <code>postgres</code> olur. Birden çok PostgreSQL sürümü kuruluysa araçlar o anda çalışan sürümü kullanır.</p>
+    <p class="para">Dökümler <code>mysqldump --single-transaction --routines --triggers</code> ya da <code>pg_dump</code> ile alınır. <code>path</code> verilmezse <code>~/Library/Application Support/BRAMPP/backups</code> klasörüne yazılır. Dışa aktarma başarısız olursa eksik dosya silinir. PostgreSQL'de başarısız bir içe aktarma bütünüyle geri alınır. MariaDB'de bir saatten uzun süren içe aktarma durdurulur ve veritabanı yarım kalabilir.</p>
+
+    <h3 class="sub-h" id="tools-logs">Loglar</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Araç</th><th scope="col">Ne yapar</th><th scope="col">Argümanlar</th><th scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>read_log</code></th>
+              <td>BRAMPP'in kendi konsolundan en çok 500 satır okur; bellekten (son 300 satır) ya da son 7 günün dosyalarından.</td>
+              <td><code>lines</code>, <code>level</code>, <code>search</code>, <code>since_minutes</code>, <code>source</code></td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>read_domain_log</code></th>
+              <td>Bir alan adının hata, erişim ya da uygulama logunu okur; varsayılan 100, en çok 1000 satır.</td>
+              <td><code>name</code> (zorunlu), <code>kind</code>, <code>lines</code></td><td>Okuma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para"><code>read_log</code>, <code>level</code> ile düzeye (<code>error</code> ya da <code>warning</code>), ayrıca metne ve zamana göre süzer; dosyaları <code>source: "file"</code> ile okur. <code>read_domain_log</code> aracında <code>kind</code> değeri <code>error</code> (varsayılan), <code>access</code> ya da <code>app</code> olur.</p>
+
+    <h3 class="sub-h" id="tools-sharing">Paylaşım</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Araç</th><th scope="col">Ne yapar</th><th scope="col">Argümanlar</th><th scope="col">İzin</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><code>list_shares</code></th>
+              <td>Açık paylaşımları internet adresleriyle listeler; adresin DNS'e yazılıp yazılmadığını ve ne zaman kapanacağını da gösterir.</td>
+              <td>Yok</td><td>Okuma</td></tr>
+          <tr><th scope="row"><code>start_share</code></th>
+              <td>Bir alan adını ya da yerel bir HTTP portunu herkese açık, geçici bir <code>trycloudflare.com</code> adresinden yayınlar; istenirse kullanıcı adı, parola ve süreyle.</td>
+              <td><code>name</code> ya da <code>port</code> (biri zorunlu), <code>username</code>, <code>password</code>, <code>minutes</code></td><td>Okuma + Yazma</td></tr>
+          <tr><th scope="row"><code>stop_share</code></th>
+              <td>Bir alan adının ya da portun herkese açık adresini kapatır.</td>
+              <td><code>name</code> (zorunlu)</td><td>Okuma + Yazma</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Paylaşım için <code>cloudflared</code> paketi gerekir; <code>install_service</code> onu kurabilir. Parola yoksa adresi bilen herkes siteyi açabilir; parola yalnızca alan adlarında kullanılır, port paylaşımında kullanılamaz. <code>minutes</code> 1 ile 1440 arasında olur. Paylaşım, süresi dolunca, siz durdurunca ya da BRAMPP'ten çıkınca sona erer. Veritabanı ve önbellek portları reddedilir.</p>
+  </div>
+</section>
+
+<section id="permissions">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">İzinler</span>
+      <h2>Her alan için ayrı izin</h2>
+      <p class="lede">Ayarlar → MCP → Erişim İzinleri'nde her alan için üç düzeyden birini seçersiniz: İzin yok, Okuma ya da Okuma + Yazma.</p>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Alan</th><th scope="col">Başlangıçta</th><th scope="col">Okuma neye izin verir</th><th scope="col">Okuma + Yazma ne ekler</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Alan Adları</th><td>Okuma + Yazma</td><td>Alan adlarını listelemek, siteyi sınamak, uygulamasının çalışıp çalışmadığını görmek</td><td>Alan adı oluşturmak, değiştirmek, etkinleştirmek ve devre dışı bırakmak; uygulamaları başlatmak ve durdurmak</td></tr>
+          <tr><th scope="row">Servisler</th><td>Okuma + Yazma</td><td>Bütün servislerin durumunu görmek</td><td>Servis başlatmak, durdurmak, yeniden başlatmak ve kurmak</td></tr>
+          <tr><th scope="row">Veritabanları</th><td>Okuma + Yazma</td><td>Veritabanlarını, tabloları ve sütunları listelemek; yalnızca okuyan SQL çalıştırmak</td><td>Veritabanı oluşturmak, dışa ve içe aktarmak; veri değiştiren SQL çalıştırmak</td></tr>
+          <tr><th scope="row">Loglar</th><td>Okuma + Yazma</td><td>Konsolu ve alan adlarının loglarını okumak</td><td>Hiçbir şey, iki araç da yalnızca okur</td></tr>
+          <tr><th scope="row">Paylaşım</th><td>İzin yok</td><td>Açık paylaşımları listelemek</td><td>Herkese açık adres açmak ve kapatmak</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Bu ayarlarla istemci 25 aracın 22'sini görür. İlk dört alanı Okuma yaparsanız 10 araç görür ve bunların hiçbiri sitelerinizi, servislerinizi ya da verinizi değiştirmez. Etkin araçların sayısı ve adları Ayarlar'da <b>Kullanılabilir Araçlar</b> altında yazar.</p>
+    <p class="para">BRAMPP izni iki kez denetler. İzin verilmeyen araç, istemcinin aldığı listede yer almaz; yardımcı onun varlığını bilmez. İstemci o aracı yine de çağırırsa çağrı reddedilir; yanıtta alanın adı ve gereken düzey yazar.</p>
+    <div class="callout"><p><b>Değişiklikten sonra istemciyi yeniden bağlayın.</b> Yeni düzey bir sonraki çağrıda geçerlidir. İstemci ise bağlanırken aldığı araç listesini kullanmayı sürdürür. Claude Code'da <code>/mcp</code> altından yeniden bağlanın ya da yeni bir oturum başlatın.</p></div>
+  </div>
+</section>
+
+<section class="band" id="sql">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">SQL</span>
+      <h2>db_query hangi SQL'i çalıştırır</h2>
+      <p class="lede"><code>db_query</code> her çağrıda tek bir SQL ifadesini üç düzeyden birinde çalıştırır. Düzeyi ifadenin kendisi belirler.</p>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Düzey</th><th scope="col">İfadeler</th><th scope="col">Ne gerekir</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Okuma</th><td><code>SELECT</code>, <code>SHOW</code>, <code>DESCRIBE</code>, <code>EXPLAIN</code>, <code>TABLE</code>, <code>VALUES</code> ve yalnızca okuyan <code>WITH</code></td><td>Veritabanları alanında Okuma</td></tr>
+          <tr><th scope="row">Yazma</th><td><code>INSERT</code>, <code>UPDATE</code>, <code>REPLACE</code>, <code>MERGE</code></td><td>Veritabanları alanında Okuma + Yazma ve <code>allow_write: true</code></td></tr>
+          <tr><th scope="row">Yıkıcı</th><td><code>DELETE</code>, <code>DROP</code>, <code>TRUNCATE</code>, <code>ALTER</code>, <code>CREATE</code>, <code>GRANT</code> ve geri kalan her şey</td><td>Veritabanları alanında Okuma + Yazma, <code>allow_write: true</code> ve <code>allow_destructive: true</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <ul class="bullets">
+      <li>Okuma ifadeleri, hangi argüman gönderilirse gönderilsin salt okunur bir işlemde (transaction) çalışır.</li>
+      <li><code>LOAD_FILE</code>, <code>INTO OUTFILE</code>, <code>LOAD DATA</code>, <code>COPY</code>, <code>pg_read_file</code> ve <code>lo_import</code> her düzeyde reddedilir. Tek çağrıda birden çok ifade ve MySQL'in sürüme bağlı yorumları (<code>/*! … */</code>) da reddedilir.</li>
+      <li>Yanıtta en çok 100 satır döner; <code>max_rows</code> bunu 1000'e kadar çıkarır.</li>
+      <li>Okuma 60, yazma 300 saniye sonra durdurulur. <code>timeout_seconds</code> bu süreyi 1800 saniyeye kadar uzatabilir.</li>
+      <li>Dışa ve içe aktarmadaki <code>path</code> mutlak olmalı ya da <code>~</code> ile başlamalı, <code>.sql</code> ile bitmeli ve kabuk karakteri içermemelidir.</li>
+    </ul>
+    <div class="callout"><p><b><code>allow_write</code> ile <code>allow_destructive</code> birlikte, veritabanı sunucusuna tam erişim demektir.</b> Bu düzeyde yazılan bir saklı yordam, sunucunun ulaşabildiği her dosyaya ve programa ulaşabilir. Bunu istemiyorsanız Veritabanları iznini Okuma'da bırakın.</p></div>
+    <p class="para">BRAMPP'in bir ifadenin düzeyini nasıl bulduğunu <a href="{{UP}}guides/mcp-local-dev/#sql-limits">MySQL ve yerel siteler için MCP sunucusu</a> rehberi örneklerle gösterir.</p>
+  </div>
+</section>
+
+<section id="security">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Güvenlik</span>
+      <h2>Sunucu nasıl korunur, sınırları nelerdir</h2>
+    </div>
+    <ul class="bullets">
+      <li><b>Yalnızca bu Mac.</b> Sunucu <code>127.0.0.1</code> adresini dinler. Ağınızdaki başka cihazlar ona ulaşamaz.</li>
+      <li><b>Web siteleri erişemez.</b> Sunucu <code>Origin</code> ve <code>Host</code> başlıklarını denetler. <code>localhost</code> ya da <code>127.0.0.1</code> üzerinde olmayan her web sayfasının isteğini reddeder; bu, DNS rebinding saldırısını da önler.</li>
+      <li><b>Parola yoktur.</b> Sunucu açıkken bu Mac'te çalışan her program ona bağlanabilir. İzinler hepsi için geçerlidir. İhtiyacınız olmadığında sunucuyu kapatın.</li>
+      <li><b>Ek yetkisi yoktur.</b> <code>/etc/hosts</code> dosyasını değiştirmek yine ekranınızda yönetici parolası ister.</li>
+      <li><b>Paylaşım kapalı başlar,</b> çünkü araçları bir siteyi internete açar.</li>
+      <li><b>Yanıtlar Mac'inizden çıkabilir.</b> Sorgudan dönen satırlar ve log satırları konuşmanın parçası olur. İstemciniz bulutta çalışan bir model kullanıyorsa bunlar modelin sağlayıcısına gider. Mac'inizde kalmaları gerekiyorsa Veritabanları ve Loglar için İzin yok seçin.</li>
+    </ul>
+    <p class="para">Kaynak kodu açıktır: <a href="https://github.com/macitkaraca/brampp/blob/main/macos/BRAMPP/Core/MCPServer.swift">sunucu</a>, <a href="https://github.com/macitkaraca/brampp/blob/main/macos/BRAMPP/Core/SQLGate.swift">SQL denetimi</a> ve bir sorunu nasıl bildireceğinizi anlatan <a href="https://github.com/macitkaraca/brampp/blob/main/SECURITY.tr.md">güvenlik belgesi</a>.</p>
+  </div>
+</section>
+
+<section class="band" id="prompts">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Örnekler</span>
+      <h2>Neler isteyebilirsiniz</h2>
+    </div>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Yazdığınız</th><th scope="col">Kullanılan araçlar</th></tr></thead>
+        <tbody>
+          <tr><td class="win">"BRAMPP'te projem.test adında bir PHP sitesi oluştur."</td><td><code>create_domain</code></td></tr>
+          <tr><td class="win">"magaza.test 502 yanıtı veriyor. Uygulaması çalışıyor mu bak, logunu oku."</td><td><code>health_check</code>, <code>app_status</code>, <code>read_domain_log</code></td></tr>
+          <tr><td class="win">"MariaDB'yi başlat ve magaza veritabanındaki tabloları göster."</td><td><code>start_service</code>, <code>service_status</code>, <code>db_tables</code></td></tr>
+          <tr><td class="win">"magaza veritabanını dışa aktar, sonra 1042 numaralı siparişi ödendi yap."</td><td><code>db_export</code>, <code>db_describe</code>, <code>db_query</code></td></tr>
+          <tr><td class="win">"magaza.test 256 MB'a kadar dosya yüklemeyi kabul etsin."</td><td><code>update_domain</code></td></tr>
+          <tr><td class="win">"projem.test'i bir saatliğine parolayla paylaş."</td><td><code>start_share</code>; Paylaşım izni Okuma + Yazma olmalıdır</td></tr>
+        </tbody>
+      </table>
     </div>
   </div>
 </section>
 
+<section id="trouble">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">Sorun giderme</span>
+      <h2>Araçlar görünmüyorsa</h2>
+      <p class="lede">Önce sunucunun yanıt verip vermediğine bakın. Şu komut, sunucu yanıt veriyorsa <code>405</code>, o portu dinleyen yoksa <code>000</code> yazar:</p>
+    </div>
+    <pre><code>curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/mcp</code></pre>
+    <ul class="bullets">
+      <li><b><code>000</code>:</b> BRAMPP'i açın ve sunucuyu Ayarlar → MCP'den etkinleştirin.</li>
+      <li><b>Başka bir sayı:</b> portu başka bir program kullanıyordur. Ayarlar → MCP'de farklı bir port yazın.</li>
+      <li><b><code>405</code>:</b> sunucu çalışıyordur. Sorun izinlerde ya da istemcidedir.</li>
+    </ul>
+    <p class="para">Ayarlar → MCP'deki <b>Tarayıcıda Aç</b> düğmesi de aynı işi görür: kurulum sayfası açılıyorsa sunucu çalışıyordur. Sonra şu noktalara sırayla bakın:</p>
+    <ol class="steps">
+      <li><b>Portları karşılaştırın.</b> İstemcinin dosyasındaki port, Ayarlar → MCP'deki portla aynı olmalı.</li>
+      <li><b>İzinlere bakın.</b> <b>İzin yok</b> düzeyi bir alanın bütün araçlarını, <b>Okuma</b> düzeyi ise yalnızca değişiklik yapan araçlarını gizler. Değişiklikten sonra istemciyi yeniden bağlayın.</li>
+      <li><b>Claude Code:</b> proje klasöründe <code>claude mcp list</code> çalıştırın. "Pending approval" yazıyorsa sunucuyu henüz onaylamamışsınızdır; o klasörde <code>claude</code> komutunu başlatıp onaylayın.</li>
+      <li><b>Claude Desktop:</b> uygulamadan tamamen çıkın, penceresini kapatmak yetmez. Node.js açılmıyorsa BRAMPP'te Ayarlar → MCP bunu yazar. Bağlantının hataları <code>~/Library/Logs/Claude/mcp-server-brampp.log</code> dosyasındadır.</li>
+      <li><b>Codex:</b> tablonun adı <code>[mcp_servers.brampp]</code> olmalı ve içinde <code>url</code> bulunmalı. <code>codex mcp list</code>, Codex'in bildiği sunucuları gösterir.</li>
+    </ol>
+    <h3 class="sub-h">Araç hata döndürüyorsa</h3>
+    <ul class="bullets">
+      <li><b>İzin eksik.</b> Yanıtta alanın adı yazar. Düzeyini Erişim İzinleri'nde değiştirin.</li>
+      <li><b><code>ERROR 1045</code> (Access denied):</b> veritabanının <code>root</code> kullanıcısında parola vardır. Parolayı <code>~/.my.cnf</code> dosyasındaki <code>[client]</code> bölümüne <code>password=…</code> olarak yazın.</li>
+      <li><b><code>ERROR 2002</code>:</b> veritabanı sunucusu çalışmıyordur. Servisler sekmesinden ya da <code>start_service</code> ile başlatın.</li>
+      <li><b>Codex çağrıyı 60 saniyede kesiyor.</b> Bu, Codex'in varsayılan sınırıdır. <code>config.toml</code> dosyasındaki <code>brampp</code> tablosuna <code>tool_timeout_sec = 600</code> ekleyin.</li>
+    </ul>
+  </div>
+</section>
+
 <div class="nextprev">
-  <a href="{{UP}}guides/mcp-local-dev/"><small>Rehber</small><b>Yerel geliştirme için MCP →</b></a>
-  <a href="{{UP}}features/"><small>Ayrıca</small><b>Tüm özellikler →</b></a>
+  <a href="{{UP}}guides/mcp-local-dev/"><small>Rehber</small> <b>MySQL ve yerel siteler için MCP sunucusu</b></a>
+  <a href="{{UP}}features/"><small>Ayrıca</small> <b>BRAMPP'in yönettiği her şey</b></a>
 </div>

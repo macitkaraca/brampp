@@ -1,66 +1,86 @@
-<h1>An MCP server for your local development environment</h1>
-<p class="lede">Giving an assistant shell access to your machine is easy and reckless. The Model Context Protocol offers something narrower: a defined set of operations, with a boundary you control.</p>
-<p class="meta">What MCP changes for local development · scoped permissions · what a safe tool surface looks like</p>
+<h1>MCP server for MySQL and local sites on a Mac</h1>
+<p class="lede">An MCP server lets Claude Code read and change the MySQL or MariaDB database on your Mac. BRAMPP, a free and open-source app, has one built in: turn it on, add a short <code>.mcp.json</code> file to your project and ask in plain words. SQL runs read-only unless your permission and the call both allow a change. The same server manages your local sites.</p>
 
-<h2>The problem with "just give it a terminal"</h2>
-<p>The fastest way to let an assistant manage your dev environment is to hand it a shell. It works immediately and it is the wrong shape for the job.</p>
-<p>A shell has no vocabulary. The assistant has to know your exact layout, guess at config file paths, and parse human-readable output that changes between versions. Every operation is free-form text, so there is no way to say "you may read but not write" — the same command that lists databases can drop one.</p>
-<p>And the results are invisible to your tools. If the assistant edits a config file directly, the application managing that file has no idea; its in-memory state and the file on disk quietly disagree.</p>
+<h2 id="mysql">Connect Claude Code to a local MySQL or MariaDB database</h2>
+<p>You need a Mac with Apple Silicon and macOS 14 or later, <a href="{{UP}}install/">BRAMPP</a> and Claude Code. The MCP server is part of the app, so there is no separate package to install.</p>
+<ol>
+<li><strong>Start the database.</strong> If MariaDB is missing, press Install next to it on BRAMPP's Services tab, then start it. MySQL from Homebrew works too, as long as it answers on <code>127.0.0.1</code>, port 3306.</li>
+<li><strong>Check the root password.</strong> The tools first try <code>root</code> without a password, which is how BRAMPP's setup wizard configures MariaDB. If your <code>root</code> has a password, write it into the file <code>~/.my.cnf</code>, so that it never appears in a chat:
+<pre><code>[client]
+password=your-password</code></pre></li>
+<li><strong>Turn the server on.</strong> In BRAMPP, open Settings → MCP and switch on Enable MCP server. The Databases area starts with Read + Write. Choose Read if Claude Code should only look.</li>
+<li><strong>Add the server to your project.</strong> Save this as <code>.mcp.json</code> in its root folder:
+<pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}</code></pre></li>
+<li><strong>Ask your question.</strong> Start Claude Code in that folder, approve the server and write, for example: "Which tables are in the shop database? Describe orders."</li>
+</ol>
+<p>Claude Desktop and ChatGPT Codex use the same address in configuration files of their own. The <a href="{{UP}}mcp/#clients">setup for every client</a> is on the MCP page. The tools connect only to database servers on this Mac. PostgreSQL works the same way; the assistant then adds <code>engine: "postgres"</code> to the call.</p>
 
-<h2>What MCP actually is</h2>
-<p><a href="https://modelcontextprotocol.io">Model Context Protocol</a> is a JSON-RPC interface between an assistant and a program that exposes capabilities. The program publishes a list of <em>tools</em> — each with a name, a description and a typed schema for its arguments — and the assistant calls them by name.</p>
-<p>Three properties follow from that, and they are the entire reason to prefer it over a shell:</p>
-<ul>
-<li><strong>The vocabulary is explicit.</strong> <code>list_domains</code> either exists or it does not. There is nothing to discover by trial and error.</li>
-<li><strong>Arguments are typed and validated</strong> before anything runs, so a malformed call fails at the boundary rather than halfway through.</li>
-<li><strong>The surface is finite.</strong> Whatever is not a tool cannot be done — not "should not", cannot.</li>
-</ul>
+<h2>How Claude Code gets from your question to a query</h2>
+<p>With these tools, Claude Code does not have to guess names. It can look at the tables first, then at the columns, and write the query after that. An example with a database named shop:</p>
+<pre><code>You          How many orders are still open?
+db_tables    shop → customers, orders, order_items
+db_describe  orders → id, customer_id, status, total, created_at
+db_query     SELECT status, COUNT(*) FROM orders GROUP BY status
+Answer       new 14, paid 231, shipped 1906</code></pre>
+<p>The skill file <code>brampp_mysql</code> teaches the assistant this order. The Install Skill button under Settings → MCP installs it.</p>
 
-<h2>Why the server belongs inside the app</h2>
-<p>An MCP server for a dev environment can be a standalone process that talks to the same services. That is the obvious design and it reintroduces the problem it was meant to solve: two programs managing the same configuration, disagreeing whenever one changes something.</p>
-<p>Running the server <em>inside</em> the application that already owns that state avoids it. Tools call the same code paths the buttons call. There is no separate implementation to drift, and the window updates the moment a tool runs, because it is the same object graph.</p>
-<div class="callout"><p><b>The cost is a dependency.</b> If the app is closed there is no endpoint. That is worth stating plainly rather than papering over — the fix is to have the app start with your session, not to move the server out of it.</p></div>
+<h2 id="sql-limits">How the SQL limits work</h2>
+<p>Before a statement runs, BRAMPP gives it one of three levels: read, write or destructive. The <a href="{{UP}}mcp/#sql">MCP page</a> lists what each level needs. This is how the level is found.</p>
+<p><strong>In most cases the first word decides.</strong> <code>SELECT</code> and <code>SHOW</code> read, <code>UPDATE</code> writes, <code>DROP</code> is destructive. A word that BRAMPP does not know counts as destructive too. The other words in the statement do not matter here, so all of these are reads:</p>
+<pre><code>SELECT 'delete me' AS note;                          -- a string
+SELECT REPLACE(url, 'http:', 'https:') FROM posts;   -- a function
+SELECT updated_at FROM orders;                       -- a column name</code></pre>
+<p><strong>Some first words say too little.</strong> For <code>WITH</code>, <code>EXPLAIN ANALYZE</code> and <code>MERGE</code>, BRAMPP reads the rest of the statement as well. This PostgreSQL statement starts like a read, but it deletes rows, so it is destructive:</p>
+<pre><code>WITH gone AS (DELETE FROM sessions RETURNING id)
+SELECT * FROM gone;</code></pre>
+<p><strong>Statements that open files are refused at every level.</strong> The permission for a database does not include your disk. This one fails, and so do <code>INTO OUTFILE</code>, <code>LOAD DATA</code> and PostgreSQL's <code>COPY</code>:</p>
+<pre><code>SELECT LOAD_FILE('/etc/passwd');</code></pre>
+<p><strong>The database server is a second barrier.</strong> Reads run in a read-only transaction, so even a <code>SELECT</code> that calls a writing function fails. On MariaDB and MySQL, the statement reaches the server as data and is compiled with <code>PREPARE</code>, which accepts a single statement. The <code>mysql</code> program never receives it as text, so its own commands, such as <code>\!</code> for the shell, cannot run. On PostgreSQL, BRAMPP refuses every statement it cannot parse with certainty.</p>
 
-<h2>Scoped permissions matter more than tool count</h2>
-<p>"25 tools" tells you nothing about safety. What matters is whether you can decide, per area, what the assistant is allowed to do — and whether that decision is enforced in more than one place.</p>
-<p>A workable model groups tools into scopes and gives each scope three levels:</p>
+<h2>Let the assistant change data</h2>
+<p>A change needs two things: Databases on Read + Write, and an argument in the call. <code>allow_write</code> is enough for <code>INSERT</code>, <code>UPDATE</code>, <code>REPLACE</code> and <code>MERGE</code>. A statement that can lose data or tables, such as <code>DELETE</code> or <code>ALTER</code>, also needs <code>allow_destructive</code>. A call looks like this:</p>
+<pre><code>{
+  "sql": "UPDATE orders SET status = 'paid' WHERE id = 1042",
+  "database": "shop",
+  "allow_write": true
+}</code></pre>
+<p>The assistant sets these arguments itself. They guard against accidental changes. The limit that you control is the permission: with Databases on Read, no argument lets a statement change data. With Read + Write, treat the two arguments together as full access to the database server, because a stored procedure written that way can also reach files.</p>
+<p>A safe order for larger changes:</p>
+<ol>
+<li>Export the database with <code>db_export</code>.</li>
+<li>Count the rows with the same <code>WHERE</code> condition.</li>
+<li>Make the change.</li>
+<li>Compare the count with the number of affected rows in the answer.</li>
+</ol>
+<p>Export before an import too, because a dump can replace existing tables. Import only files you trust: on PostgreSQL, a dump can run commands on your Mac.</p>
+
+<h2>Why each area has its own permission</h2>
+<p>A command that an assistant runs in the terminal has all the rights of your user account. The same <code>mysql</code> program lists your databases and deletes them, and the shell makes no distinction between the two. BRAMPP's tools are a fixed list. What is not on the list cannot be done through the server, and you decide for each area how much of the list a client sees.</p>
+<p>The number of tools therefore says little about the risk. The levels you set decide it. For common tasks, these are enough:</p>
 <table>
-<thead><tr><th>Scope</th><th>No access</th><th>Read</th><th>Read + write</th></tr></thead>
+<thead><tr><th scope="col">Task</th><th scope="col">Domains</th><th scope="col">Services</th><th scope="col">Databases</th><th scope="col">Logs</th><th scope="col">Sharing</th></tr></thead>
 <tbody>
-<tr><td>Domains</td><td>invisible</td><td>list, app status, health check</td><td>create, update, enable, start apps</td></tr>
-<tr><td>Services</td><td>invisible</td><td>status</td><td>start, stop, restart, install</td></tr>
-<tr><td>Databases</td><td>invisible</td><td>list, read-only SQL</td><td>create, dump, restore, write SQL</td></tr>
-<tr><td>Logs</td><td>invisible</td><td>read</td><td>—</td></tr>
-<tr><td>Sharing</td><td>invisible (default)</td><td>list</td><td>open and close a public address</td></tr>
+<tr><th scope="row">Ask questions about the data</th><td>No access</td><td>No access</td><td>Read</td><td>No access</td><td>No access</td></tr>
+<tr><th scope="row">Find out why a site fails</th><td>Read</td><td>Read</td><td>No access</td><td>Read</td><td>No access</td></tr>
+<tr><th scope="row">Set up a new project</th><td>Read + Write</td><td>Read + Write</td><td>Read + Write</td><td>Read</td><td>No access</td></tr>
+<tr><th scope="row">Show a site to a customer</th><td>Read</td><td>Read</td><td>No access</td><td>Read</td><td>Read + Write</td></tr>
 </tbody>
 </table>
-<p>Two details make this real rather than decorative.</p>
-<p><strong>Disallowed tools are never sent.</strong> Filtering the <code>tools/list</code> response means the assistant does not know the capability exists, so it cannot decide to try it, and cannot mention it to you as an option.</p>
-<p><strong>The call is refused as well.</strong> List filtering alone is not a security boundary — a client that hardcoded a tool name would sail past it. The permission has to be checked again when the call arrives.</p>
+<p>After installation, every area except Sharing is on Read + Write. Lower the levels before you connect an assistant that should only look.</p>
+<p>A tool that is not allowed is missing from the client's list. That alone would not be enough, because a client can remember a name from an earlier session. BRAMPP therefore checks every call again.</p>
+<div class="callout"><p><b>Answers can leave your Mac.</b> The rows that a query returns become part of the conversation and, with a cloud model, go to its provider. The other limits of the server are listed under <a href="{{UP}}mcp/#security">Security</a> on the MCP page.</p></div>
 
-<h2>Read-only by default, especially for SQL</h2>
-<p>The most dangerous tool in a dev environment is arbitrary SQL, and the naive implementation checks the first word. That fails immediately:</p>
-<pre><code>-- Starts with WITH, deletes everything
-WITH doomed AS (DELETE FROM users RETURNING *) SELECT * FROM doomed;
+<h2>Why the server runs inside the app</h2>
+<p>A separate server program would manage the same configuration files as BRAMPP. As soon as one of the two changed something, the other would show an old state. BRAMPP's tools therefore run in the app and use the code behind its buttons. A site that the assistant creates is in the list at once, and the assistant sees every change you make in the window.</p>
+<p>The price is that BRAMPP has to be open. If you use the server every day, switch on Launch BRAMPP at login under Settings → General.</p>
 
--- Starts with SELECT, reads a file off disk
-SELECT LOAD_FILE('/etc/passwd');</code></pre>
-<p>A prefix check passes both. The statement body has to be inspected for data-modifying commands and for functions that reach the filesystem — <code>LOAD_FILE</code>, <code>pg_read_file</code>, <code>lo_import</code>, <code>INTO OUTFILE</code>.</p>
-<p>Getting it strict without breaking honest queries is the harder half. These are all legitimate reads and must still pass:</p>
-<pre><code>SELECT 'delete me' AS note;      -- dangerous word, inside a string
-SHOW CHARACTER SET;              -- contains SET
-SELECT updated_at FROM orders;   -- contains UPDATE as a substring</code></pre>
-<p>Writing has to stay possible — but behind an explicit flag <em>and</em> the write permission, so it takes two deliberate acts rather than one careless one.</p>
-
-<h2>Keep it on loopback, off by default</h2>
-<p>A local dev server has no reason to accept connections from the network. Binding to <code>127.0.0.1</code> rather than <code>0.0.0.0</code> is the difference between a tool your assistant uses and a service anyone on the café wifi can reach.</p>
-<p>Off by default matters for the same reason: a capability nobody enabled cannot be abused. Checking the <code>Origin</code> header on incoming requests closes the remaining gap, where a web page you visit tries to reach the port from your own browser.</p>
-
-<h2>Tell the assistant how to use it</h2>
-<p>A tool list is not documentation. Names and schemas say what exists, not when to reach for it or what order operations belong in. That gap is what skill files fill: prose the client loads alongside the tools, describing workflows and constraints.</p>
-<p>The useful content is the part a schema cannot express — take a backup before importing a dump; confirm destructive SQL with the user first; do not guess a database name, list them; if a tool is missing it is a permission setting, not a reason to fall back to the shell.</p>
-
-<h2>How BRAMPP does it</h2>
-<p><a href="{{UP}}">BRAMPP</a> publishes an MCP server from inside the running app on <code>127.0.0.1</code>, off until you enable it. It exposes 25 tools across the five scopes above, with the two-layer permission model and the SQL rules described here, and ships two skill files so the assistant knows how to use them.</p>
-<p>Free and open source under the MIT license — the server, the permission checks and the SQL filter are all in the repository if you want to see exactly where the boundaries are.</p>
-<a class="backlink" href="{{UP}}">← Back to BRAMPP</a>
+<h2>More about the server</h2>
+<p>The <a href="{{UP}}mcp/">MCP page</a> has the complete list of tools with their arguments, the setup for every client and the steps to follow <a href="{{UP}}mcp/#trouble">when the tools do not appear</a>.</p>
+<a class="backlink" href="{{UP}}">← BRAMPP home page</a>

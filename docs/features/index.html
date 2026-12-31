@@ -2,659 +2,378 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Features — everything BRAMPP manages on macOS</title>
-<meta name="description" content="Service control for Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL and Redis; local domains with real HTTPS; databases, PHP extensions, an app-server supervisor and backups — the full feature reference.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>BRAMPP features: Apache, PHP, databases, HTTPS on a Mac</title>
+<meta name="description" content="Everything BRAMPP does: Homebrew services with versions and ports, local HTTPS domains, a PHP version per site, databases, sharing and an MCP server.">
 <link rel="canonical" href="https://macitkaraca.github.io/brampp/features/">
 <link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/features/">
 <link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/features/">
 <link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/features/">
 <link rel="icon" type="image/png" href="../assets/icon-256.png">
-<meta property="og:type" content="article">
-<meta property="og:title" content="Features — everything BRAMPP manages on macOS">
-<meta property="og:description" content="Service control for Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL and Redis; local domains with real HTTPS; databases, PHP extensions, an app-server supervisor and backups — the full feature reference.">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="tr_TR">
+<meta property="og:title" content="BRAMPP features: Apache, PHP, databases, HTTPS on a Mac">
+<meta property="og:description" content="Everything BRAMPP does: Homebrew services with versions and ports, local HTTPS domains, a PHP version per site, databases, sharing and an MCP server.">
 <meta property="og:url" content="https://macitkaraca.github.io/brampp/features/">
-<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-cover.png">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-en.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: three rack units switched on, a local site running over HTTPS">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">
-{
- "@context": "https://schema.org",
- "@type": "WebPage",
- "name": "Features — everything BRAMPP manages on macOS",
- "description": "Service control for Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL and Redis; local domains with real HTTPS; databases, PHP extensions, an app-server supervisor and backups — the full feature reference.",
- "inLanguage": "en",
- "datePublished": "2026-08-08",
- "image": "https://macitkaraca.github.io/brampp/assets/og-cover.png",
- "author": {
-  "@type": "Person",
-  "name": "Macit Karaca",
-  "url": "https://github.com/macitkaraca"
- },
- "publisher": {
-  "@type": "Organization",
-  "name": "Karaca Teknoloji"
- },
- "mainEntityOfPage": "https://macitkaraca.github.io/brampp/features/"
-}
-</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"BRAMPP features: Apache, PHP, databases, HTTPS on a Mac","description":"Everything BRAMPP does: Homebrew services with versions and ports, local HTTPS domains, a PHP version per site, databases, sharing and an MCP server.","inLanguage":"en","datePublished":"2026-08-08","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/features/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/"},{"@type":"ListItem","position":2,"name":"Features","item":"https://macitkaraca.github.io/brampp/features/"}]}</script>
 <style>
-/* ══ tokens ═════════════════════════════════════════════ */
 :root{
-  --bg:#0b1526; --bg-2:#122540; --bg-3:#0e1c31;
-  --fg:#eaf1fa; --fg-2:#c6d5e8; --muted:#9db1c9; --dim:#7d92ad;
-  --amber:#f59e0b; --amber-lo:#d97706; --amber-hi:#fbbf24;
-  --card:#13233c; --card-2:#101d33; --panel:#0f1e35;
-  --line:#22365a; --line-soft:#1b2d4c; --line-hair:rgba(120,155,200,.14);
-  --green:#34d399;
-  --r-xs:9px; --r-sm:12px; --r-md:16px; --r-lg:22px;
-  --shadow-lg:0 28px 64px -28px rgba(0,0,0,.85);
-  --shadow-md:0 16px 36px -22px rgba(0,0,0,.9);
-  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Apple Color Emoji",sans-serif;
-  --maxw:1120px;
-  --pad:26px;
-  --bar-h:66px;
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
 }
-
-/* ══ base ═══════════════════════════════════════════════ */
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 16px);-webkit-text-size-adjust:100%}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
 body{
-  font-family:var(--sans);
-  font-size:clamp(16px,0.98rem + 0.12vw,17.5px);
-  line-height:1.7;
-  color:var(--fg);
-  background:var(--bg);
-  background-image:
-    radial-gradient(1200px 680px at 50% -220px,rgba(245,158,11,.15),transparent 68%),
-    radial-gradient(900px 520px at 88% 12%,rgba(56,110,180,.14),transparent 70%),
-    linear-gradient(180deg,var(--bg) 0%,var(--bg-2) 58%,var(--bg-3) 100%);
-  background-attachment:scroll,scroll,fixed;
-  min-height:100vh;
-  overflow-x:hidden;
-  -webkit-font-smoothing:antialiased;
-  text-rendering:optimizeLegibility;
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
 }
-img{max-width:100%;height:auto;display:block}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
 a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
-a:hover{color:var(--amber-hi)}
-code,kbd{font-family:var(--mono);font-size:.86em}
-code{
-  background:rgba(6,14,27,.75);border:1px solid rgba(90,130,180,.22);
-  padding:1.5px 7px;border-radius:7px;color:var(--amber-hi);white-space:nowrap;
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
 }
-:focus-visible{outline:2.5px solid var(--amber-hi);outline-offset:3px;border-radius:8px}
-::selection{background:rgba(245,158,11,.28)}
-.wrap{max-width:var(--maxw);margin-inline:auto;padding-inline:var(--pad);width:100%}
-.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-
-/* ══ fixed top bar ══════════════════════════════════════ */
-/* Bölüm menüsü — sabit çubuğun ortasında. Dar ekranda gizlenir: indirme ve
-   dil düğmeleri her zaman erişilebilir kalmalı, menü ikincil. */
-.navlinks{display:flex;align-items:center;gap:2px;flex:1;justify-content:center;
-  overflow:hidden}
-.navlinks a{color:var(--muted);text-decoration:none;font-size:13.5px;font-weight:500;
-  padding:6px 10px;border-radius:8px;white-space:nowrap;transition:color .15s,background .15s}
-.navlinks a:hover{color:var(--fg);background:rgba(255,255,255,.07)}
-.navlinks a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-.topbar{
-  position:fixed;inset:0 0 auto 0;z-index:80;
-  display:flex;align-items:center;justify-content:space-between;gap:10px;
-  min-height:var(--bar-h);
-  padding:12px max(14px,calc((100vw - var(--maxw))/2 + var(--pad)));
-  pointer-events:none;
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
 }
-/* Marka bloğu — solda logo + isim. Çubuğun kimliğini taşır, kaydırmadan
-   bağımsız her zaman görünür. */
-.brandmark{display:flex;align-items:center;gap:9px;text-decoration:none;flex:0 0 auto}
-.brandmark img{width:26px;height:26px;border-radius:6px;display:block}
-.brandmark b{font-size:17px;font-weight:800;letter-spacing:-.3px;color:var(--fg)}
-.brandmark b i{font-style:normal;color:var(--amber-hi)}
-.barcta{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-@media (max-width:620px){.brandmark b{display:none}}
-.topbar::before{
-  content:"";position:absolute;inset:0;z-index:-1;
-  background:rgba(11,21,38,.78);
-  -webkit-backdrop-filter:saturate(1.5) blur(14px);
-  backdrop-filter:saturate(1.5) blur(14px);
-  border-bottom:1px solid var(--line-soft);
-  opacity:0;transition:opacity .22s ease;
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
 }
-/* Zemin yalnızca kaydırınca gelir: hero'nun üstünde kutu görünmesin, ama
-   içerik menünün altından geçerken yazılar okunaksız kalmasın. */
-.topbar.is-scrolled::before{opacity:1}
-@media (prefers-reduced-motion:reduce){.topbar::before{transition:none}}
-.topbar>*{pointer-events:auto;min-width:0}
-.pill{
-  display:inline-flex;align-items:center;gap:7px;flex:0 1 auto;
-  font-size:13.5px;font-weight:600;line-height:1;letter-spacing:.1px;
-  text-decoration:none;white-space:nowrap;
-  padding:10px 16px;border-radius:999px;
-  border:1px solid rgba(130,165,210,.3);
-  background:rgba(11,21,38,.7);color:var(--fg);
-  -webkit-backdrop-filter:saturate(180%) blur(16px);backdrop-filter:saturate(180%) blur(16px);
-  box-shadow:0 8px 26px -12px rgba(0,0,0,.85),inset 0 1px 0 rgba(255,255,255,.06);
-  transition:border-color .2s ease,background .2s ease,transform .2s ease,box-shadow .2s ease;
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
 }
-.pill:hover{color:var(--fg);border-color:rgba(245,158,11,.6);transform:translateY(-1px)}
-.pill-dl{
-  background:linear-gradient(135deg,rgba(217,119,6,.96),rgba(245,158,11,.96));
-  color:#1b1206;border-color:rgba(251,191,36,.55);
-  box-shadow:0 10px 28px -14px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.28);
-}
-.pill-dl:hover{color:#1b1206;border-color:rgba(255,255,255,.6)}
-.pill .ov{overflow:hidden;text-overflow:ellipsis}
-.sticky-dl{
-  opacity:0;visibility:hidden;transform:translateY(-14px) scale(.95);
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear .32s;
-}
-.sticky-dl.is-visible{
-  opacity:1;visibility:visible;transform:none;
-  transition:opacity .32s ease,transform .32s ease,visibility 0s linear 0s;
-}
-
-/* ══ hero ═══════════════════════════════════════════════ */
-.hero{padding-top:calc(var(--bar-h) + 42px);padding-bottom:6px;text-align:center}
-.hero-icon{
-  width:116px;height:116px;margin-inline:auto;border-radius:26px;
-  filter:drop-shadow(0 20px 42px rgba(0,0,0,.62)) drop-shadow(0 0 34px rgba(245,158,11,.18));
-}
-h1{
-  font-size:clamp(44px,8.4vw,74px);line-height:1.0;font-weight:800;
-  letter-spacing:-.035em;margin:24px 0 0;
-}
-h1 .amber{
-  background:linear-gradient(112deg,var(--amber-hi) 8%,var(--amber-lo) 92%);
-  -webkit-background-clip:text;background-clip:text;color:transparent;
-}
-.h1sub{
-  display:block;margin-top:16px;
-  font-size:clamp(17px,2.5vw,24px);line-height:1.35;font-weight:600;
-  letter-spacing:-.015em;color:var(--fg-2);
-}
-.tag{
-  font-size:clamp(16.5px,1.9vw,19.5px);line-height:1.62;color:var(--muted);
-  max-width:660px;margin:20px auto 0;
-}
-.tag b{color:var(--fg);font-weight:600}
-.cta{margin-top:36px;display:flex;gap:13px;justify-content:center;flex-wrap:wrap}
 .btn{
-  display:inline-flex;align-items:center;gap:9px;
-  padding:15px 30px;border-radius:14px;text-decoration:none;
-  font-weight:650;font-size:16.5px;line-height:1.2;white-space:nowrap;
-  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease;
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
 }
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
 .btn-primary{
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber) 60%,var(--amber-hi));
-  color:#1b1206;
-  box-shadow:0 16px 36px -16px rgba(245,158,11,.9),inset 0 1px 0 rgba(255,255,255,.3);
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
 }
-.btn-primary:hover{color:#1b1206;transform:translateY(-2px);box-shadow:0 24px 46px -16px rgba(245,158,11,1),inset 0 1px 0 rgba(255,255,255,.34)}
-.btn-ghost{
-  border:1.5px solid rgba(120,160,210,.32);color:var(--fg);
-  background:rgba(19,35,60,.55);
-  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
 }
-.btn-ghost:hover{color:var(--fg);transform:translateY(-2px);border-color:rgba(150,190,235,.5);background:rgba(24,43,73,.78)}
-.trust{margin-top:22px;font-size:14px;letter-spacing:.25px;color:var(--dim)}
-.trust b{color:var(--fg-2);font-weight:650}
-.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:32px auto 0;max-width:740px}
-.chips span{
-  background:rgba(19,35,60,.6);border:1px solid var(--line-soft);border-radius:10px;
-  padding:6px 12px;font-size:13px;line-height:1.2;color:var(--muted);
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
 }
-.chips b{color:var(--amber);font-weight:750}
-
-/* ══ proof shot ═════════════════════════════════════════ */
-.proof{padding-top:48px}
-.frame{
-  border-radius:var(--r-lg);overflow:hidden;
-  border:1px solid var(--line);background:var(--card);
-  box-shadow:var(--shadow-lg);
-}
-.frame-bar{
-  display:flex;gap:7px;align-items:center;
-  padding:12px 16px;border-bottom:1px solid var(--line-soft);
-  background:linear-gradient(180deg,#13233c,#0e1c31);
-}
-.frame-bar i{width:11px;height:11px;border-radius:50%;background:#2b4166;display:block}
-.frame-bar i:first-child{background:#3f5a80}
-.proof-cap{text-align:center;color:var(--dim);font-size:14.5px;margin-top:18px}
-
-/* ══ sections ═══════════════════════════════════════════ */
-section{padding-block:clamp(58px,7.2vw,100px)}
-.band{
-  background:linear-gradient(180deg,rgba(9,17,31,.5),rgba(9,17,31,.16));
-  border-top:1px solid var(--line-hair);border-bottom:1px solid var(--line-hair);
-}
-.shead{text-align:center;max-width:760px;margin-inline:auto}
-.eyebrow{
-  display:inline-block;font-size:12px;font-weight:750;
-  letter-spacing:.16em;text-transform:uppercase;color:var(--amber);
-  padding:5px 12px;border-radius:999px;
-  border:1px solid rgba(245,158,11,.26);background:rgba(245,158,11,.07);
-  margin-bottom:16px;
-}
-h2{font-size:clamp(27px,3.6vw,41px);line-height:1.14;letter-spacing:-.028em;font-weight:750;margin:0}
-.lede{color:var(--muted);font-size:clamp(16px,1.6vw,17.5px);line-height:1.68;margin-top:16px}
-.lede b{color:var(--fg);font-weight:600}
-.sub-h{
-  font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);text-align:center;margin:40px 0 16px;
-}
-
-/* ══ problem / solution ═════════════════════════════════ */
-.vs{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:38px}
-.vs-card{
-  border-radius:var(--r-md);padding:26px 24px;
-  border:1px solid var(--line-soft);
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.vs-card h3{font-size:17px;font-weight:700;letter-spacing:-.01em;margin-bottom:10px}
-.vs-card p{color:var(--muted);font-size:15.5px;line-height:1.68}
-.vs-card .kicker{
-  display:block;font-size:11.5px;font-weight:750;letter-spacing:.14em;
-  text-transform:uppercase;margin-bottom:12px;
-}
-.vs-old .kicker{color:var(--dim)}
-.vs-new{border-color:rgba(245,158,11,.3);background:linear-gradient(165deg,rgba(37,32,18,.9),var(--card-2))}
-.vs-new .kicker{color:var(--amber)}
-
-/* ══ tables ═════════════════════════════════════════════ */
-.tscroll{
-  overflow-x:auto;-webkit-overflow-scrolling:touch;
-  border-radius:var(--r-md);border:1px solid var(--line-soft);
-  background:var(--card);box-shadow:var(--shadow-md);
-}
-table{width:100%;border-collapse:collapse;min-width:580px}
-th,td{padding:15px 18px;text-align:left;font-size:15px;line-height:1.55;border-bottom:1px solid var(--line-soft);vertical-align:top}
-tr:last-child th,tr:last-child td{border-bottom:0}
-thead th{
-  background:var(--panel);font-weight:700;font-size:13.5px;
-  letter-spacing:.05em;color:var(--fg);white-space:nowrap;
-}
-tbody th{font-weight:600;color:var(--fg);width:24%}
-td{color:var(--muted)}
-td.win{color:var(--fg);font-weight:600;background:rgba(245,158,11,.055)}
-.cmp thead th:last-child{color:var(--amber-hi);background:rgba(245,158,11,.09)}
-
-/* ══ feature cards ══════════════════════════════════════ */
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;margin-top:40px}
-.card{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:26px 24px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;
-}
-.card:hover{transform:translateY(-3px);border-color:rgba(150,190,235,.34);box-shadow:0 22px 40px -26px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.06)}
-.card .ico{
-  width:42px;height:42px;border-radius:13px;display:grid;place-items:center;
-  font-size:20px;line-height:1;margin-bottom:15px;
-  background:radial-gradient(120% 120% at 30% 20%,rgba(245,158,11,.24),rgba(245,158,11,.06));
-  border:1px solid rgba(245,158,11,.24);
-}
-.card h3{font-size:17.5px;font-weight:680;letter-spacing:-.012em;margin-bottom:9px}
-.card p{color:var(--muted);font-size:15px;line-height:1.66}
-
-/* ══ tour ═══════════════════════════════════════════════ */
-.tour{display:grid;gap:clamp(40px,5vw,64px);margin-top:44px}
-.tour figure{margin:0}
-.tour .frame{margin-bottom:18px}
-.tour figcaption{color:var(--muted);font-size:15.5px;line-height:1.68;max-width:860px}
-.tour figcaption b{color:var(--fg);display:block;font-size:17.5px;font-weight:680;letter-spacing:-.01em;margin-bottom:6px}
-.tour .n{
-  display:inline-block;font-family:var(--mono);font-size:12px;letter-spacing:.1em;
-  color:var(--amber);background:rgba(245,158,11,.08);
-  border:1px solid rgba(245,158,11,.24);border-radius:999px;
-  padding:4px 11px;margin-bottom:12px;
-}
-
-/* ══ install ════════════════════════════════════════════ */
-.steps{counter-reset:s;list-style:none;margin:40px auto 0;max-width:780px;display:grid;gap:14px}
-.steps li{
-  position:relative;counter-increment:s;
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:19px 24px 19px 68px;color:var(--muted);font-size:15.5px;line-height:1.66;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.steps li::before{
-  content:counter(s);position:absolute;left:22px;top:18px;
-  width:30px;height:30px;border-radius:50%;
-  background:linear-gradient(135deg,var(--amber-lo),var(--amber-hi));color:#1b1206;
-  font-size:14px;font-weight:750;display:flex;align-items:center;justify-content:center;
-  box-shadow:0 6px 16px -8px rgba(245,158,11,.9);
-}
-.steps b{color:var(--fg);font-weight:650}
-.gate{
-  max-width:860px;margin:40px auto 0;overflow:hidden;
-  border:1px solid rgba(180,140,50,.34);border-radius:var(--r-md);
-  background:linear-gradient(165deg,#1e1a10,#141f33);
-  box-shadow:var(--shadow-md);
-}
-.gate-h{
-  margin:0;padding:17px 24px;border-bottom:1px solid rgba(180,140,50,.26);
-  font-size:16.5px;font-weight:680;letter-spacing:-.01em;
-  display:flex;gap:10px;align-items:center;
-}
-.gate-b{padding:22px 24px}
-.gate-b>p{color:var(--muted);font-size:15px;line-height:1.68;margin-bottom:18px}
-.gate .tscroll{background:#111e33;border-color:rgba(160,130,60,.24);box-shadow:none}
-.gate table{min-width:540px}
-.gate thead th{background:#17243b}
-.gate tbody th{width:32%;color:var(--amber-hi);font-weight:680}
-.note{
-  margin-top:18px;padding:14px 18px;border-left:3px solid var(--amber);
-  background:rgba(245,158,11,.08);border-radius:0 var(--r-xs) var(--r-xs) 0;
-  color:var(--muted);font-size:14.5px;line-height:1.66;
-}
-.note b{color:var(--fg)}
-
-/* ══ mcp ════════════════════════════════════════════════ */
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(156px,1fr));gap:14px;margin-top:40px}
-.stat{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px 16px;text-align:center;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.stat .num{
-  display:block;font-size:30px;font-weight:780;line-height:1.15;
-  letter-spacing:-.03em;color:var(--amber-hi);
-}
-.stat .lbl{display:block;font-size:13.5px;color:var(--muted);margin-top:4px}
-.perms{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:26px}
-.perms span{
-  border:1px solid var(--line);border-radius:999px;
-  padding:8px 16px;font-size:13.5px;line-height:1.3;
-  color:var(--muted);background:rgba(19,35,60,.55);
-}
-.perms b{color:var(--fg);font-weight:680}
-.clients{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:14px;margin-top:16px}
-.client{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);
-  padding:20px;text-align:center;font-weight:650;font-size:15.5px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-}
-.client small{display:block;color:var(--dim);font-weight:400;font-size:13.5px;margin-top:5px}
-.endpoint{text-align:center;margin-top:26px;color:var(--dim);font-size:14.5px;line-height:1.7}
-
-/* ══ faq ════════════════════════════════════════════════ */
-.faq{max-width:820px;margin:40px auto 0;display:grid;gap:10px}
-details{
-  background:linear-gradient(165deg,var(--card),var(--card-2));
-  border:1px solid var(--line-soft);border-radius:var(--r-md);overflow:hidden;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);
-  transition:border-color .2s ease;
-}
-details[open]{border-color:rgba(150,190,235,.32)}
-summary{
-  cursor:pointer;font-weight:650;font-size:16.5px;line-height:1.5;
-  padding:18px 52px 18px 22px;position:relative;list-style:none;
-}
-summary::-webkit-details-marker{display:none}
-summary::after{
-  content:"";position:absolute;right:22px;top:26px;width:9px;height:9px;
-  border-right:2px solid var(--amber);border-bottom:2px solid var(--amber);
-  transform:rotate(45deg);transition:transform .22s ease;
-}
-details[open] summary::after{transform:rotate(-135deg);top:29px}
-details p{color:var(--muted);font-size:15.5px;line-height:1.7;padding:0 22px 20px}
-
-/* ══ footer ═════════════════════════════════════════════ */
-footer{
-  border-top:1px solid var(--line-hair);
-  padding-top:52px;padding-bottom:72px;
-  text-align:center;color:var(--dim);font-size:14.5px;line-height:1.75;
-}
-footer p+p{margin-top:10px}
-footer b{color:var(--fg-2);font-weight:650}
-footer .fine{font-size:13px;color:#8ea3bd;margin-top:16px}
-
-/* ══ responsive ═════════════════════════════════════════ */
-@media (max-width:1200px){:root{--maxw:980px}}
-@media (max-width:900px){
-  :root{--maxw:760px}
-  .vs{grid-template-columns:1fr}
-  .hero{padding-top:calc(var(--bar-h) + 30px)}
-}
-@media (max-width:600px){
-  :root{--pad:18px;--bar-h:58px}
-  .topbar{padding:10px 14px;gap:8px}
-  .pill{font-size:12.5px;padding:9px 13px;gap:6px}
-  .hero{padding-top:calc(var(--bar-h) + 26px)}
-  .hero-icon{width:92px;height:92px;border-radius:21px}
-  h1{letter-spacing:-.03em}
-  .btn{padding:14px 24px;font-size:15.5px;flex:1 1 100%;justify-content:center}
-  .cta{gap:10px}
-  .card,.vs-card{padding:22px 19px}
-  .steps li{padding:17px 19px 17px 60px;font-size:15px}
-  .steps li::before{left:18px}
-  .gate-h,.gate-b{padding-inline:17px}
-  summary{font-size:15.5px;padding:16px 44px 16px 18px}
-  summary::after{right:18px}
-  details p{padding:0 18px 18px;font-size:15px}
-  .frame-bar{padding:10px 13px}
-  .frame-bar i{width:9px;height:9px}
-  .hide-sm{display:none}
-  th,td{padding:13px 15px;font-size:14.5px}
-}
-@media (prefers-reduced-motion:reduce){
-  html{scroll-behavior:auto}
-  *,*::before,*::after{transition:none!important;animation:none!important}
-  .sticky-dl{transition:none!important}
-}
-.secmore{margin:30px 0 0;text-align:center}
-.secmore .btn{font-size:15px}
-
-
-
-/* ── Mobil gezinme ─────────────────────────────────────────
-   Tek sayfadan çok sayfaya geçince menüyü dar ekranda gizlemek gezinmeyi
-   tümden kapatıyordu. ≤900px'te bağlantılar hamburger düğmesinin açtığı bir
-   panele taşınıyor; panel çubuğun üstüne bindiği için --bar-h değişmiyor. */
-.navtoggle{display:none;width:40px;height:38px;flex-direction:column;align-items:center;
-  justify-content:center;gap:4px;padding:0;cursor:pointer;
-  background:rgba(255,255,255,.06);border:1px solid var(--line-soft);border-radius:10px}
-.navtoggle span{display:block;width:17px;height:2px;border-radius:2px;background:var(--fg);
-  transition:transform .2s ease,opacity .2s ease}
-.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
 .navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
-.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
-@media (max-width:1024px){
-  .navtoggle{display:flex}
-  .navlinks{display:none;position:absolute;top:100%;left:0;right:0;z-index:79;
-    flex-direction:column;align-items:stretch;justify-content:flex-start;gap:2px;
-    overflow:visible;pointer-events:auto;
-    background:rgba(11,21,38,.98);
-    -webkit-backdrop-filter:saturate(1.5) blur(14px);backdrop-filter:saturate(1.5) blur(14px);
-    border-bottom:1px solid var(--line-soft);
-    padding:8px max(14px,var(--pad)) 12px}
-  .navlinks.open{display:flex}
-  .navlinks a{font-size:15px;padding:11px 12px;border-radius:9px}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
 }
-.navlinks a{white-space:nowrap}
-/* Site CSS'i satır içi <code> için white-space:nowrap veriyor; bu, uzun bir
-   komut satırının ("mysqldump --single-transaction …") dar ekranda sayfayı
-   kendi genişliğine zorlamasına yol açıyordu. Metin içindeki kod sarılabilsin,
-   <pre> içindeki kod bloğu ise biçimini korusun. */
-code{white-space:normal;overflow-wrap:anywhere}
-pre code{white-space:pre;overflow-wrap:normal}
-/* Mobil üst çubuk düzeni: solda logo + marka adı, sağda dil seçimi ve menü
-   düğmesi. İndirme düğmesi dar ekranda çıkarıldı — hem yer kaplıyordu hem de
-   indirme zaten her sayfanın gövdesinde duruyor. */
-@media (max-width:1024px){
-  .topbar .pill-dl{display:none}
-  .brandmark b{display:inline !important}
-  .barcta{gap:6px}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
 }
-@media (max-width:380px){
-  .brandmark b{font-size:15.5px}
-  .pill{font-size:12px;padding:8px 10px}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
 }
-/* ── Dil kutusu ────────────────────────────────────────────
-   Düğme bulunduğunuz dili gösterir; liste iki seçeneği sunar. Panel sağ kenara
-   hizalı çünkü kutu her zaman çubuğun/footer'ın sağ ucunda duruyor. */
-.langsel{position:relative;flex:0 0 auto}
-.langbtn{cursor:pointer;font-family:inherit}
-.langbtn .chev{font-size:10px;opacity:.7;margin-left:1px}
-.langmenu{display:none;position:absolute;top:calc(100% + 6px);right:0;z-index:90;
-  min-width:158px;padding:6px;border-radius:12px;
-  background:rgba(13,24,42,.98);border:1px solid var(--line);
-  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
-  box-shadow:0 18px 40px -18px rgba(0,0,0,.85)}
-.langmenu.open{display:block}
-.langmenu a{display:flex;align-items:center;gap:9px;padding:9px 11px;border-radius:8px;
-  text-decoration:none;color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap}
-.langmenu a:hover{background:rgba(255,255,255,.07);color:var(--fg)}
-.langmenu a[aria-current="true"]{color:var(--amber-hi);background:rgba(245,158,11,.12)}
-
-/* ── Site footer'ı ─────────────────────────────────────────
-   Alt sayfalarda ana sayfadaki kısa footer yerine sütunlu sürüm kullanılıyor;
-   her sayfadan diğer sayfalara ve rehberlere çıkış olsun diye. */
-.sitefoot{border-top:1px solid var(--line-soft);margin-top:80px;padding:44px 0 40px;
-  background:rgba(6,13,26,.5)}
-.footgrid{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
-.footgrid h2{font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;
-  color:var(--dim);margin:0 0 12px}
-.footgrid a{display:block;color:var(--muted);text-decoration:none;font-size:14.5px;
-  line-height:1.5;margin:0 0 8px}
-.footgrid a:hover{color:var(--amber-hi)}
-.footlang .langmenu{right:auto;left:0;top:auto;bottom:calc(100% + 6px)}
-.footbase{margin-top:34px;padding-top:22px;border-top:1px solid var(--line-soft);
-  color:var(--muted);font-size:14.5px;line-height:1.7}
-.footbase p{margin:0 0 6px}
-.footbase a{color:var(--muted);text-decoration:none}
-.footbase a:hover{color:var(--amber-hi)}
-.footbase .fine{font-size:13px;color:#8ea3bd;margin-top:12px}
-@media (max-width:1024px){
-  /* Dil kutusu menü ikonunun hemen soluna yapışsın — ortada asılı kalmasın. */
-  .topbar .barcta{margin-left:auto}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
 }
-
-main.guide{max-width:760px;margin:0 auto;padding:calc(var(--bar-h) + 48px) var(--pad) 96px}
-main.page{padding-top:calc(var(--bar-h) + 40px)}
-.guide h1,.page h1{font-size:clamp(30px,4.4vw,42px);line-height:1.15;letter-spacing:-.8px;margin:0 0 14px}
-.guide .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:0 0 12px}
-.guide .meta{font-size:13px;color:var(--dim);margin:0 0 40px}
-.guide h2{font-size:25px;letter-spacing:-.3px;margin:44px 0 12px;scroll-margin-top:90px}
-.guide h3{font-size:19px;margin:28px 0 8px}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
 .guide p{margin:0 0 17px}
-.guide h2+p,.guide h3+p{margin-top:0}
-.guide p,.guide li{font-size:17px;line-height:1.72;color:#cfdcec}
-.guide ul,.guide ol{padding-left:22px;margin:12px 0}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
 .guide li{margin:7px 0}
-.guide strong{color:var(--fg)}
-.guide pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin:16px 0}
-.guide pre code{background:none;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.guide code{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14.5px}
-.callout{border:1px solid var(--line);border-left:3px solid var(--amber);background:rgba(245,158,11,.06);border-radius:10px;padding:14px 18px;margin:22px 0}
-.callout p{margin:0;font-size:16px}
-.callout b{color:var(--amber-hi)}
-.guide table{width:100%;border-collapse:collapse;margin:18px 0;font-size:15.5px}
-.guide th,.guide td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
-.guide th{background:rgba(255,255,255,.04);font-weight:600}
-.backlink{display:inline-block;margin-top:48px;color:var(--muted);text-decoration:none;font-size:15px}
-.backlink:hover{color:var(--amber-hi)}
-.pagehead{max-width:820px;margin:0 auto 8px;padding:0 var(--pad);text-align:center}
-.pagehead .lede{font-size:19px;color:var(--muted);line-height:1.65;margin:12px auto 0;max-width:660px}
-.crumb{font-size:13px;color:var(--dim);margin:0 0 16px}
-.crumb a{color:var(--muted);text-decoration:none}
-.crumb a:hover{color:var(--amber-hi)}
-.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));max-width:900px;margin:56px auto 0;padding:0 var(--pad)}
-.nextprev a{display:block;border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;background:var(--card)}
-.nextprev a:hover{border-color:var(--amber);background:rgba(245,158,11,.05)}
-.nextprev small{display:block;color:var(--dim);font-size:12px;margin-bottom:3px}
-.nextprev b{color:var(--fg);font-size:15.5px}
-/* Tanıtım sayfaları: başlıklar ortalı (.shead ana sayfayla aynı), gövde metni ise
-   ortalanmış 780px'lik bir sütunda sola dayalı — uzun paragraflar böyle okunuyor. */
-.page .para,.page .bullets,.page .callout,.page .sub-h,.page pre{max-width:780px;margin-left:auto;margin-right:auto}
-.page .para{font-size:17px;line-height:1.72;color:#cfdcec;margin-top:0;margin-bottom:17px}
-.page .bullets{margin-top:14px;margin-bottom:14px;padding-left:22px}
-.page .bullets li{font-size:17px;line-height:1.72;color:#cfdcec;margin:8px 0}
-.page .para b,.page .bullets b{color:var(--fg)}
-.page .note{max-width:780px;margin-left:auto;margin-right:auto}
-/* Uzun satır içi kod ("mysqldump --single-transaction …") bölünemediği için dar
-   ekranda sayfayı kendi genişliğine zorluyordu. Site CSS'i <code> için
-   white-space:nowrap veriyor — onu geçmeden overflow-wrap tek başına işe
-   yaramıyor. <pre> içindeki blok kod biçimini korur. */
-.page code,.guide code{white-space:normal;overflow-wrap:anywhere}
-.page pre code,.guide pre code{white-space:pre;overflow-wrap:normal}
-.page section:first-of-type{padding-top:8px}
-.page pre{background:#0a1424;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto;margin-top:16px;margin-bottom:16px}
-.page pre code{background:none;border:0;padding:0;font-size:13.5px;line-height:1.6;color:#d7e5f7}
-.page kbd{background:rgba(255,255,255,.07);border:1px solid var(--line-soft);border-radius:5px;padding:1px 6px;font-size:14px}
-/* Ana sayfadaki .sub-h tablo etiketi olarak tasarlandı (13px, büyük harf, ortalı).
-   Uzun metin sayfalarında ara başlık gibi okunması gerekiyor. */
-.page .sub-h{font-size:21px;font-weight:650;letter-spacing:-.2px;text-transform:none;
-  color:var(--fg);text-align:left;margin-top:38px;margin-bottom:10px}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
 </style>
 </head>
 <body>
-<nav class="topbar is-scrolled" aria-label="Site">
-  <a class="brandmark" href="../" aria-label="BRAMPP"><img src="../assets/icon-256.png" alt="" width="26" height="26"><b>BRA<i>MPP</i></b></a>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
   <div class="navlinks" id="sitenav"><a href="../features/" aria-current="true">Features</a><a href="../install/">Install</a><a href="../mcp/">MCP</a><a href="../compare/">Compare</a><a href="../guides/">Guides</a><a href="../changelog/">Changelog</a><a href="../#faq">FAQ</a></div>
   <div class="barcta">
-    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">⬇ DMG</a>
-    <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-bar"><span aria-hidden="true">🇬🇧</span>English<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-bar" role="menu"><a href="../features/" hreflang="en" lang="en" role="menuitem" aria-current="true"><span aria-hidden="true">🇬🇧</span>English</a><a href="../tr/features/" hreflang="tr" lang="tr" role="menuitem"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
+    <div class="langs"><a href="../features/" hreflang="en" lang="en" aria-label="EN, English" aria-current="true">EN</a><a href="../tr/features/" hreflang="tr" lang="tr" aria-label="TR, Türkçe">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">Download</a>
   </div>
-  <button class="navtoggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
 </nav>
-<main class="page">
+<main id="main" class="page">
 <div class="pagehead">
   <p class="crumb"><a href="../">BRAMPP</a> → Features</p>
   <span class="eyebrow">Features</span>
-  <h1>Everything BRAMPP manages</h1>
-  <p class="lede">A local development stack is a dozen small chores that each take ten minutes and never get faster. This page is the full list of the ones BRAMPP takes over — and, where it matters, how.</p>
+  <h1>What BRAMPP manages on your Mac</h1>
+  <p class="lede">BRAMPP is a free Mac app that installs, starts and upgrades Apache, Nginx, PHP 8.2 to 8.6, MariaDB, PostgreSQL and Redis through Homebrew. It creates local domains with trusted HTTPS, gives each site its own PHP version, runs Node.js, Python and ASP.NET Core apps, backs up databases, and shares a site through a temporary Cloudflare address.</p>
+  <p class="meta"><time datetime="2026-12-31">Last updated: 31 December 2026</time></p>
 </div>
+
+<nav class="wrap" aria-label="On this page"><p class="ver"><a href="#services">Services</a><a href="#domains">Domains</a><a href="#https">HTTPS</a><a href="#databases">Databases</a><a href="#sharing">Sharing</a><a href="#whats-new">New in 2.10</a><a href="#tooling">More tools</a></p></nav>
 
 <section id="services">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Services</span>
-      <h2>Start, stop, and actually know the state</h2>
-      <p class="lede">The whole stack in one list, with live status. The part that took the longest to get right is not starting them — it is reporting the truth about them.</p>
+      <h2>Servers, databases and languages from Homebrew</h2>
     </div>
+    <p class="para">There are no servers inside BRAMPP. It installs and runs the ones from Homebrew, all built for Apple Silicon, so your sites and Terminal work with the same packages. You install, start and stop them on the Services tab.</p>
     <div class="tscroll">
-      <table class="cmp">
-        <thead><tr><th scope="col">Service</th><th scope="col">Versions</th><th scope="col">What BRAMPP does with it</th></tr></thead>
+      <table role="table" class="cmp">
+        <thead><tr role="row"><th role="columnheader" scope="col">Service</th><th role="columnheader" scope="col">Versions</th><th role="columnheader" scope="col">Default ports</th><th role="columnheader" scope="col">What it is for</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Apache <code>httpd</code></th><td>Homebrew current</td><td>Ports, vhosts, modules, per-domain document roots, graceful reloads</td></tr>
-          <tr><th scope="row">Nginx</th><td>Homebrew current</td><td>Server blocks, per-domain SSL, reverse proxies to app servers</td></tr>
-          <tr><th scope="row">PHP-FPM</th><td>8.2 – 8.6, side by side</td><td>A pool per version; a domain picks its own version without touching the others</td></tr>
-          <tr><th scope="row">MariaDB / MySQL</th><td>Homebrew current</td><td>Start/stop, root access, <code>my.cnf</code> editing, dump and restore</td></tr>
-          <tr><th scope="row">PostgreSQL</th><td>Several majors</td><td>The running instance is detected, not guessed — no wrong-port surprises</td></tr>
-          <tr><th scope="row">Redis</th><td>Homebrew current</td><td>Start/stop, <code>redis.conf</code>, and a live stats panel built into the app</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Apache</th><td role="cell" data-label="Versions">Latest in Homebrew</td><td role="cell" data-label="Default ports">80 and 443</td><td role="cell" data-label="What it is for">Web server for PHP and static sites, also in front of apps</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Nginx</th><td role="cell" data-label="Versions">Latest in Homebrew</td><td role="cell" data-label="Default ports">8080 and 8443</td><td role="cell" data-label="What it is for">Second web server; it runs at the same time as Apache</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">PHP-FPM</th><td role="cell" data-label="Versions">8.2, 8.3, 8.4, 8.5, 8.6</td><td role="cell" data-label="Default ports">9082 to 9086</td><td role="cell" data-label="What it is for">All versions run side by side; each site uses the one you choose</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">MariaDB</th><td role="cell" data-label="Versions">Latest in Homebrew</td><td role="cell" data-label="Default ports">3306</td><td role="cell" data-label="What it is for">Database; the MySQL driver of your app works with it</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">PostgreSQL</th><td role="cell" data-label="Versions">16, 17, 18</td><td role="cell" data-label="Default ports">5434, 5433, 5432</td><td role="cell" data-label="What it is for">Database; each version has its own port</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Redis</th><td role="cell" data-label="Versions">Latest in Homebrew</td><td role="cell" data-label="Default ports">6379</td><td role="cell" data-label="What it is for">Cache and data store, with live figures in the app</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Memcached</th><td role="cell" data-label="Versions">Latest in Homebrew</td><td role="cell" data-label="Default ports">11211</td><td role="cell" data-label="What it is for">Cache</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Mailpit</th><td role="cell" data-label="Versions">Latest in Homebrew</td><td role="cell" data-label="Default ports">1025 for mail, 8025 for the browser</td><td role="cell" data-label="What it is for">Catches the mail your apps send</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Node.js</th><td role="cell" data-label="Versions">22</td><td role="cell" data-label="Default ports">3001 to 3099, one per app</td><td role="cell" data-label="What it is for">Node.js apps</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">Python</th><td role="cell" data-label="Versions">3.10 to 3.14</td><td role="cell" data-label="Default ports">8001 to 8099, one per app</td><td role="cell" data-label="What it is for">FastAPI, Django and Flask apps</td></tr>
+          <tr role="row"><th role="rowheader" scope="row">.NET</th><td role="cell" data-label="Versions">8, 9, 10</td><td role="cell" data-label="Default ports">5001 to 5099, one per app</td><td role="cell" data-label="What it is for">ASP.NET Core apps</td></tr>
         </tbody>
       </table>
     </div>
-    <h3 class="sub-h">Status you can trust</h3>
-    <p class="para">Every status line comes from launchd and from whether the service's port answers. To see which process holds the Apache and Nginx ports, open <b>Services → Diagnostics</b>. That matters when another program of yours is using port 80: the port answers, but not with your sites. Processes that run as root, such as macOS's own Apache, do not show up there; for those, run <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code> in Terminal.</p>
-    <p class="para">Stopping is equally careful: BRAMPP verifies port ownership before it signals anything, so it will never kill a process that merely looks like yours. If a service dies on its own, you get a notification instead of finding out from a failed request.</p>
-    <div class="callout"><p><b>Dependencies are resolved for you.</b> Starting a Node, Python or .NET domain also starts the web server in front of it — and if that server is Nginx running a domain with an Apache companion, that gets started too. Services that are not installed are reported as such rather than silently failing.</p></div>
+    <p class="para">Versions that Homebrew no longer installs, such as PHP 8.1 and Node.js 20, stay usable if you already have them.</p>
+
+    <h3 class="sub-h">Status, errors and start order</h3>
+    <ul class="bullets">
+      <li><b>The state comes from the system.</b> BRAMPP asks macOS (launchd) and checks whether the port answers. A change you make in Terminal shows up in the app too.</li>
+      <li><b>A window gives the reason when a service does not start.</b> If another program holds the port, the window names it, provided that the program runs under your user account. With Start All, the reasons are in the console.</li>
+      <li><b>Apache and Nginx are checked before every start and restart.</b> If the configuration contains a mistake, the running server is left alone, and the window names the file and the line.</li>
+      <li><b>Dependencies start first.</b> When you start an app, BRAMPP first starts its web server and the databases and caches you selected for it.</li>
+      <li><b>Services → Diagnostics</b> checks ports, configuration files, the trust in your certificates and <code>/etc/hosts</code> in one go. For each problem it names the step that fixes it. It changes nothing itself.</li>
+      <li><b>Services run for the current session.</b> BRAMPP starts them with <code>brew services run</code>, so they do not start again at the next login. When you quit BRAMPP, they stop. In the settings you can let services start together with BRAMPP or keep running after you quit. Closing the window only hides the app.</li>
+    </ul>
+
+    <h3 class="sub-h">Upgrades of the Homebrew packages</h3>
+    <p class="para">Press <b>Check versions</b> on the Services tab to see which services have a newer version in Homebrew. Before an upgrade, a window lists every package that will change and every service that will restart; nothing happens until you agree. If MariaDB is one of the packages, its databases are backed up first, and its tables are adapted to the new version afterwards. If another package would no longer start because it shares a library with an upgraded one, it is added to the list.</p>
+    <p class="para">Settings → Homebrew shows all outdated packages on your Mac in three groups: managed by BRAMPP, dependencies, and other packages.</p>
   </div>
 </section>
 
-<section class="band" id="domains">
+<section id="domains">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Domains</span>
-      <h2>A working site in one dialog</h2>
-      <p class="lede">Name it, pick a platform, done. Behind that single step BRAMPP writes a virtual host, adds the <code>/etc/hosts</code> entry, creates the site folder, generates a starter project and issues an SSL certificate.</p>
+      <h2>Local domains for every kind of project</h2>
     </div>
+    <p class="para">Press <b>New Domain</b>, enter a name such as <code>myproject.test</code> and choose a platform. BRAMPP creates the site folder in <code>~/Sites</code>, or uses a folder you choose. It issues the certificate, writes the configuration of the web server and adds the lines to <code>/etc/hosts</code>. An empty folder also gets a sample page or a small sample app.</p>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🐘</span><h3>PHP</h3><p>Pick the PHP version <i>per domain</i>. A legacy project stays on 8.2 while the new one runs 8.6, and neither knows the other exists.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🟩</span><h3>Node.js</h3><p>Express, Next.js or anything that listens on a port. BRAMPP puts a reverse proxy in front and supervises the process.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django and Flask templates, each with its own virtual environment, created the first time the app starts.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🟪</span><h3>ASP.NET Core</h3><p>Kestrel behind Apache or Nginx, with the proxy headers set correctly so the app sees the real scheme and host.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📄</span><h3>Static &amp; SPA</h3><p>Plain static sites, or single-page apps with history-mode fallback so deep links resolve instead of 404ing.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔀</span><h3>Apache or Nginx, per domain</h3><p>Not a global setting. One project on Apache, the next on Nginx, both running at once — see the <a href="../guides/apache-nginx-together/">guide on running them together</a>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🎛️</span><h3>Settings for one site only</h3><p>HTTP/2, the largest upload, PHP memory and running time, error display, browser cache and folder listings. A value you set reaches that site alone; the others keep using <code>php.ini</code>. Hidden files such as <code>.env</code> and <code>.git</code> do not open in a browser.</p></div>
+      <div class="card"><h3>PHP</h3><p>Each site has its own PHP version. An old project stays on 8.2 while a new one runs on 8.6. New sites start with 8.5 selected.</p></div>
+      <div class="card"><h3>Node.js</h3><p>Express, Next.js or any other app that listens on a port. BRAMPP runs <code>npm install</code> if <code>node_modules</code> is missing, starts the app with your command and puts the web server in front of it.</p></div>
+      <div class="card"><h3>Python</h3><p>FastAPI, Django and Flask. On the first start BRAMPP creates a virtual environment and installs the packages from <code>requirements.txt</code>.</p></div>
+      <div class="card"><h3>ASP.NET Core</h3><p>The app runs with <code>dotnet run</code> behind Apache or Nginx. Headers tell it the original host name and that the request came over HTTPS.</p></div>
+      <div class="card"><h3>Static sites and single-page apps</h3><p>Plain HTML, or an app built with React or Vue. With SPA routing switched on, addresses without a matching file open <code>index.html</code>.</p></div>
+      <div class="card"><h3>Apache or Nginx</h3><p>You choose the web server when you create the site, and both run at the same time. A site on Nginx also opens without a port in the address, through Apache. <a href="../guides/apache-nginx-together/">How the two work together</a></p></div>
+      <div class="card"><h3>Settings for one site</h3><p>HTTP/2, largest upload, memory limit, running time, error display, browser cache and folder listings. Each value applies to this site only. Hidden files such as <code>.env</code> and <code>.git</code> do not open in a browser.</p></div>
     </div>
   </div>
 </section>
@@ -662,138 +381,116 @@ main.page{padding-top:calc(var(--bar-h) + 40px)}
 <section id="https">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">HTTPS</span>
-      <h2>The padlock, locally, without the yellow warnings</h2>
-      <p class="lede">A self-signed certificate is rejected no matter how carefully you configure the server. BRAMPP takes the other route: a local certificate authority.</p>
+      <h2>HTTPS with certificates your Mac trusts</h2>
     </div>
-    <p class="para">One click sets up <code>mkcert</code>, adds its CA to your login keychain as a trusted root — macOS asks once for your own account password — and issues a certificate for each domain you create. The administrator password is a separate prompt, for <code>/etc/hosts</code> when a domain is added or removed. Browsers then trust those certificates the way they trust a public one, because the authority that signed them is genuinely trusted on your machine.</p>
-    <p class="para">Each domain also gets an HTTP→HTTPS redirect, so <code>http://myproject.test</code> lands on the secure address rather than serving a second, subtly different version of your site. The full story — including why <code>.local</code> is a trap on macOS and what to use instead — is in the <a href="../guides/local-https/">local HTTPS guide</a>.</p>
-</div>
+    <p class="para">BRAMPP creates a certificate authority on your Mac with mkcert and adds it to your login keychain. macOS asks once for the password of your account. Every site then gets a certificate for its name and its subdomains, and the browser shows no warning.</p>
+    <p class="para">The <code>http://</code> address of a site leads to the <code>https://</code> address; you can switch this off per site. If a certificate has less than 30 days left, BRAMPP renews it when you save or enable the site. The guide <a href="../guides/local-https/">HTTPS on localhost</a> explains how it works and how to do it by hand.</p>
+  </div>
 </section>
 
-<section class="band" id="databases">
+<section id="databases">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Databases</span>
-      <h2>Create, dump, restore — without the CLI</h2>
-      <p class="lede">And when you do want the CLI, BRAMPP uses the same tools you would: <code>mysqldump</code>, <code>mysql</code>, <code>pg_dump</code>. The files it produces are ordinary dumps that restore anywhere.</p>
+      <h2>Databases without the command line</h2>
     </div>
     <ul class="bullets">
-      <li><b>Create and drop</b> databases on MariaDB/MySQL and PostgreSQL, with name validation at the boundary.</li>
-      <li><b>Export</b> with <code>mysqldump --single-transaction --routines --triggers</code> — a consistent snapshot that does not lock InnoDB tables, keeping stored routines and triggers.</li>
-      <li><b>Import</b> a <code>.sql</code> file into a target database, creating it first if it does not exist.</li>
-      <li><b>A partial dump is never left behind.</b> If an export fails the incomplete file is deleted — a corrupt backup is worse than no backup, because you only discover it when you need it.</li>
-      <li><b>Web clients</b> — phpMyAdmin and Adminer install from inside the app if you want them. They take SQL files of up to 2 GB without touching php.ini. Both answer only this Mac's browser, even while a site is shared.</li>
-      <li><b>Config editors</b> for <code>my.cnf</code>, <code>postgresql.conf</code> and <code>redis.conf</code>, with a backup written before every save.</li>
+      <li><b>Create and delete</b> MariaDB and PostgreSQL databases on the Database tab.</li>
+      <li><b>Back up a database as a <code>.sql</code> file.</b> BRAMPP uses <code>mysqldump</code> and <code>pg_dump</code>. MariaDB backups include stored routines and triggers. If a backup fails, the incomplete file is deleted.</li>
+      <li><b>Restore a <code>.sql</code> file.</b> If the database does not exist, BRAMPP creates it.</li>
+      <li><b>phpMyAdmin and Adminer</b> are installed from the app. phpMyAdmin accepts SQL files of up to 2 GB and Adminer up to 1 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared.</li>
+      <li><b>Change settings</b> of MariaDB, PostgreSQL and Redis in the app. MariaDB's values go into a file of their own, so your <code>my.cnf</code> stays as it is. BRAMPP saves a copy of <code>postgresql.conf</code> and <code>redis.conf</code> before it changes them.</li>
+      <li><b>Redis with live figures:</b> uptime, connected clients, memory, commands, hit rate and the number of keys in each database.</li>
     </ul>
-    <h3 class="sub-h">Redis, with numbers</h3>
-    <p class="para">The Redis tab reads <code>INFO</code> and shows uptime, connected clients, memory used against peak, total commands, the keyspace hit rate, and the key count for each database. When nothing has been requested yet it says so rather than reporting a misleading "0% hit rate" — 0 hits out of 0 lookups is not a cache miss, it is an absence of data.</p>
+  </div>
+</section>
+
+<section id="sharing">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Share a site or a port on the internet</h2>
+    </div>
+    <p class="para">BRAMPP opens a temporary public address on <code>trycloudflare.com</code> for a local site, so you can show it to a client or open it on your phone. It uses a Cloudflare Quick Tunnel. You need no Cloudflare account, only the package cloudflared, which you install on the Services tab.</p>
+    <ul class="bullets">
+      <li><b>Address and QR code.</b> Both appear in the window, together with a note that says when the address is ready.</li>
+      <li><b>User name and password.</b> If you set them, everyone who opens the site from the internet must enter both. The local address does not ask.</li>
+      <li><b>Time limit.</b> The share closes after 1, 4, 8 or 24 hours, or stays open until you stop it. A notification comes ten minutes before the end. You can change the time while the share is open; the address stays the same.</li>
+      <li><b>Menu bar icon.</b> Radio waves beside it show that something is shared. <b>Stop all sharing</b> closes everything at once.</li>
+      <li><b>Share a port.</b> For a development server that has no domain in BRAMPP, press <b>Share a port</b> on the Domains tab and enter its port, for example 5173. A port can have a time limit, but no password. The default ports of MariaDB, PostgreSQL, Redis, Memcached and MongoDB are refused.</li>
+      <li><b>Checks before the start.</b> BRAMPP does not share a site that is disabled or whose web server or app is not running.</li>
+    </ul>
+    <p class="para">All shares close when BRAMPP quits, even if it crashes. The next share gets a new address. Cloudflare offers these tunnels for testing and development and does not guarantee uptime.</p>
   </div>
 </section>
 
 <section id="whats-new">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Recently added</span>
-      <h2>A few more reasons to stay out of the terminal</h2>
-      <p class="lede">A development environment manager earns its place by not sending you to a shell. These are jobs BRAMPP used to do half of, leaving you the rest.</p>
+      <h2>New in 2.10</h2>
     </div>
-    <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🌍</span><h3>Put a running site on a temporary address</h3><p>One click gives you an <code>https://…trycloudflare.com</code> link — to show a client, or to open the site on your phone. No Cloudflare account. If nothing is running behind it the share is <b>refused</b>: a link that serves visitors a 502 is worse than no link at all. Delete the domain and the share closes with it.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">⤵️</span><h3>Update and restart</h3><p>No opening the image and dragging. The new version is copied next to the app <i>while it is still running</i>, so after quitting only two renames remain and the moment where no application exists is measured in milliseconds. The old version is not deleted but <b>moved aside</b> — removed once the new one has launched and stayed alive, put back if it has not. Your Homebrew services keep running, and <b>no administrator password is ever asked for</b>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📦</span><h3>Homebrew packages, with the noise separated</h3><p><code>brew outdated</code> counts every formula on the machine — fifty on a typical developer's, where <code>httpd</code> and <code>php</code> are lost between <code>cocoapods</code> and <code>jadx</code>. Its own tab splits them three ways: what BRAMPP manages, what those depend on, and everything else it does not touch. Select what you want, or press <b>Check versions</b> on the Services tab. A confirmation sheet then lists every package that will change and every service that will restart; nothing is upgraded until you agree. MariaDB is backed up first and its tables are adapted afterwards. Running services that were upgraded are restarted, because an upgrade replaces the binary while the running process keeps the old one. If the upgrade would leave another package unable to start because they share a library, that package is added to the list.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🩺</span><h3>Environment diagnostics</h3><p>Ports, configuration validity, certificate trust and <code>/etc/hosts</code> on one screen. If another program of yours holds an Apache or Nginx port, it names the process and the PID. Problems come with <b>the step that fixes them</b>, configuration warnings with the server's own message, and enabled domains missing their hosts entry are listed. Diagnostics itself changes nothing.</p></div>
-    </div>
+    <p class="para">Release 2.10 came out on 31 December 2026. The main changes:</p>
+    <ul class="bullets">
+      <li>Shares can close by themselves after a time you choose, and the menu bar icon shows while something is shared.</li>
+      <li>Apache or Nginx is not restarted if its configuration contains a mistake, so your sites stay up.</li>
+      <li>A window gives the reason when a service does not start, stop or restart.</li>
+      <li>PHP 8.6 is available beside the other versions.</li>
+      <li>phpMyAdmin accepts SQL files of up to 2 GB, Adminer up to 1 GB.</li>
+      <li><code>localhost</code>, phpMyAdmin and Adminer run on PHP 8.5.</li>
+    </ul>
+    <p class="para">The <a href="../changelog/#v210">changelog</a> lists everything that changed in this and in earlier releases.</p>
   </div>
 </section>
 
-<section class="band" id="tooling">
+<section id="tooling">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Tooling</span>
-      <h2>The rest of it</h2>
+      <h2>More tools in the app</h2>
     </div>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🧩</span><h3>PHP extension manager</h3><p>26 curated extensions per PHP version — 17 built into PHP, the other 9 installed through PECL — xdebug, redis, imagick and the rest, toggled with one click. Plus quick settings for the values in <code>php.ini</code> you actually change.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧯</span><h3>App server supervisor</h3><p>Node, Python and .NET apps run under a zero-dependency supervisor: automatic restart on crash, combined logs, and a stop that checks port ownership before signalling.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Setup wizard</h3><p>Apache ports, PHP-FPM, the mkcert CA, localhost SSL, MariaDB root access and phpMyAdmin — configured in order, installing only what you approve, reporting every step in the console. An existing MariaDB root password is never removed without asking.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Logs in the app</h3><p>Apache, PHP-FPM and per-domain access and error logs, readable without hunting through <code>/opt/homebrew/var/log</code>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🗃️</span><h3>Honest backups</h3><p>One click backs up domains, settings, vhosts, SSL certificates and php.ini files. Incomplete backups are detected and flagged — never silently restored as though they were whole.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Menu bar</h3><p>The stack in your menu bar: start and stop services, open the main window, launch at login, crash notifications. The icon shows while a site is shared. Turkish and English, switchable while running.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP server</h3><p>A local Model Context Protocol endpoint with 25 tools behind per-area permissions, off by default. Details on the <a href="../mcp/">MCP page</a>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📡</span><h3>Share a site, temporarily</h3><p>One click opens a Cloudflare Quick Tunnel and hands you a public <code>trycloudflare.com</code> address — for showing a client, or for opening the site on your phone. No Cloudflare account. You can ask visitors for a user name and password you choose. The address and its QR code appear at once, and the window shows when it starts opening. Pick a time and the share closes by itself, with a notice ten minutes before. Every tunnel closes when BRAMPP quits, even if it crashes.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">⏱️</span><h3>PHP profiler</h3><p>Drives Xdebug's profile mode without editing <code>php.ini</code> by hand, collects the cachegrind output in one folder and lists it. Trigger mode is the default — profiling every request costs hundreds of megabytes in minutes and a visibly slower site, so only requests you mark get measured.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔄</span><h3>Update check</h3><p>BRAMPP asks GitHub whether a newer release exists and tells you. It does not install anything behind your back.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🍏</span><h3>Native arm64, end to end</h3><p>The app is a native Apple Silicon binary on macOS 14+, and so is everything it manages — <code>httpd</code>, <code>php-fpm</code>, <code>mariadbd</code> and <code>redis-server</code> all come from Homebrew's arm64 bottles. No Rosetta, no emulation layer, at any level.</p></div>
+      <div class="card"><h3>PHP extensions</h3><p>The PHP Ext. tab lists 26 extensions for each installed PHP version. Most are part of PHP and always on. Others, such as Redis, Imagick, MongoDB and Xdebug, are installed through PECL and switched on or off per version. If an extension does not support a PHP version, BRAMPP says so: Xdebug does not support 8.6 yet.</p></div>
+      <div class="card"><h3>php.ini settings</h3><p>Memory limit, running time, upload size, error display and time zone of each PHP version are fields in the app.</p></div>
+      <div class="card"><h3>PHP profiler</h3><p>Shows which part of a PHP page takes time. BRAMPP switches on Xdebug's profiler and collects its files, which you open with qcachegrind. By default only requests with <code>XDEBUG_TRIGGER</code> are measured, so the site stays fast. It works with PHP 8.2 to 8.5, because it needs Xdebug.</p></div>
+      <div class="card"><h3>Restart after a crash</h3><p>If a Node.js, Python or .NET app crashes, BRAMPP restarts it and gives up after the fifth crash. The output of each app is in one log, which you open from the domain's row.</p></div>
+      <div class="card"><h3>Test mail with Mailpit</h3><p>Set the mail server of your app to <code>127.0.0.1</code>, port 1025. Mailpit catches every message, and you read it in the browser. No mail leaves your Mac.</p></div>
+      <div class="card"><h3>Logs</h3><p>The Logs tab shows the Apache and PHP-FPM logs live and lets you search in them. The access and error logs of a site open from its row.</p></div>
+      <div class="card"><h3>Backup of your setup</h3><p>Settings → Advanced saves the domain list, the settings, the server configuration of your sites, the certificates and the <code>php.ini</code> files. Databases and site folders are not included. An incomplete backup is not offered for restoring.</p></div>
+      <div class="card"><h3>Menu bar</h3><p>Start, stop and restart services without opening the window. BRAMPP can open when you log in to your Mac.</p></div>
+      <div class="card"><h3>MCP server for AI assistants</h3><p>Claude, Codex and other MCP clients can create sites, start services, read logs and query databases with 25 tools. You set the permission for each of five areas. The server is off by default. <a href="../mcp/">How to connect a client</a></p></div>
+      <div class="card"><h3>Updates of BRAMPP</h3><p>BRAMPP tells you when a new release is out. When you agree, it downloads the file, checks its signature, replaces the app and starts it again. Your services keep running, and no administrator password is needed. <a href="../install/#update">How an update works</a></p></div>
+      <div class="card"><h3>Setup Wizard</h3><p>On the first start it installs the packages you approve and configures Apache, PHP, the certificate authority, MariaDB and phpMyAdmin. <a href="../install/#steps">What the wizard does</a></p></div>
+      <div class="card"><h3>English and Turkish</h3><p>You can change the language in the settings while BRAMPP is running.</p></div>
     </div>
   </div>
 </section>
 
 <div class="nextprev">
-  <a href="../install/"><small>Next</small><b>Install BRAMPP →</b></a>
-  <a href="../compare/"><small>Also</small><b>How it compares →</b></a>
+  <a href="../install/"><small>To get started</small><b>Install BRAMPP</b></a>
+  <a href="../compare/"><small>To compare</small><b>Bundle, Homebrew or containers</b></a>
 </div>
-
 </main>
 <footer class="sitefoot">
   <div class="wrap footgrid">
-    <div>
-      <h2>Pages</h2>
-      <a href="../">Home</a>
-      <a href="../features/">Features</a>
-      <a href="../install/">Install</a>
-      <a href="../mcp/">MCP</a>
-      <a href="../compare/">Compare</a>
-    </div>
-    <div>
-      <h2>Guides</h2>
-      <a href="../guides/">Guides</a>
-      <a href="../guides/local-https/">Local HTTPS</a>
-      <a href="../guides/apache-nginx-together/">Apache and Nginx together</a>
-      <a href="../guides/mcp-local-dev/">MCP for local development</a>
-    </div>
-    <div>
-      <h2>Project</h2>
-      <a href="https://github.com/macitkaraca/brampp">Repository</a>
-      <a href="https://github.com/macitkaraca/brampp/releases/latest">Latest release</a>
-      <a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">License</a>
-    </div>
-    <div class="footlang">
-      <h2>Language</h2>
-      <div class="langsel"><button class="pill langbtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="langmenu-foot"><span aria-hidden="true">🇬🇧</span>English<span class="chev" aria-hidden="true">▾</span></button><div class="langmenu" id="langmenu-foot" role="menu"><a href="../features/" hreflang="en" lang="en" role="menuitem" aria-current="true"><span aria-hidden="true">🇬🇧</span>English</a><a href="../tr/features/" hreflang="tr" lang="tr" role="menuitem"><span aria-hidden="true">🇹🇷</span>Türkçe</a></div></div>
-    </div>
+    <div><h2>Pages</h2><a href="../">Home</a><a href="../features/">Features</a><a href="../install/">Install</a><a href="../mcp/">MCP</a><a href="../compare/">Compare</a><a href="../changelog/">Changelog</a></div>
+    <div><h2>Guides</h2><a href="../guides/">All guides</a><a href="../guides/phpmyadmin-large-sql/">Large SQL files in phpMyAdmin</a><a href="../guides/php-versions/">Several PHP versions</a><a href="../guides/phpmyadmin-mac/">phpMyAdmin on a Mac</a><a href="../guides/local-site-on-phone/">Local site on a phone</a><a href="../guides/local-https/">Local HTTPS</a><a href="../guides/apache-nginx-together/">Apache and Nginx together</a><a href="../guides/mcp-local-dev/">MCP for MySQL</a></div>
+    <div><h2>Project</h2><a href="https://github.com/macitkaraca/brampp">Repository</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Latest release</a><a href="https://github.com/macitkaraca/brampp/issues">Report a problem</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">License</a></div>
+    <div><h2>Language</h2><div class="langs"><a href="../features/" hreflang="en" lang="en" aria-label="EN, English" aria-current="true">EN</a><a href="../tr/features/" hreflang="tr" lang="tr" aria-label="TR, Türkçe">TR</a></div></div>
   </div>
   <div class="wrap footbase">
     <p>Built by <a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> at <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> · MIT © 2023–2026 Karaca Teknoloji</p>
-    <p class="fine">Pronounced "bremp". Free and open source, MIT licensed.</p>
+    <p>Pronounced "bremp".</p>
   </div>
 </footer>
 <script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
 (function () {
-  // Açılır her şey (menü paneli + dil kutuları) tek bir listeden yönetiliyor:
-  // biri açılırken diğerleri kapanmalı, sayfa boşluğuna tıklamak hepsini kapatmalı.
-  var groups = [];
-  var btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
-  if (btn && nav) groups.push([btn, nav]);
-  document.querySelectorAll('.langsel').forEach(function (sel) {
-    var b = sel.querySelector('.langbtn'), m = sel.querySelector('.langmenu');
-    if (b && m) groups.push([b, m]);
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
   });
-  function closeAll() {
-    groups.forEach(function (g) { g[1].classList.remove('open'); g[0].setAttribute('aria-expanded', 'false'); });
-  }
-  groups.forEach(function (g) {
-    g[0].addEventListener('click', function (e) {
-      e.stopPropagation();
-      var wasOpen = g[1].classList.contains('open');
-      closeAll();
-      if (!wasOpen) { g[1].classList.add('open'); g[0].setAttribute('aria-expanded', 'true'); }
-    });
-    g[1].addEventListener('click', function (e) { if (e.target.closest('a')) closeAll(); });
-  });
-  document.addEventListener('click', closeAll);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeAll(); });
-  addEventListener('resize', function () { if (innerWidth > 1024) closeAll(); });
 })();
 </script>
 </body>

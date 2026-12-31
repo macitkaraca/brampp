@@ -1,12 +1,13 @@
 {
  "published": "2026-08-08",
+ "modified": "2026-12-31",
  "en": {
-  "title": "Guides — local development on macOS",
-  "desc": "Practical guides on running a local development environment on macOS: HTTPS with mkcert, Apache and Nginx together, and MCP for AI assistants."
+  "title": "Guides: Local Development on a Mac | BRAMPP",
+  "desc": "Guides for local servers on a Mac: large SQL files in phpMyAdmin, several PHP versions, HTTPS, opening a site on a phone, Apache with Nginx, and MCP."
  },
  "tr": {
-  "title": "Rehberler — macOS'ta yerel geliştirme",
-  "desc": "macOS'ta yerel geliştirme ortamı üzerine pratik rehberler: mkcert ile HTTPS, Apache ve Nginx birlikte, yapay zekâ asistanları için MCP."
+  "title": "Rehberler: Mac'te yerel geliştirme | BRAMPP",
+  "desc": "Mac'te yerel sunucu rehberleri: phpMyAdmin'de büyük SQL dosyası, birden çok PHP sürümü, HTTPS, siteyi telefonda açma, Apache ile Nginx birlikte, MCP."
  },
  "path": "guides",
  "nav": "guides/",

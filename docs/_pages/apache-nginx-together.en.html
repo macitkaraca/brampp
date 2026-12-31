@@ -1,74 +1,96 @@
-<h1>Running Apache and Nginx side by side on one Mac</h1>
-<p class="lede">Only one process can hold port 80. That single fact drives every decision in this setup — and explains most of the ways it goes wrong.</p>
-<p class="meta">A practical guide for macOS developers · ports, per-domain routing, reverse proxies and the reload trap</p>
+<h1>Run Apache and Nginx together on one Mac</h1>
+<p class="lede">Apache and Nginx can run on the same Mac at the same time, as long as each has its own ports: only one program can listen on port 80. The usual split is Apache on 80 and 443, Nginx on 8080 and 8443. You choose one of the two servers for each site, and the same certificate works on both.</p>
 
-<h2>Why you would want both</h2>
-<p>Most stacks pick one server and stay there. But a machine that has been used for a few years rarely has one kind of project on it. A legacy WordPress site expects Apache's <code>.htaccess</code> and <code>mod_rewrite</code>. A Next.js or FastAPI app is documented, deployed and debugged against Nginx. Rewriting either one's configuration to match the other server is work with no payoff.</p>
-<p>The alternative is to run both and route each domain to the server it was written for.</p>
-
-<h2>The port problem</h2>
-<p>Ports 80 and 443 can be bound by exactly one process each. Whichever server starts first wins; the second fails with <code>Address already in use</code> and, if you started it through a service manager, may keep retrying quietly in the background.</p>
-<p>The convention that works is to give the well-known ports to one server and move the other up:</p>
+<h2>Give each server its own ports</h2>
+<p>Homebrew sets both servers to port 8080, so the one that starts second fails with "Address already in use". Give the standard ports to Apache and leave the higher ones to Nginx:</p>
 <table>
-<thead><tr><th>Server</th><th>HTTP</th><th>HTTPS</th><th>URL looks like</th></tr></thead>
+<thead><tr><th scope="col">Server</th><th scope="col">HTTP</th><th scope="col">HTTPS</th><th scope="col">Address of a site</th></tr></thead>
 <tbody>
-<tr><td>Apache</td><td>80</td><td>443</td><td><code>https://legacy.test</code></td></tr>
-<tr><td>Nginx</td><td>8080</td><td>8443</td><td><code>https://app.test:8443</code></td></tr>
+<tr><th scope="row">Apache</th><td>80</td><td>443</td><td><code>https://shop.test</code></td></tr>
+<tr><th scope="row">Nginx</th><td>8080</td><td>8443</td><td><code>https://myproject.test:8443</code></td></tr>
 </tbody>
 </table>
-<p>The visible cost is the port in the URL for the second server's sites. It is cosmetic, but it does leak into anything that generates absolute URLs — frameworks that build links from <code>HTTP_HOST</code> usually handle it, ones that hardcode a scheme and host do not.</p>
+<p>For Apache, change these lines in <code>/opt/homebrew/etc/httpd/httpd.conf</code>:</p>
+<pre><code># "Listen 8080" becomes "Listen 80"
+Listen 80
+Listen 443
 
-<div class="callout"><p><b>Do not try to solve this with a single front proxy unless you need to.</b> Putting Nginx on 80 and proxying some hosts to Apache does remove the port from every URL, but it also means every Apache request now passes through Nginx, and you debug two servers whenever one request misbehaves. For local development that trade is rarely worth it.</p></div>
+# remove the # in front of these two lines
+LoadModule ssl_module lib/httpd/modules/mod_ssl.so
+Include /opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code></pre>
+<p>Leave the line for <code>extra/httpd-ssl.conf</code> switched off. That file also asks for port 8443, and it points to a certificate that Homebrew does not install.</p>
+<p>Nginx keeps port 8080. Its sites are files in <code>/opt/homebrew/etc/nginx/servers</code>, and those with HTTPS contain <code>listen 8443 ssl;</code>. Neither server needs <code>sudo</code>: on current macOS versions, a server that listens on all addresses, as with <code>Listen 80</code>, may use ports below 1024.</p>
 
-<h2>Checking what actually holds the port</h2>
-<p>Before changing configuration, find out what is listening. This is the single most useful command in the whole exercise:</p>
-<pre><code>$ sudo lsof -nP -iTCP:80 -sTCP:LISTEN
-COMMAND   PID   USER   FD   TYPE  DEVICE NODE NAME
-httpd    1234   root    4u  IPv6  0x...  TCP  *:80 (LISTEN)</code></pre>
-<p>If nothing is listed, the server is not running — which is not the same as misconfigured, and the fix is different. If something unexpected is listed, you have found your conflict.</p>
+<h2>Choose a server for each site</h2>
+<p>Apache suits PHP projects that use <code>.htaccess</code> files, such as WordPress. Nginx does not read these files. Nginx suits apps whose documentation comes with an Nginx configuration. Each site is one block in the configuration of its server.</p>
+<p>A site on Apache, in <code>extra/httpd-vhosts.conf</code> in place of the two examples there:</p>
+<pre><code>&lt;VirtualHost *:443&gt;
+    ServerName shop.test
+    DocumentRoot "/Users/you/Sites/shop.test"
+    SSLEngine on
+    SSLCertificateFile    "/path/to/shop.test+1.pem"
+    SSLCertificateKeyFile "/path/to/shop.test+1-key.pem"
+    &lt;Directory "/Users/you/Sites/shop.test"&gt;
+        AllowOverride All
+        Require all granted
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<p>For rewrite rules, as in the <code>.htaccess</code> file of WordPress, also switch on the <code>rewrite_module</code> line in <code>httpd.conf</code>.</p>
+<p>An app on Nginx, in <code>/opt/homebrew/etc/nginx/servers/myproject.test.conf</code>:</p>
+<pre><code>server {
+    listen 8443 ssl;
+    server_name myproject.test;
+    ssl_certificate     /path/to/myproject.test+1.pem;
+    ssl_certificate_key /path/to/myproject.test+1-key.pem;
 
-<h2>One certificate covers both</h2>
-<p>Certificates bind to hostnames, not ports. A certificate issued for <code>app.test</code> is equally valid on 443 and on 8443, so moving a server to a non-standard port changes nothing about TLS. See the <a href="../local-https/">local HTTPS guide</a> for how the certificates themselves are issued and trusted.</p>
-<p>What does differ is how each server is told about them:</p>
-<pre><code># Apache — certificate and key as separate directives
-SSLCertificateFile      /path/app.test.pem
-SSLCertificateKeyFile   /path/app.test-key.pem
-
-# Nginx — the certificate file is expected to contain the chain
-ssl_certificate         /path/app.test.pem;
-ssl_certificate_key     /path/app.test-key.pem;</code></pre>
-
-<h2>Apps behind a reverse proxy</h2>
-<p>PHP is served directly, but Node, Python and .NET apps listen on their own port and sit behind whichever server owns the domain. That adds a second failure mode worth naming: the app can be running perfectly while the site is unreachable, because the server in front of it is stopped.</p>
-<p>It also inverts the startup order. Starting the proxy before the app produces a <code>502</code> until the app comes up; starting the app first is cleaner. If something starts them for you, that ordering is worth checking.</p>
-<pre><code># Nginx, in front of an app on 3001
-location / {
-    proxy_pass         http://127.0.0.1:3001;
-    proxy_set_header   Host              $host;
-    proxy_set_header   X-Forwarded-Proto $scheme;
+    location / {
+        proxy_pass       http://127.0.0.1:3001;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 }</code></pre>
-<p>Those two headers matter more than they look. Without <code>Host</code>, the app sees <code>127.0.0.1</code> and generates links pointing at itself. Without <code>X-Forwarded-Proto</code>, a framework that terminates TLS at the proxy thinks the request arrived over HTTP and may redirect in a loop.</p>
+<p>Both names must also be in <code>/etc/hosts</code>. The guide <a href="{{UP}}guides/php-versions/">Several PHP versions</a> shows how to connect PHP to both servers.</p>
 
-<h2>The reload trap</h2>
-<p>Both servers re-read their configuration on reload rather than restart, and both expand include globs at that moment. So a newly added virtual host file <em>is</em> picked up by a reload — you do not need to restart.</p>
-<pre><code>nginx.conf:   include sites-available/*.conf;
-httpd.conf:   Include */extra/httpd-vhosts.conf</code></pre>
-<p>The trap is the check that usually guards the reload. Scripts commonly test whether the server is running before reloading it, and the obvious test is wrong for Nginx:</p>
-<pre><code>$ pgrep -x nginx        # no output — but Nginx is running
-$ ps -eo comm= | grep '^nginx'
-nginx: master process /opt/homebrew/opt/nginx/bin/nginx -g daemon off;</code></pre>
-<p>The Nginx master process rewrites its own title, so an exact-name match never finds it. Apache is unaffected — its process really is called <code>httpd</code>. A script using <code>pgrep -x</code> silently skips the reload, the new vhost never loads, and the symptom is "a new domain only appears after I restart Nginx by hand."</p>
-<div class="callout"><p><b>Always validate before reloading.</b> <code>apachectl configtest</code> and <code>nginx -t</code> both report syntax errors without touching the running server. Reloading a broken configuration can leave you with a server that stopped and will not come back.</p></div>
+<h2>One certificate for both servers</h2>
+<p>A certificate is valid for a name, whatever the port. The same certificate therefore works on 443 in Apache and on 8443 in Nginx, and both servers read it and its key from two files, as shown above. The guide <a href="{{UP}}guides/local-https/">HTTPS on localhost</a> explains how to create a certificate that your Mac trusts.</p>
 
-<h2>When it looks broken</h2>
-<h3>The wrong site loads</h3>
-<p>Both servers fall back to their first or default virtual host when no <code>ServerName</code> matches. Seeing an unrelated project — or the stock welcome page — usually means the hostname never matched, not that the vhost is malformed.</p>
-<h3>It works on one port but not the other</h3>
-<p>Check that the vhost actually listens on the port you are testing. A block declared for <code>*:443</code> answers nothing on 8443, and the browser reports a connection failure rather than a configuration error.</p>
-<h3>Changes have no effect</h3>
-<p>Either the reload was skipped (see above) or you edited a file that is not included. Confirm with the server itself: <code>apachectl -S</code> lists the vhosts Apache actually loaded, and <code>nginx -T</code> prints the entire effective configuration.</p>
+<h2>Headers for an app behind the server</h2>
+<p>A Node.js, Python or .NET app listens on its own port, and the web server passes the requests on. Two headers in the Nginx block above matter:</p>
+<ul>
+<li><code>Host</code> with <code>$http_host</code> keeps the port of the address. Links that the app builds then lead back to port 8443.</li>
+<li><code>X-Forwarded-Proto</code> tells the app that the visitor uses HTTPS. Without it, some frameworks redirect again and again.</li>
+</ul>
 
-<h2>How BRAMPP handles it</h2>
-<p><a href="{{UP}}">BRAMPP</a> runs both servers with this split by default and lets you choose, per domain, which one serves it. It writes the vhost, issues the certificate, adds the hosts entry and reloads the correct server — and because starting an app also starts the web server in front of it, a running app is not left unreachable behind a stopped server.</p>
-<p>Free and open source under the MIT license. It does not bundle its own Apache or Nginx: it drives the Homebrew formulas already installed on your machine.</p>
-<a class="backlink" href="{{UP}}">← Back to BRAMPP</a>
+<h2>Check the configuration, then reload</h2>
+<p>A server uses new or changed files only after a reload. Check first, then reload. macOS has its own <code>apachectl</code>, so use the full path for Apache:</p>
+<pre><code>/opt/homebrew/bin/apachectl configtest
+/opt/homebrew/bin/apachectl graceful</code></pre>
+<p>For Nginx:</p>
+<pre><code>nginx -t
+nginx -s reload</code></pre>
+<p>If the new configuration contains a mistake, a reload changes nothing: both servers go on with the old one. A restart is different. It stops the server first, and with a mistake in the configuration the server does not come back.</p>
+<p>If a script asks whether Nginx is running, <code>pgrep -x nginx</code> is the wrong test. As a Homebrew service, Nginx appears as <code>nginx: master process …</code>, and the exact name finds nothing. <code>pgrep -f 'nginx: master'</code> finds it.</p>
+
+<h2>Find out which program uses a port</h2>
+<pre><code>$ sudo lsof -nP -iTCP:80 -sTCP:LISTEN
+COMMAND   PID  USER   FD   TYPE  DEVICE  SIZE/OFF  NODE  NAME
+httpd    1234  you    4u   IPv6  0x...   0t0       TCP   *:80 (LISTEN)</code></pre>
+<p>The first column is the program, the second its process number. If the list is empty, no server is running on that port. <code>httpd</code> can also be the Apache that comes with macOS. This command shows the full path; <code>/usr/sbin/httpd</code> belongs to macOS, a path under <code>/opt/homebrew</code> to Homebrew:</p>
+<pre><code>ps -p 1234 -o command=</code></pre>
+
+<h2>Common problems</h2>
+<h3>The wrong site opens</h3>
+<p>No <code>ServerName</code> or <code>server_name</code> matches the address, so the server answers with its first site. Check the spelling of the name and whether the file is loaded.</p>
+<h3>The site opens on one port and not on the other</h3>
+<p><code>https://shop.test</code> goes to Apache, <code>https://shop.test:8443</code> goes to Nginx. If only Apache knows the site, the second address shows Nginx's first site, or the browser cannot connect.</p>
+<h3>A change has no effect</h3>
+<p>The server has not been reloaded, or the file is not included. <code>/opt/homebrew/bin/apachectl -S</code> lists the sites in Apache's files, and <code>nginx -T</code> prints the complete configuration of Nginx. Both commands read the files, so they also show changes that the running server has not loaded yet.</p>
+<h3>502 Bad Gateway or 503 Service Unavailable</h3>
+<p>The web server is running, but the app behind it is not. Nginx answers 502, Apache 503. Start the app and load the page again. Apache can go on answering 503 for up to a minute, because it waits before it tries the app again.</p>
+
+<h2>How BRAMPP does it</h2>
+<p><a href="{{UP}}">BRAMPP</a> sets up this split for you: Apache on 80 and 443, Nginx on 8080 and 8443. You choose the server when you create a site. BRAMPP writes the file for the site, the certificate and the lines in <code>/etc/hosts</code>, and it checks the configuration before it loads it. You can change the ports on the Services tab.</p>
+<p>With BRAMPP, a site on Nginx also opens without a port. BRAMPP writes a second file for it in Apache's configuration, so <code>https://myproject.test</code> is answered by Apache and <code>https://myproject.test:8443</code> by Nginx. For a PHP or static site, Apache serves the same folder. For an app, Apache passes the requests on to the app itself.</p>
+<p>Requests to the address without a port do not go through Nginx. To test your Nginx rules, use the address with the port; the browser button in the domain's row opens that one. The address without a port needs Apache to be running.</p>
+<p>BRAMPP is free and open source under the MIT license. It uses the Apache and Nginx that Homebrew installs. <a href="{{UP}}install/">Install BRAMPP</a></p>
+<a class="backlink" href="{{UP}}">← BRAMPP home page</a>

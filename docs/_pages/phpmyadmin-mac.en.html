@@ -1,0 +1,126 @@
+<h1>Install phpMyAdmin on a Mac with Homebrew and sign in to MariaDB</h1>
+<p class="lede">Run <code>brew install phpmyadmin</code>, serve <code>/opt/homebrew/share/phpmyadmin</code> through Apache or Nginx with PHP-FPM on port 9000, and open <code>http://localhost:8080/phpmyadmin/</code>. Signing in as <code>root</code> ends with error 1698, “Access denied for user 'root'@'localhost'”, because root has no valid password in Homebrew's MariaDB. Type <code>mariadb</code> in Terminal, create a separate user with a password, for example <code>dbadmin</code>, and sign in as that user.</p>
+<p class="meta">Tested with: phpMyAdmin 5.2.3, MariaDB 13.1.2, PHP 8.3.38, 8.4.29, 8.5.14 and 8.6.1, Apache 2.4.72 and Nginx 1.31.11, all from Homebrew, on macOS 27.2.1 with Apple Silicon</p>
+
+<h2>Install phpMyAdmin with Homebrew</h2>
+<p>phpMyAdmin is a PHP application. It needs a web server, PHP-FPM (the service that runs PHP code for the web server) and a database server. The Homebrew package contains phpMyAdmin alone, so install the rest as well:</p>
+<pre><code>brew install phpmyadmin php mariadb
+brew services start php
+brew services start mariadb</code></pre>
+<p>Then add a web server: <code>brew install httpd</code> for Apache or <code>brew install nginx</code> for Nginx.</p>
+<p>On a Mac with Apple Silicon (M1 and later), Homebrew keeps its files below <code>/opt/homebrew</code>. If <code>brew --prefix</code> prints another folder, use that one. You will work with these files:</p>
+<ul>
+<li><code>/opt/homebrew/share/phpmyadmin</code>: phpMyAdmin itself</li>
+<li><code>/opt/homebrew/etc/phpmyadmin.config.inc.php</code>: its configuration</li>
+<li><code>/opt/homebrew/etc/httpd/httpd.conf</code>: the configuration of Apache</li>
+<li><code>/opt/homebrew/etc/nginx/nginx.conf</code>: the configuration of Nginx</li>
+</ul>
+<p>Homebrew's PHP-FPM listens on <code>127.0.0.1:9000</code> in every PHP version. While it runs, <code>lsof -nP -i:9000</code> prints lines that begin with <code>php-fpm</code>. If yours uses another port, for example because you run <a href="{{UP}}guides/php-versions/">several PHP versions</a>, write that port in the blocks below.</p>
+
+<h2>Open localhost/phpmyadmin with Apache</h2>
+<p>In <code>httpd.conf</code>, remove the <code>#</code> at the start of these two lines. The modules connect Apache to PHP-FPM. While they are off, Apache delivers PHP files as source code, and the configuration test still reports “Syntax OK”.</p>
+<pre><code>LoadModule proxy_module lib/httpd/modules/mod_proxy.so
+LoadModule proxy_fcgi_module lib/httpd/modules/mod_proxy_fcgi.so</code></pre>
+<p>Add this block at the end of the file:</p>
+<pre><code>Alias /phpmyadmin /opt/homebrew/share/phpmyadmin
+
+&lt;Directory /opt/homebrew/share/phpmyadmin&gt;
+    Options FollowSymLinks
+    AllowOverride None
+    DirectoryIndex index.php
+
+    &lt;RequireAll&gt;
+        Require local
+        Require expr "-z %{HTTP:X-Forwarded-For} &amp;&amp; -z %{HTTP:Cf-Ray}"
+    &lt;/RequireAll&gt;
+
+    &lt;FilesMatch "\.php$"&gt;
+        SetHandler "proxy:fcgi://127.0.0.1:9000"
+    &lt;/FilesMatch&gt;
+&lt;/Directory&gt;</code></pre>
+<p>Check the configuration and restart Apache:</p>
+<pre><code>/opt/homebrew/opt/httpd/bin/httpd -t
+brew services restart httpd</code></pre>
+<p>The first command must print “Syntax OK”; a line about <code>ServerName</code> (AH00558) above it is harmless. Homebrew's Apache listens on port 8080, so the sign-in page opens at <code>http://localhost:8080/phpmyadmin/</code>. If you change <code>Listen 8080</code> to <code>Listen 80</code>, the address becomes <code>http://localhost/phpmyadmin/</code>.</p>
+<p>The shorter block that <code>brew info phpmyadmin</code> prints has no rule that hands PHP files to PHP-FPM. In the test it gave a file list, and <code>index.php</code> arrived as source code.</p>
+
+<h2>Open localhost/phpmyadmin with Nginx</h2>
+<p>Put this block inside <code>server { … }</code> in <code>nginx.conf</code>, directly below the <code>server_name</code> line:</p>
+<pre><code>location ^~ /phpmyadmin {
+    root  /opt/homebrew/share;
+    index index.php;
+
+    allow 127.0.0.1;
+    allow ::1;
+    deny  all;
+    if ($http_x_forwarded_for != "") { return 403; }
+    if ($http_cf_ray != "")          { return 403; }
+
+    location ~ \.php$ {
+        if ($http_x_forwarded_for != "") { return 403; }
+        if ($http_cf_ray != "")          { return 403; }
+        include       fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass  127.0.0.1:9000;
+    }
+}</code></pre>
+<p>Check the configuration and restart Nginx:</p>
+<pre><code>nginx -t
+brew services restart nginx</code></pre>
+<p>The first command must report “test is successful”. Homebrew's Nginx uses port 8080 too, so the address is the same. If you run <a href="{{UP}}guides/apache-nginx-together/">both servers</a>, give one of them another port.</p>
+<p>In this block, <code>^~</code> keeps other rules of the server, such as one for images and CSS files, away from phpMyAdmin's files. The <code>if</code> lines appear twice because Nginx does not pass them on to the inner block.</p>
+
+<h2>Keep phpMyAdmin closed while you share a site</h2>
+<p><code>Require local</code> and <code>allow 127.0.0.1</code> look only at the computer that opens the connection. Behind a reverse proxy (a program that passes requests on to your web server) or a <a href="{{UP}}guides/local-site-on-phone/">tunnel</a>, that computer is your own Mac, so every visitor counts as local. The <a href="https://httpd.apache.org/docs/2.4/mod/mod_authz_host.html#proxy">Apache documentation</a> warns about this, and in the test a block with <code>Require local</code> alone showed the sign-in page through a reverse proxy.</p>
+<p>That is why both blocks refuse requests that carry an <code>X-Forwarded-For</code> or <code>Cf-Ray</code> header. <a href="https://developers.cloudflare.com/fundamentals/reference/http-headers/">Cloudflare adds both</a> to the requests that it forwards.</p>
+<div class="callout"><p><b>Check this whenever you share a site:</b> open the shared address with <code>/phpmyadmin/</code> at the end. The sign-in page must not appear; you should get 403 or 404. A proxy that adds neither header gets past the rule. In Apache, an <code>Alias</code> outside <code>&lt;VirtualHost&gt;</code> applies to every site on the server, so phpMyAdmin also opens at <code>myproject.test/phpmyadmin/</code>.</p></div>
+
+<h2>Access denied for user 'root'@'localhost'</h2>
+<p>The sign-in page opens, you enter <code>root</code>, and phpMyAdmin answers:</p>
+<pre><code>Cannot log in to the MySQL server
+mysqli::real_connect(): (HY000/1698): Access denied for user 'root'@'localhost'</code></pre>
+<p>Every password fails here, because <code>root</code> has no valid one yet. When Homebrew installs MariaDB, <a href="https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4">two administrator accounts are created</a>: <code>root</code> and one with your macOS user name. Both use a method called <code>unix_socket</code>: a program connects through the local socket file <code>/tmp/mysql.sock</code>, MariaDB asks macOS which user runs it, and lets the program in only if that name matches the account. PHP-FPM runs as your macOS user, so it never counts as <code>root</code>. Over TCP (<code>127.0.0.1</code>) the method does not work at all.</p>
+
+<h2>Create a user with a password and sign in</h2>
+<p>This is the recommended way; <code>root</code> stays as it is. Type <code>mariadb</code> in Terminal. It opens without a password, because your macOS user name matches the second account. Enter these two lines with a password of your own:</p>
+<pre><code>CREATE USER 'dbadmin'@'localhost' IDENTIFIED BY 'your-password';
+GRANT ALL PRIVILEGES ON *.* TO 'dbadmin'@'localhost' WITH GRANT OPTION;</code></pre>
+<p>You can now sign in to phpMyAdmin as <code>dbadmin</code> with this password. Keep <code>'localhost'</code> in the command. A user created with <code>'%'</code> was refused in the test although the password was right: a new MariaDB also has an account without a name for <code>localhost</code>, and MariaDB picks that one first.</p>
+<p>Then change the <code>host</code> line in <code>phpmyadmin.config.inc.php</code> to this. Wait a few seconds and reload the page; nothing has to be restarted.</p>
+<pre><code>$cfg['Servers'][$i]['host'] = '127.0.0.1';</code></pre>
+<p>With the original value <code>'localhost'</code>, phpMyAdmin connects through the socket. Your macOS user name and any text as the password are then enough to sign in with full rights. With <code>127.0.0.1</code> it connects over TCP, and only a real password works.</p>
+
+<h3>Sign in as root</h3>
+<p>If you prefer <code>root</code>, give it a password in the same <code>mariadb</code> window:</p>
+<pre><code>SET PASSWORD FOR 'root'@'localhost' = PASSWORD('your-password');</code></pre>
+<p>This keeps the sign-in through the socket. <code>ALTER USER … IDENTIFIED BY</code> also sets a password, but it removes that sign-in.</p>
+<p>The setting <code>AllowNoPassword</code> does not solve the problem. It only decides whether phpMyAdmin passes an empty password on to the server. With <code>true</code>, MariaDB still answered 1698 for <code>root</code>.</p>
+
+<h2>The blowfish_secret message</h2>
+<p>After the first sign-in phpMyAdmin reports: “The configuration file needs a valid key for cookie encryption.” It encrypts the sign-in cookie with this key, which is empty in the file that Homebrew installs. The key must be <a href="https://docs.phpmyadmin.net/en/latest/config.html#cfg_blowfish_secret">exactly 32 bytes</a> long. This command prints 32 characters:</p>
+<pre><code>openssl rand -base64 24</code></pre>
+<p>Put them between the quotes in <code>phpmyadmin.config.inc.php</code>:</p>
+<pre><code>$cfg['blowfish_secret'] = 'paste the 32 characters here';</code></pre>
+<p>If the key is shorter, the message stays. If it is longer, phpMyAdmin says that the key is “longer than necessary”.</p>
+
+<h2>Error messages and what they mean</h2>
+<table>
+<thead><tr><th>What you see</th><th>Cause</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>“Index of /phpmyadmin” or PHP source code</td><td>Apache has no rule for PHP files, or the two proxy modules are off</td><td>Use the block above and load both modules</td></tr>
+<tr><td>Apache: 503. Nginx: “An error occurred.” (502), or 404 if its error page is missing</td><td>PHP-FPM does not run on the port in the block</td><td>Run <code>brew services start php</code> and compare the port</td></tr>
+<tr><td>403 Forbidden</td><td>The request came from another device, a proxy or a tunnel</td><td>Open the <code>localhost</code> address on this Mac</td></tr>
+<tr><td><code>Login without a password is forbidden by configuration</code></td><td>The password field is empty</td><td>Sign in with a user that has a password</td></tr>
+<tr><td><code>(HY000/1698): Access denied for user 'root'@'localhost'</code></td><td><code>root</code> has no password yet, or the one you typed is wrong</td><td>Create <code>dbadmin</code>, or set a password for <code>root</code></td></tr>
+<tr><td><code>(HY000/1045): Access denied … (using password: YES)</code></td><td>The user name or password is wrong, or the user was created with <code>'%'</code></td><td>Check both, and create the user with <code>'localhost'</code></td></tr>
+<tr><td><code>(HY000/2002): Connection refused</code> or <code>No such file or directory</code></td><td>MariaDB is not running</td><td>Run <code>brew services start mariadb</code></td></tr>
+</tbody>
+</table>
+
+<h2>Large SQL files and the configuration storage</h2>
+<p>With Homebrew's default settings, PHP takes files of up to 2 MB, and Nginx already stops requests over 1 MB. <a href="{{UP}}guides/phpmyadmin-large-sql/">Import a large SQL file in phpMyAdmin</a> shows how to raise the limits.</p>
+<p>The notice “The phpMyAdmin configuration storage is not completely configured” is about optional extra features; its link “Find out why” offers to create a database named <code>phpmyadmin</code> for them.</p>
+
+<h2>How BRAMPP does it</h2>
+<p><a href="{{UP}}">BRAMPP</a> installs phpMyAdmin or Adminer from its Database tab, writes the Apache block and sets a random key of 32 characters for phpMyAdmin's cookies. The <code>nginx.conf</code> that it prepares contains the Nginx block. Both blocks answer only this Mac's browser, even while a site is shared. For the sign-in it takes another route: it opens <code>root@localhost</code> over TCP with an empty password, so phpMyAdmin, your projects and every other program on this Mac can connect without one. If <code>root</code> already has a password, BRAMPP leaves it alone and removes it only after you confirm.</p>
+<a class="backlink" href="{{UP}}guides/">← All guides</a>

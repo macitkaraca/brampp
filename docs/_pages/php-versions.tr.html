@@ -1,0 +1,146 @@
+<h1>Mac'te aynı anda birden çok PHP sürümü: her siteye ayrı sürüm</h1>
+<p class="lede">Mac'te aynı anda birden çok PHP sürümü çalıştırmak için her sürümü ayrı bir Homebrew paketi olarak kurun, örneğin <code>php@8.3</code> ve <code>php@8.5</code>. Her paketin kendi PHP-FPM'i, yani web sunucusu için PHP çalıştıran servisi vardır ve hepsi 9000 portuyla gelir. <code>www.conf</code> dosyasında her sürüme ayrı bir port verin, örneğin 9083 ve 9085. Bu portu sitenin ayarına da yazın: Apache'de <code>SetHandler</code>, Nginx'te <code>fastcgi_pass</code>. <code>brew link</code> yalnızca Terminal'deki PHP'yi değiştirir.</p>
+<p class="meta">Denendi: macOS 27.2.1 (Apple Silicon), Homebrew 7.0.23, PHP 8.3.38, 8.4.29, 8.5.14 ve 8.6.1, Apache 2.4.72, Nginx 1.31.11</p>
+
+<h2>Homebrew ile birden fazla PHP sürümü kurmak</h2>
+<pre><code>brew install php@8.3 php@8.5</code></pre>
+<p>31 Aralık 2026'da Homebrew'da şu sürümler var. Destek tarihleri <a href="https://www.php.net/supported-versions.php">php.net</a>'ten alındı.</p>
+<table>
+<thead><tr><th>Sürüm</th><th>Homebrew paketi</th><th>Bu sayfadaki port</th><th>Güvenlik düzeltmeleri</th></tr></thead>
+<tbody>
+<tr><th scope="row">PHP 8.6</th><td><code>php</code></td><td>9086</td><td>31 Aralık 2030'a kadar</td></tr>
+<tr><th scope="row">PHP 8.5</th><td><code>php@8.5</code></td><td>9085</td><td>31 Aralık 2029'a kadar</td></tr>
+<tr><th scope="row">PHP 8.4</th><td><code>php@8.4</code></td><td>9084</td><td>31 Aralık 2028'e kadar</td></tr>
+<tr><th scope="row">PHP 8.3</th><td><code>php@8.3</code></td><td>9083</td><td>31 Aralık 2027'ye kadar</td></tr>
+<tr><th scope="row">PHP 8.2</th><td><code>php@8.2</code></td><td>9082</td><td>31 Aralık 2026'da bitti; Homebrew kurulumda uyarıyor ve paketi 31 Aralık 2027'de devre dışı bırakacak</td></tr>
+</tbody>
+</table>
+<p>Homebrew <code>php@8.1</code> paketini 31 Aralık 2026'da devre dışı bıraktı; <code>brew install</code> artık onu kurmuyor.</p>
+<p>Adında numara olmayan <code>php</code> paketi hep en yeni sürümü izler. Deneme Mac'inde bir yükseltme onu 8.5.8'den 8.6.1'e geçirdi; 8.6 kendi ayar klasörüyle ve yine 9000 portuyla geldi. Bir sitenin belli bir sürümde kalması gerekiyorsa o numarayı taşıyan paketi kurun. 8.6 için henüz böyle bir paket yok: <code>php@8.6</code>, <code>php</code> paketinin ikinci adıdır.</p>
+<p>Intel Mac'te bu sayfadaki <code>/opt/homebrew</code> yerine <code>/usr/local</code> yazın.</p>
+
+<h2><code>php -v</code> ile site neden farklı sürüm gösterir</h2>
+<p>Terminal ile web sunucusu PHP'yi ayrı ayrı seçer. Birini değiştirmek öbürünü değiştirmez.</p>
+<ul>
+<li><b>Terminal</b>, <code>PATH</code> içinde bulduğu ilk <code>php</code>'yi çalıştırır. <code>PATH</code>, komutların arandığı klasörlerin listesidir. Composer ve komut satırı betikleriniz de bu sürümü kullanır.</li>
+<li><b>Site</b>, web sunucusunun ayarında portu yazan PHP-FPM'i kullanır.</li>
+</ul>
+<p>Denemede <code>php -v</code> 8.3.38 yazarken site aynı anda 8.5.14 ile yanıt verdi.</p>
+<h3>Terminal'deki PHP sürümünü brew link ile değiştirmek</h3>
+<ul>
+<li><b>Kalıcı olarak:</b> <code>brew link php@8.3</code>. Homebrew, o ana kadar etkin olan sürümün bağlantısını kaldırır. <code>brew link php</code>, kuruluysa adında numara olmayan pakete geri döner.</li>
+<li><b>Yalnızca bu Terminal penceresinde:</b> <code>export PATH="/opt/homebrew/opt/php@8.3/bin:$PATH"</code>. Kalıcı olmasını isterseniz satırı <code>~/.zshrc</code> dosyasına ekleyin; bu satır <code>brew link</code>'ten önce gelir.</li>
+<li><b>Tek bir komut için:</b> <code>/opt/homebrew/opt/php@8.3/bin/php -v</code></li>
+</ul>
+
+<h2>"Address already in use" hatası: her PHP sürümüne ayrı port</h2>
+<p>İki program aynı portu dinleyemez. Her PHP paketi <code>php-fpm.d/www.conf</code> dosyasında şu satırla gelir:</p>
+<pre><code>listen = 127.0.0.1:9000</code></pre>
+<p>Önce başlayan sürüm 9000 portunu alır. İkincisi başlayamaz ve bütün sürümlerin ortak kullandığı <code>/opt/homebrew/var/log/php-fpm.log</code> dosyasına şunu yazar:</p>
+<pre><code>ERROR: unable to bind listening socket for address '127.0.0.1:9000': Address already in use (48)
+ERROR: FPM initialization failed</code></pre>
+<p>Tarayıcıda hata görünmez. İki sitenin ayarında da 9000 yazıyorsa ikisi de önce başlayan sürümle açılır. Denemede 8.5 ile çalışması gereken site 8.3.38 ile yanıt verdi.</p>
+<p>Her sürüme, numarasına uyan bir port verin:</p>
+<pre><code>sed -i '' 's/^listen = .*/listen = 127.0.0.1:9083/' /opt/homebrew/etc/php/8.3/php-fpm.d/www.conf
+sed -i '' 's/^listen = .*/listen = 127.0.0.1:9085/' /opt/homebrew/etc/php/8.5/php-fpm.d/www.conf
+brew services restart php@8.3
+brew services restart php@8.5</code></pre>
+<p>Her <code>sed</code> komutu tek bir satırı değiştirir. <code>brew services restart</code> durmuş olan sürümü de başlatır; o sürüm bundan sonra oturum açılışında da başlar. PHP 8.6'da klasörün adı <code>8.6</code>, servisin adı <code>php</code>'dir. Bütün portları tek komutla görün:</p>
+<pre><code>$ grep '^listen =' /opt/homebrew/etc/php/*/php-fpm.d/www.conf
+/opt/homebrew/etc/php/8.3/php-fpm.d/www.conf:listen = 127.0.0.1:9083
+/opt/homebrew/etc/php/8.5/php-fpm.d/www.conf:listen = 127.0.0.1:9085</code></pre>
+<p>8.3'ün daha yeni bir sürümüne yükseltmek dosyanızı değiştirmez. Homebrew, paketle gelen yeni dosyayı yanına <code>www.conf.default</code> adıyla koyar.</p>
+
+<h2>Apache'de her siteye ayrı PHP sürümü</h2>
+<p>Apache, PHP dosyalarını PHP-FPM'e <a href="https://httpd.apache.org/docs/2.4/mod/mod_proxy_fcgi.html#examples">iki modülle</a> iletir. Homebrew'un Apache'sinde (<code>brew install httpd</code>) ikisi de kapalı gelir. <code>/opt/homebrew/etc/httpd/httpd.conf</code> dosyasını açın ve şu üç satırın başındaki <code>#</code> işaretini silin:</p>
+<pre><code>LoadModule proxy_module lib/httpd/modules/mod_proxy.so
+LoadModule proxy_fcgi_module lib/httpd/modules/mod_proxy_fcgi.so
+Include /opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code></pre>
+<p>Projenizde WordPress'teki gibi yönlendirme kuralları olan bir <code>.htaccess</code> dosyası varsa <code>rewrite_module</code> satırını da açın. Açmazsanız iç sayfalarda 404 ya da sitenin tamamında 500 hatası çıkar.</p>
+<p><code>/opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code> dosyasındaki iki örnek kaydı silin ve bir sanal sunucu (tek bir siteyi tanımlayan blok) ekleyin. Kendi sitenizin adını ve klasörünü yazın:</p>
+<pre><code>&lt;VirtualHost *:8080&gt;
+    ServerName eski.test
+    DocumentRoot "/Users/siz/Sites/eski"
+
+    &lt;FilesMatch "\.php$"&gt;
+        SetHandler "proxy:fcgi://127.0.0.1:9083"
+    &lt;/FilesMatch&gt;
+
+    &lt;Directory "/Users/siz/Sites/eski"&gt;
+        AllowOverride All
+        Require all granted
+        DirectoryIndex index.php index.html
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<p>Aynı bloğu <code>projem.test</code> için de kendi adı, kendi klasörü ve 9085 portuyla ekleyin. Homebrew'un Apache'si 8080 portunu dinler; <code>Listen</code> satırınızda 80 yazıyorsa buraya da <code>*:80</code> yazın. Şu komut Apache'yi ancak denetim <code>Syntax OK</code> ile biterse yeniden başlatır. Tam yol gereklidir, çünkü macOS'in <code>/usr/sbin</code> içinde kendi Apache'si de vardır:</p>
+<pre><code>/opt/homebrew/opt/httpd/bin/httpd -t &amp;&amp; brew services restart httpd</code></pre>
+<div class="callout"><p><b><code>proxy_fcgi_module</code> satırı kapalı kalırsa tarayıcıya sayfa yerine PHP kodu gelir.</b> Apache bunu bildirmez: <code>httpd -t</code> yine <code>Syntax OK</code> yazar.</p></div>
+<p><code>brew info php</code> çıktısı <code>LoadModule php_module</code> satırını öneriyor. O yöntemle bütün siteler tek bir sürümle çalışır, çünkü Apache ikinci PHP modülünü atlar: <code>module php_module is already loaded, skipping</code>.</p>
+
+<h2>Nginx'te her siteye ayrı PHP sürümü</h2>
+<p>Homebrew'un Nginx'i (<code>brew install nginx</code>) <code>/opt/homebrew/etc/nginx/servers/</code> klasöründeki bütün dosyaları yükler. Orada <code>eski.test.conf</code> adlı bir dosya oluşturun:</p>
+<pre><code>server {
+    listen      8080;
+    server_name eski.test;
+    root        /Users/siz/Sites/eski;
+    index       index.php index.html;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        try_files     $uri =404;
+        include       fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass  127.0.0.1:9083;
+    }
+}</code></pre>
+<p><code>projem.test</code> için ikinci bir dosya açın; kendi adını ve klasörünü yazın, <code>fastcgi_pass</code> değerini <code>127.0.0.1:9085</code> yapın. Denetleyin ve yeniden başlatın:</p>
+<pre><code>nginx -t &amp;&amp; brew services restart nginx</code></pre>
+<p>Homebrew'un Nginx'i de 8080 portunu dinler. Onu Apache ile birlikte çalıştırmak için <a href="{{UP}}guides/apache-nginx-together/">Apache ve Nginx birlikte</a> rehberine bakın.</p>
+
+<h2>Sitenin hangi PHP sürümüyle çalıştığını görmek</h2>
+<p>Site adları kendi Mac'inizi göstermelidir. Şu komut ikisini de <code>/etc/hosts</code> dosyasına ekler ve Mac parolanızı sorar:</p>
+<pre><code>printf '127.0.0.1\teski.test projem.test\n::1\teski.test projem.test\n' |
+    sudo tee -a /etc/hosts</code></pre>
+<p>Klasörleri oluşturun ve ikisine de aynı tek satırlık dosyayı koyun:</p>
+<pre><code>mkdir -p ~/Sites/eski ~/Sites/projem
+echo '&lt;?php echo PHP_VERSION, " ", php_ini_loaded_file(), PHP_EOL;' &gt; ~/Sites/eski/surum.php
+cp ~/Sites/eski/surum.php ~/Sites/projem/</code></pre>
+<p>İki site aynı anda, her biri kendi sürümü ve kendi <code>php.ini</code> dosyasıyla yanıt verir:</p>
+<pre><code>$ curl http://eski.test:8080/surum.php
+8.3.38 /opt/homebrew/etc/php/8.3/php.ini
+$ curl http://projem.test:8080/surum.php
+8.5.14 /opt/homebrew/etc/php/8.5/php.ini</code></pre>
+<p>Bu adlarda HTTPS için <a href="{{UP}}guides/local-https/">yerel HTTPS</a> rehberine bakın.</p>
+
+<h2>Her PHP sürümünün php.ini dosyası ve eklentileri ayrı</h2>
+<p>Bir sürümde yaptığınız değişiklik öbürlerini etkilemez. PHP 8.3 şu yerleri kullanır:</p>
+<ul>
+<li><code>/opt/homebrew/etc/php/8.3/php.ini</code>: ana ayarlar</li>
+<li><code>/opt/homebrew/etc/php/8.3/conf.d/</code>: ek <code>.ini</code> dosyaları, örneğin her eklenti için bir dosya</li>
+<li><code>/opt/homebrew/lib/php/pecl/20230831/</code>: 8.3 için derlenmiş eklentiler. 8.5'te klasörün adı <code>20250925</code>.</li>
+</ul>
+<p>PHP-FPM, <code>php.ini</code> ve <code>conf.d</code> içeriğini yalnızca başlarken okur. 8.3'te bir şey değiştirdikten sonra <code>brew services restart php@8.3</code> komutunu çalıştırın.</p>
+<p>8.3 için derlenmiş bir eklenti 8.5'te yüklenmez. Eklentiyi her sürüme ayrıca, o sürümün <code>pecl</code> komutuyla kurun; <code>pecl</code>, PHP'nin eklenti yükleyicisidir. Komut eklentiyi o sürümün <code>php.ini</code> dosyasına da yazar:</p>
+<pre><code>/opt/homebrew/opt/php@8.5/bin/pecl install xdebug
+brew services restart php@8.5</code></pre>
+<p>Homebrew'un PHP paketlerinde <code>pecl</code> hâlâ var, ama <a href="https://www.php.net/manual/tr/install.pecl.pear.php">PHP kılavuzu</a> onu artık önermiyor; yerine geçen <a href="https://github.com/php/pie/blob/HEAD/docs/usage.md">PIE</a> aracını öneriyor. Bu araçta PHP sürümü <code>--with-php-config</code> seçeneğiyle belirtilir.</p>
+<p>31 Aralık 2026 itibarıyla Xdebug'ın hiçbir kararlı sürümü PHP 8.6'yı desteklemiyor. Güncel sürüm 3.5.3, PHP 8.5'e kadar olan sürümlerle çalışıyor; 8.6'da <code>pecl</code> şu nedenle duruyor: <code>requires PHP (version &gt;= 8.0.0, version &lt;= 8.5.99)</code>. 8.6 desteği 3.6.0alpha1 adlı ön sürümle geliyor. Sonraki değişiklikler <a href="https://xdebug.org/docs/compat">Xdebug'ın kendi tablosunda</a> görünür.</p>
+
+<h2>PHP sürümünü değiştirince Apache'de 503, Nginx'te 502 hatası</h2>
+<p>Bu hatalar, sitenin ayarındaki portu kimse dinlemediğinde çıkar. Ya o PHP-FPM durmuştur ya da <code>www.conf</code> dosyasında başka bir port yazıyordur. Yalnızca PHP sayfaları açılmaz; HTML dosyaları ve öbür sürümlerle çalışan siteler etkilenmez. Portun numarası log dosyasında yazar:</p>
+<pre><code># Apache, 503 Service Unavailable, /opt/homebrew/var/log/httpd/error_log
+(61)Connection refused: AH00957: FCGI: attempt to connect to 127.0.0.1:9083 (127.0.0.1:9083) failed
+
+# Nginx, 502 Bad Gateway, /opt/homebrew/var/log/nginx/error.log
+kevent() reported that connect() failed (61: Connection refused) while connecting to upstream,
+… upstream: "fastcgi://127.0.0.1:9083"</code></pre>
+<p>Portu kimin dinlediğine bakın. Çıktı yoksa kimse dinlemiyordur:</p>
+<pre><code>lsof -nP -iTCP:9083 -sTCP:LISTEN</code></pre>
+<p>Sonra o sürümü <code>brew services restart php@8.3</code> ile başlatın. Bir sonraki istek çalışır. Apache'yi ya da Nginx'i yeniden başlatmanız gerekmez.</p>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p><a href="{{UP}}">BRAMPP</a> aynı Homebrew paketlerini ve aynı yöntemi kullanıyor. Portlar sürüm numarasına uyuyor: PHP 8.2 için 9082, PHP 8.6 için 9086. BRAMPP bir sürümü başlatmadan önce portunu <code>www.conf</code> dosyasına yazıyor. PHP sürümünü her sitenin kendi ayarlarında seçiyorsunuz; BRAMPP o sürümün PHP-FPM'i kapalıysa başlatıyor, sanal sunucuyu yeniden yazıyor, ayarı denetliyor ve web sunucusunu yeniden yüklüyor. Kendi yükleme, bellek ya da süre sınırı olan site ayrı bir PHP-FPM havuzunda, yani ayrı bir PHP süreç grubunda çalışıyor; öbür siteler <code>php.ini</code>'deki değerleri kullanmayı sürdürüyor. localhost ve phpMyAdmin 8.5 ile, 8.5 kurulu değilse kurulu olanların en yenisiyle çalışıyor.</p>
+<a class="backlink" href="{{UP}}guides/">← Bütün rehberler</a>

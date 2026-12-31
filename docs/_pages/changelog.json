@@ -1,8 +1,15 @@
-{"published": "2026-08-10",
+{
+ "published": "2026-08-10",
+ "modified": "2026-12-31",
  "path": "changelog",
  "nav": "changelog/",
  "type": "WebPage",
- "en": {"title": "Changelog — what changed in each BRAMPP release",
-        "desc": "Every BRAMPP release, what it added and what it fixed: local site sharing over Cloudflare tunnels, the MCP server and its tools, database backup and restore, and the bugs found along the way."},
- "tr": {"title": "Değişiklikler — her BRAMPP sürümünde ne değişti",
-        "desc": "Her BRAMPP sürümü, neyi eklediği ve neyi düzelttiği: Cloudflare tüneliyle yerel site paylaşımı, MCP sunucusu ve araçları, veritabanı yedekleme ve geri yükleme, yol boyunca bulunan hatalar."}}
+ "en": {
+  "title": "BRAMPP Changelog: What Changed in Each Release",
+  "desc": "Every BRAMPP release with what it added, changed and fixed: share time limits, PHP 8.6, large SQL uploads in phpMyAdmin, the MCP server and more."
+ },
+ "tr": {
+  "title": "BRAMPP değişiklik günlüğü: sürüm sürüm neler değişti",
+  "desc": "Her BRAMPP sürümünde eklenen, değişen ve düzeltilenler: paylaşımda süre sınırı, PHP 8.6, phpMyAdmin'de büyük SQL dosyaları, MCP sunucusu ve ötesi."
+ }
+}

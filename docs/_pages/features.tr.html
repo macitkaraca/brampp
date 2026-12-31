@@ -1,52 +1,68 @@
 <div class="pagehead">
   <p class="crumb"><a href="{{UP}}">BRAMPP</a> → Özellikler</p>
   <span class="eyebrow">Özellikler</span>
-  <h1>BRAMPP neleri yönetiyor</h1>
-  <p class="lede">Yerel geliştirme ortamı, her biri on dakika süren ve hiç kısalmayan bir düzine küçük işten ibarettir. Bu sayfa, BRAMPP'ın devraldığı işlerin tam listesi — ve önemli olduğu yerde, nasıl devraldığı.</p>
+  <h1>BRAMPP Mac'inizde neleri yönetir</h1>
+  <p class="lede">BRAMPP; Apache, Nginx, PHP (8.2-8.6), MariaDB, PostgreSQL ve Redis'i Homebrew üzerinden kuran, başlatan ve güncelleyen ücretsiz bir Mac uygulamasıdır. HTTPS'li yerel alan adları oluşturur, her siteye kendi PHP sürümünü verir, Node.js, Python ve ASP.NET Core uygulamalarını çalıştırır, veritabanlarını yedekler ve sitenizi geçici bir Cloudflare adresiyle paylaşır.</p>
 </div>
+
+<nav class="wrap" aria-label="Bu sayfada"><p class="ver"><a href="#services">Servisler</a><a href="#domains">Alan adları</a><a href="#https">HTTPS</a><a href="#databases">Veritabanları</a><a href="#sharing">Paylaşım</a><a href="#whats-new">2.10 ile gelenler</a><a href="#tooling">Öbür araçlar</a></p></nav>
 
 <section id="services">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Servisler</span>
-      <h2>Başlat, durdur, durumu gerçekten bil</h2>
-      <p class="lede">Bütün ortam tek listede, canlı durumuyla. En çok uğraştıran kısım servisleri başlatmak değildi; durumları hakkında doğruyu söylemekti.</p>
+      <h2>Homebrew'dan sunucular, veritabanları ve diller</h2>
     </div>
+    <p class="para">BRAMPP'in içinde sunucu yoktur. Homebrew'dakileri kurar ve çalıştırır; hepsi Apple Silicon için derlenmiştir. Böylece siteleriniz ve Terminal aynı paketlerle çalışır. Servisleri Servisler sekmesinden kurar, başlatır ve durdurursunuz.</p>
     <div class="tscroll">
       <table class="cmp">
-        <thead><tr><th scope="col">Servis</th><th scope="col">Sürüm</th><th scope="col">BRAMPP ne yapıyor</th></tr></thead>
+        <thead><tr><th scope="col">Servis</th><th scope="col">Sürümler</th><th scope="col">Varsayılan portlar</th><th scope="col">Ne işe yarar</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Apache <code>httpd</code></th><td>Homebrew güncel</td><td>Portlar, sanal sunucular, modüller, alan adı başına belge kökü, kesintisiz yeniden yükleme</td></tr>
-          <tr><th scope="row">Nginx</th><td>Homebrew güncel</td><td>Server blokları, alan adı başına SSL, uygulama sunucularına ters vekil</td></tr>
-          <tr><th scope="row">PHP-FPM</th><td>8.2 – 8.6, yan yana</td><td>Her sürüm için ayrı havuz; bir alan adı kendi sürümünü seçer, diğerleri etkilenmez</td></tr>
-          <tr><th scope="row">MariaDB / MySQL</th><td>Homebrew güncel</td><td>Başlat/durdur, root erişimi, <code>my.cnf</code> düzenleme, yedek alma ve geri yükleme</td></tr>
-          <tr><th scope="row">PostgreSQL</th><td>Birden çok ana sürüm</td><td>Çalışan örnek tahmin edilmez, tespit edilir — yanlış port sürprizi yok</td></tr>
-          <tr><th scope="row">Redis</th><td>Homebrew güncel</td><td>Başlat/durdur, <code>redis.conf</code> ve uygulamanın içine gömülü canlı istatistik paneli</td></tr>
+          <tr><th scope="row">Apache</th><td>Homebrew'daki son sürüm</td><td>80 ve 443</td><td>PHP siteleri ve statik siteler için web sunucusu; uygulamaların önünde de çalışır</td></tr>
+          <tr><th scope="row">Nginx</th><td>Homebrew'daki son sürüm</td><td>8080 ve 8443</td><td>İkinci web sunucusu; Apache ile aynı anda çalışır</td></tr>
+          <tr><th scope="row">PHP-FPM</th><td>8.2, 8.3, 8.4, 8.5, 8.6</td><td>9082-9086</td><td>Bütün sürümler yan yana çalışır; her site sizin seçtiğinizi kullanır</td></tr>
+          <tr><th scope="row">MariaDB</th><td>Homebrew'daki son sürüm</td><td>3306</td><td>Veritabanı; uygulamanızın MySQL sürücüsü onunla çalışır</td></tr>
+          <tr><th scope="row">PostgreSQL</th><td>16, 17, 18</td><td>5434, 5433, 5432</td><td>Veritabanı; her sürümün kendi portu vardır</td></tr>
+          <tr><th scope="row">Redis</th><td>Homebrew'daki son sürüm</td><td>6379</td><td>Önbellek ve veri deposu; değerleri uygulamada canlı görünür</td></tr>
+          <tr><th scope="row">Memcached</th><td>Homebrew'daki son sürüm</td><td>11211</td><td>Önbellek</td></tr>
+          <tr><th scope="row">Mailpit</th><td>Homebrew'daki son sürüm</td><td>Posta için 1025, tarayıcı için 8025</td><td>Uygulamalarınızın gönderdiği postayı yakalar</td></tr>
+          <tr><th scope="row">Node.js</th><td>22</td><td>3001-3099, uygulama başına bir port</td><td>Node.js uygulamaları</td></tr>
+          <tr><th scope="row">Python</th><td>3.10-3.14</td><td>8001-8099, uygulama başına bir port</td><td>FastAPI, Django ve Flask uygulamaları</td></tr>
+          <tr><th scope="row">.NET</th><td>8, 9, 10</td><td>5001-5099, uygulama başına bir port</td><td>ASP.NET Core uygulamaları</td></tr>
         </tbody>
       </table>
     </div>
-    <h3 class="sub-h">Güvenebileceğiniz durum bilgisi</h3>
-    <p class="para">Her durum satırı launchd kaydına ve servisin portunun yanıt verip vermediğine bakar. Apache ve Nginx portlarını hangi sürecin tuttuğunu <b>Servisler → Teşhis</b> gösterir. 80 numaralı portu başka bir programınız işgal ettiğinde bu önemlidir: port yanıt verir ama yanıt veren sizin siteleriniz değildir. Yönetici yetkisiyle çalışan süreçler, örneğin macOS'un kendi Apache'si, orada görünmez; onlar için Terminal'de <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code> çalıştırın.</p>
-    <p class="para">Durdurma da aynı özenle yapılır: BRAMPP sinyal göndermeden önce portun sahibini doğrular, yani yalnızca sizinkine benzeyen bir süreci asla öldürmez. Bir servis kendiliğinden çökerse, bunu başarısız bir istekten değil bildirimden öğrenirsiniz.</p>
-    <div class="callout"><p><b>Bağımlılıklar sizin yerinize çözülür.</b> Node, Python veya .NET tabanlı bir alan adını başlatmak, önündeki web sunucusunu da başlatır — o sunucu Nginx ise ve alan adının bir Apache eşlikçisi varsa o da başlatılır. Kurulu olmayan servisler sessizce başarısız olmak yerine "kurulu değil" diye bildirilir.</p></div>
+    <p class="para">PHP 8.1 ve Node.js 20 gibi Homebrew'un artık kurmadığı sürümleri, zaten kuruluysa kullanmaya devam edersiniz.</p>
+
+    <h3 class="sub-h">Durum, hatalar ve başlatma sırası</h3>
+    <ul class="bullets">
+      <li><b>Durum sistemden okunur.</b> BRAMPP macOS'e (launchd) sorar ve portun yanıt verip vermediğine bakar. Terminal'de yaptığınız değişiklik uygulamada da görünür.</li>
+      <li><b>Bir servis başlamazsa nedeni pencerede yazar.</b> Portu başka bir program tutuyorsa ve program sizin kullanıcı hesabınızla çalışıyorsa adı da yazar. Tümünü Başlat'ta nedenler konsolda yazar.</li>
+      <li><b>Apache ve Nginx, her başlatma ve yeniden başlatmadan önce denetlenir.</b> Ayarda hata varsa çalışan sunucuya dokunulmaz; pencerede dosya ve satır yazar.</li>
+      <li><b>Bağımlılıklar önce başlar.</b> Bir uygulamayı başlattığınızda önce web sunucusu, ardından o uygulama için seçtiğiniz veritabanı ve önbellekler başlar.</li>
+      <li><b>Servisler → Teşhis</b> portları, ayar dosyalarını, sertifikalarınıza duyulan güveni ve <code>/etc/hosts</code> dosyasını birlikte denetler. Her sorunun çözüm adımını yazar, kendisi hiçbir şeyi değiştirmez.</li>
+      <li><b>Servisler o oturum için çalışır.</b> BRAMPP onları <code>brew services run</code> ile başlatır, bu yüzden bir sonraki oturumda kendiliğinden açılmazlar. BRAMPP'ten çıkınca dururlar. Ayarlardan, servislerin BRAMPP ile birlikte başlamasını ya da siz çıktıktan sonra da çalışmasını seçebilirsiniz. Pencereyi kapatmak uygulamayı yalnızca gizler.</li>
+    </ul>
+
+    <h3 class="sub-h">Homebrew paketlerini güncelleme</h3>
+    <p class="para">Homebrew'da hangi servislerin yeni sürümü olduğunu görmek için Servisler sekmesinde <b>Sürümleri denetle</b>'ye basın. Güncellemeden önce bir pencere değişecek bütün paketleri ve yeniden başlayacak servisleri listeler; siz onaylamadan hiçbir şey değişmez. Paketler arasında MariaDB varsa önce veritabanları yedeklenir, güncellemeden sonra tabloları yeni sürüme uyarlanır. Güncellenen bir paketle ortak kütüphane kullandığı için açılamayacak başka bir paket varsa o da listeye eklenir.</p>
+    <p class="para">Ayarlar → Homebrew, Mac'inizde yeni sürümü olan bütün paketleri üç grupta gösterir: BRAMPP'in yönettikleri, bağımlılıklar ve diğer paketler.</p>
   </div>
 </section>
 
-<section class="band" id="domains">
+<section id="domains">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Alan adları</span>
-      <h2>Tek pencerede çalışan bir site</h2>
-      <p class="lede">Adını yazın, platformu seçin, bitti. Bu tek adımın arkasında BRAMPP sanal sunucuyu yazar, <code>/etc/hosts</code> kaydını ekler, site klasörünü oluşturur, başlangıç projesini üretir ve SSL sertifikasını hazırlar.</p>
+      <h2>Her tür proje için yerel alan adı</h2>
     </div>
+    <p class="para"><b>Yeni Alan Adı</b>'na basın, <code>projem.test</code> gibi bir ad yazın ve platformu seçin. BRAMPP site klasörünü <code>~/Sites</code> içinde oluşturur ya da sizin seçtiğiniz klasörü kullanır. Sertifikayı üretir, web sunucusunun ayarını yazar, <code>/etc/hosts</code> satırlarını ekler. Klasör boşsa içine örnek bir sayfa ya da küçük bir örnek uygulama koyar.</p>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🐘</span><h3>PHP</h3><p>PHP sürümünü <i>alan adı başına</i> seçin. Eski proje 8.2'de kalır, yenisi 8.6 ile çalışır, ikisi de diğerinden habersizdir.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🟩</span><h3>Node.js</h3><p>Express, Next.js ya da bir portu dinleyen herhangi bir şey. BRAMPP önüne ters vekil koyar ve süreci gözetir.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🐍</span><h3>Python</h3><p>FastAPI, Django ve Flask şablonları; her birinin kendi sanal ortamı, uygulama ilk başlatıldığında kurulur.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🟪</span><h3>ASP.NET Core</h3><p>Apache ya da Nginx arkasında Kestrel; vekil başlıkları doğru ayarlanır, uygulama gerçek şemayı ve konağı görür.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📄</span><h3>Statik &amp; SPA</h3><p>Düz statik siteler ya da history modunda geri düşüşlü tek sayfa uygulamalar — derin bağlantılar 404 yerine sayfayı açar.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔀</span><h3>Alan adı başına Apache ya da Nginx</h3><p>Genel bir ayar değil. Bir proje Apache'de, diğeri Nginx'te, ikisi aynı anda — <a href="{{UP}}guides/apache-nginx-together/">birlikte çalıştırma rehberine</a> bakın.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🎛️</span><h3>Yalnızca o siteye özel ayarlar</h3><p>HTTP/2, en büyük yükleme, PHP'nin belleği ve çalışma süresi, hata gösterimi, tarayıcı önbelleği ve klasör listeleme. Verdiğiniz değer yalnızca o siteyi etkiler; öbürleri <code>php.ini</code>'yi kullanmayı sürdürür. <code>.env</code> ve <code>.git</code> gibi gizli dosyalar tarayıcıdan açılmaz.</p></div>
+      <div class="card"><h3>PHP</h3><p>Her sitenin kendi PHP sürümü vardır. Eski proje 8.2'de kalırken yenisi 8.6'da çalışır. Yeni sitede 8.5 seçili gelir.</p></div>
+      <div class="card"><h3>Node.js</h3><p>Express, Next.js ya da bir portu dinleyen başka bir uygulama. BRAMPP, <code>node_modules</code> yoksa <code>npm install</code> çalıştırır, uygulamayı sizin komutunuzla başlatır ve önüne web sunucusunu koyar.</p></div>
+      <div class="card"><h3>Python</h3><p>FastAPI, Django ve Flask. BRAMPP ilk başlatmada sanal ortam oluşturur ve <code>requirements.txt</code> dosyasındaki paketleri kurar.</p></div>
+      <div class="card"><h3>ASP.NET Core</h3><p>Uygulama <code>dotnet run</code> ile, Apache ya da Nginx'in arkasında çalışır. Başlıklar ona asıl alan adını ve isteğin HTTPS ile geldiğini bildirir.</p></div>
+      <div class="card"><h3>Statik siteler ve tek sayfalık uygulamalar</h3><p>Düz HTML ya da React veya Vue ile yazılmış bir uygulama. SPA yönlendirme açıkken dosyası olmayan adresler <code>index.html</code> sayfasını açar.</p></div>
+      <div class="card"><h3>Apache ya da Nginx</h3><p>Web sunucusunu siteyi oluştururken seçersiniz, ikisi aynı anda çalışır. Nginx'teki site, Apache üzerinden portsuz adresle de açılır. <a href="{{UP}}guides/apache-nginx-together/">İkisi birlikte nasıl çalışır</a></p></div>
+      <div class="card"><h3>Siteye özel ayarlar</h3><p>HTTP/2, en büyük yükleme, bellek sınırı, çalışma süresi, hata gösterimi, tarayıcı önbelleği ve klasör listeleme. Verdiğiniz değer yalnızca o siteyi etkiler. <code>.env</code> ve <code>.git</code> gibi gizli dosyalar tarayıcıda açılmaz.</p></div>
     </div>
   </div>
 </section>
@@ -54,74 +70,88 @@
 <section id="https">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">HTTPS</span>
-      <h2>Sarı uyarılar olmadan, yerelde asma kilit</h2>
-      <p class="lede">Kendinden imzalı sertifika, sunucuyu ne kadar dikkatli yapılandırırsanız yapılandırın reddedilir. BRAMPP diğer yolu seçer: yerel bir sertifika otoritesi.</p>
+      <h2>Mac'inizin güvendiği sertifikayla HTTPS</h2>
     </div>
-    <p class="para">Tek tıklama <code>mkcert</code>'i kurar, otoritesini oturum anahtar zincirinize güvenilir kök olarak ekler — macOS bunun için bir kez kendi hesabınızın parolasını sorar — ve oluşturduğunuz her alan adı için sertifika üretir. Yönetici parolası ise ayrıca, alan adı eklenip kaldırılırken <code>/etc/hosts</code> için sorulur. Tarayıcılar bu sertifikalara, halka açık bir sertifikaya güvendikleri gibi güvenir; çünkü onları imzalayan otorite makinenizde gerçekten güvenilirdir.</p>
-    <p class="para">Her alan adı ayrıca HTTP→HTTPS yönlendirmesi alır; böylece <code>http://projem.test</code> güvenli adrese düşer, sitenizin ikinci ve az farklı bir sürümünü sunmaz. Hikâyenin tamamı — macOS'ta <code>.local</code> uzantısının neden tuzak olduğu ve yerine ne kullanılacağı dâhil — <a href="{{UP}}guides/local-https/">yerel HTTPS rehberinde</a>.</p>
+    <p class="para">BRAMPP, mkcert ile Mac'inizde bir sertifika otoritesi oluşturur ve oturum açma anahtar zincirinize ekler. macOS bunun için hesabınızın parolasını bir kez sorar. Sonra her site, adı ve alt alan adları için bir sertifika alır; tarayıcı uyarı göstermez.</p>
+    <p class="para">Sitenin <code>http://</code> adresi <code>https://</code> adresine yönlenir; bunu site başına kapatabilirsiniz. Sertifikanın bitmesine 30 günden az kaldıysa BRAMPP, siteyi kaydettiğinizde ya da etkinleştirdiğinizde onu yeniler. Nasıl çalıştığını ve elle nasıl yapıldığını <a href="{{UP}}guides/local-https/">Mac'te localhost HTTPS</a> rehberi anlatır.</p>
   </div>
 </section>
 
-<section class="band" id="databases">
+<section id="databases">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Veritabanları</span>
-      <h2>Oluştur, yedekle, geri yükle — terminal olmadan</h2>
-      <p class="lede">Terminali istediğinizde ise BRAMPP sizin kullanacağınız araçların aynısını kullanır: <code>mysqldump</code>, <code>mysql</code>, <code>pg_dump</code>. Ürettiği dosyalar her yerde geri yüklenen sıradan yedeklerdir.</p>
+      <h2>Komut satırı olmadan veritabanı</h2>
     </div>
     <ul class="bullets">
-      <li><b>Oluşturma ve silme</b> — MariaDB/MySQL ve PostgreSQL üzerinde, ad doğrulaması sınırda yapılır.</li>
-      <li><b>Dışa aktarma</b> — <code>mysqldump --single-transaction --routines --triggers</code> ile: InnoDB tablolarını kilitlemeyen tutarlı bir anlık görüntü, saklı yordamlar ve tetikleyiciler korunur.</li>
-      <li><b>İçe aktarma</b> — bir <code>.sql</code> dosyasını hedef veritabanına uygular, yoksa önce oluşturur.</li>
-      <li><b>Yarım yedek asla bırakılmaz.</b> Dışa aktarma başarısız olursa eksik dosya silinir — bozuk bir yedek, yedeğin hiç olmamasından kötüdür; çünkü bunu ancak ihtiyacınız olduğunda fark edersiniz.</li>
-      <li><b>Web istemcileri</b> — phpMyAdmin ve Adminer isterseniz uygulama içinden kurulur. php.ini'ye dokunmadan 2 GB'a kadar SQL dosyası yüklersiniz. İkisi de yalnızca bu Mac'in tarayıcısına yanıt verir, bir site paylaşılırken bile.</li>
-      <li><b>Yapılandırma düzenleyicileri</b> — <code>my.cnf</code>, <code>postgresql.conf</code> ve <code>redis.conf</code> için; her kayıttan önce yedek yazılır.</li>
+      <li><b>Oluşturma ve silme.</b> MariaDB ve PostgreSQL veritabanlarını Veritabanı sekmesinden oluşturur ve silersiniz.</li>
+      <li><b><code>.sql</code> yedeği alma.</b> BRAMPP <code>mysqldump</code> ve <code>pg_dump</code> kullanır. MariaDB yedeğinde saklı yordamlar ve tetikleyiciler de bulunur. Yedek yarıda kalırsa eksik dosya silinir.</li>
+      <li><b><code>.sql</code> dosyasından geri yükleme.</b> Veritabanı yoksa BRAMPP onu oluşturur.</li>
+      <li><b>phpMyAdmin ve Adminer</b> uygulamadan kurulur. phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar SQL dosyası alır; bir saate kadar süren içe aktarma yarıda kesilmez. <code>php.ini</code> dosyanız aynı kalır. İkisi de yalnızca bu Mac'in tarayıcısında açılır, bir site paylaşılırken bile.</li>
+      <li><b>Ayar değiştirme.</b> MariaDB, PostgreSQL ve Redis ayarlarını uygulamadan değiştirirsiniz. MariaDB'nin değerleri ayrı bir dosyaya yazılır, <code>my.cnf</code> dosyanız aynı kalır. BRAMPP, <code>postgresql.conf</code> ve <code>redis.conf</code> dosyalarını değiştirmeden önce kopyalarını alır.</li>
+      <li><b>Redis'in canlı değerleri:</b> çalışma süresi, bağlı istemciler, bellek, komut sayısı, isabet oranı ve her veritabanındaki anahtar sayısı.</li>
     </ul>
-    <h3 class="sub-h">Redis, sayılarla</h3>
-    <p class="para">Redis sekmesi <code>INFO</code> çıktısını okur; çalışma süresini, bağlı istemcileri, zirveye göre kullanılan belleği, toplam komut sayısını, isabet oranını ve her veritabanındaki anahtar sayısını gösterir. Henüz hiç istek gelmediyse yanıltıcı bir "%0 isabet" yerine bunu açıkça söyler — 0 aramada 0 isabet, önbellek ıskası değil, verinin yokluğudur.</p>
+  </div>
+</section>
+
+<section id="sharing">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Siteyi ya da bir portu internete açma</h2>
+    </div>
+    <p class="para">BRAMPP yerel siteniz için <code>trycloudflare.com</code> altında geçici, herkese açık bir adres alır; siteyi müşterinize gösterebilir ya da telefonunuzda açabilirsiniz. Bunun için Cloudflare Quick Tunnel kullanır. Cloudflare hesabı gerekmez, yalnızca Servisler sekmesinden kuracağınız cloudflared paketi gerekir.</p>
+    <ul class="bullets">
+      <li><b>Adres ve karekod.</b> İkisi de pencerede görünür; adresin ne zaman hazır olduğu da orada yazar.</li>
+      <li><b>Kullanıcı adı ve parola.</b> Koyarsanız siteyi internetten açan herkes ikisini de girer. Yerel adreste sorulmaz.</li>
+      <li><b>Süre sınırı.</b> Paylaşım 1, 4, 8 ya da 24 saat sonra kendiliğinden kapanır veya siz durdurana kadar açık kalır. Bitmesine on dakika kala bildirim gelir. Süreyi paylaşım açıkken de değiştirebilirsiniz, adres aynı kalır.</li>
+      <li><b>Menü çubuğu simgesi.</b> Yanındaki yayın dalgaları bir şeyin paylaşıldığını gösterir. <b>Tüm paylaşımları durdur</b> hepsini birden kapatır.</li>
+      <li><b>Port paylaşma.</b> BRAMPP'te alan adı olmayan bir geliştirme sunucusu için Alan Adları sekmesinde <b>Port paylaş</b>'a basıp portunu yazın, örneğin 5173. Portta süre sınırı vardır, parola yoktur. MariaDB, PostgreSQL, Redis, Memcached ve MongoDB'nin varsayılan portları reddedilir.</li>
+      <li><b>Açmadan önce denetim.</b> Site devre dışıysa ya da web sunucusu veya uygulaması çalışmıyorsa BRAMPP onu paylaşmaz.</li>
+    </ul>
+    <p class="para">BRAMPP'ten çıkınca bütün paylaşımlar kapanır, BRAMPP çökse bile. Sonraki paylaşım yeni bir adres alır. Cloudflare bu tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez.</p>
   </div>
 </section>
 
 <section id="whats-new">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Son eklenenler</span>
-      <h2>Terminale dönmeniz gereken birkaç iş daha azaldı</h2>
-      <p class="lede">Bir geliştirme ortamı yöneticisinin işi, sizi terminale göndermemektir. Aşağıdakiler, BRAMPP'ın daha düne kadar yarısını yapıp gerisini size bıraktığı işlerdi.</p>
+      <h2>2.10 ile gelenler</h2>
     </div>
-    <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🌍</span><h3>Çalışan siteyi geçici bir adresle paylaşın</h3><p>Tek tıkla <code>https://…trycloudflare.com</code> adresi alırsınız — müşteriye göstermek ya da siteyi telefondan açmak için. Cloudflare hesabı gerekmez. Arkasında bir şey çalışmıyorsa <b>paylaşım reddedilir</b>: ziyaretçiye 502 gönderen bir bağlantı, hiç bağlantı vermemekten kötüdür. Alan adını silerseniz paylaşım da onunla birlikte kapanır.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">⤵️</span><h3>Güncelle ve yeniden başlat</h3><p>Kalıbı açıp sürüklemek yok. Yeni sürüm uygulama <i>çalışırken</i> yanına kopyalanır; çıkıştan sonra geriye iki yeniden adlandırma kalır, yani uygulamanın var olmadığı an milisaniyelerle ölçülür. Eski sürüm silinmez, <b>yana alınır</b> — yenisi açılıp ayakta kaldığında gider, açılmazsa geri konur. Homebrew servisleriniz çalışmaya devam eder ve <b>yönetici parolası hiçbir koşulda istenmez</b>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📦</span><h3>Homebrew paketleri, gürültüsü ayrılmış</h3><p><code>brew outdated</code> makinedeki her formülü sayar; tipik bir geliştiricide bu elli paket eder ve <code>httpd</code> ile <code>php</code>, <code>cocoapods</code> ile <code>jadx</code> arasında kaybolur. Kendi sekmesinde üçe ayrılır: BRAMPP'ın yönettikleri, onların bağımlılıkları, ve dokunmadığı geri kalanı. İstediğinizi buradan seçersiniz ya da Servisler sekmesinde <b>Sürümleri denetle</b>'ye basarsınız. Onay penceresi değişecek paketleri ve yeniden başlayacak servisleri sıralar; siz onaylamadan hiçbir şey güncellenmez. MariaDB önce yedeklenir, sonra tabloları yeni sürüme uyarlanır. Güncellenen çalışan servisler yeniden başlatılır, çünkü güncelleme program dosyasını değiştirir ama çalışan süreç eskisini kullanmaya devam eder. Güncelleme, aynı kütüphaneyi kullanan başka bir paketi açılamaz hâle getirecekse o paket de listeye girer.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🩺</span><h3>Ortam teşhisi</h3><p>Portlar, yapılandırma geçerliliği, sertifika güveni ve <code>/etc/hosts</code> tek ekranda. Apache ya da Nginx portunu başka bir programınız tutuyorsa adını ve PID'ini söyler. Sorunların yanında <b>ne yapacağınız</b>, yapılandırma uyarılarının yanında sunucunun kendi iletisi yazar; hosts satırı eksik olan etkin alan adları da listelenir. Teşhis hiçbir şeyi kendisi değiştirmez.</p></div>
-    </div>
+    <p class="para">2.10 sürümü 31 Aralık 2026'da çıktı. Başlıca değişiklikler:</p>
+    <ul class="bullets">
+      <li>Paylaşımlar seçtiğiniz sürenin sonunda kendiliğinden kapanır; menü çubuğu simgesi açık paylaşımı gösterir.</li>
+      <li>Ayarında hata olan Apache ya da Nginx yeniden başlatılmaz, siteleriniz açık kalır.</li>
+      <li>Bir servis başlatılamaz, durdurulamaz ya da yeniden başlatılamazsa nedeni pencerede yazar.</li>
+      <li>PHP 8.6, öbür sürümlerin yanında kullanılabilir.</li>
+      <li>phpMyAdmin 2 GB'a, Adminer 1 GB'a kadar SQL dosyası alır.</li>
+      <li><code>localhost</code>, phpMyAdmin ve Adminer PHP 8.5 ile çalışır.</li>
+    </ul>
+    <p class="para">Bu sürümde ve öncekilerde değişenlerin tamamı <a href="{{UP}}changelog/#v210">değişiklik günlüğündedir</a>.</p>
   </div>
 </section>
 
-<section class="band" id="tooling">
+<section id="tooling">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Araçlar</span>
-      <h2>Geri kalanı</h2>
+      <h2>Uygulamadaki öbür araçlar</h2>
     </div>
     <div class="grid">
-      <div class="card"><span class="ico" aria-hidden="true">🧩</span><h3>PHP eklenti yöneticisi</h3><p>Her PHP sürümü için 26 seçilmiş eklenti — 17'si PHP'nin içinde gelir, kalan 9'u PECL ile kurulur — xdebug, redis, imagick ve diğerleri tek tıkla açılıp kapanır. Ayrıca <code>php.ini</code> içinde gerçekten değiştirdiğiniz değerler için hızlı ayarlar.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧯</span><h3>Uygulama sunucusu gözetmeni</h3><p>Node, Python ve .NET uygulamaları bağımlılıksız bir gözetmen altında çalışır: çöktüğünde otomatik yeniden başlatma, birleşik günlükler ve sinyalden önce port sahipliğini denetleyen bir durdurma.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🧙</span><h3>Kurulum sihirbazı</h3><p>Apache portları, PHP-FPM, mkcert otoritesi, localhost SSL, MariaDB root erişimi ve phpMyAdmin — sırayla yapılandırılır, yalnızca onayladığınız kurulur, her adımın sonucu konsola yazılır. MariaDB root'unun parolası varsa sormadan kaldırılmaz.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📜</span><h3>Uygulama içinde günlükler</h3><p>Apache, PHP-FPM ve alan adı başına erişim/hata günlükleri; <code>/opt/homebrew/var/log</code> içinde arama yapmadan okunur.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🗃️</span><h3>Dürüst yedekler</h3><p>Tek tıkla alan adları, ayarlar, sanal sunucular, SSL sertifikaları ve php.ini dosyaları yedeklenir. Eksik yedekler tespit edilip işaretlenir — tammış gibi sessizce geri yüklenmez.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔔</span><h3>Menü çubuğu</h3><p>Ortamınız menü çubuğunda: servisleri başlatın ve durdurun, ana pencereyi açın, girişte başlatın, çökme bildirimleri alın. Bir site paylaşılırken simge bunu gösterir. Türkçe ve İngilizce, çalışırken değiştirilebilir.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🤖</span><h3>MCP sunucusu</h3><p>Alan bazlı izinlerin arkasında 25 araç sunan yerel bir Model Context Protocol uç noktası; öntanımlı olarak kapalı. Ayrıntılar <a href="{{UP}}mcp/">MCP sayfasında</a>.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">📡</span><h3>Siteyi geçici olarak paylaşın</h3><p>Tek tıkla Cloudflare Quick Tunnel açılır ve herkese açık bir <code>trycloudflare.com</code> adresi verilir — müşteriye göstermek ya da siteyi telefondan açmak için. Cloudflare hesabı gerekmez. İsterseniz ziyaretçiden sizin belirlediğiniz kullanıcı adı ve parola istenir. Adres ve karekodu hemen görünür, ne zaman açılmaya başladığı aynı pencerede yazar. Süre seçerseniz paylaşım kendiliğinden kapanır, on dakika kala haber verilir. BRAMPP kapanınca, çökse bile tüneller de kapanır.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">⏱️</span><h3>PHP profilleyici</h3><p>Xdebug'ın profil kipini <code>php.ini</code> elle düzenlenmeden yönetir, cachegrind çıktılarını tek klasörde toplar ve listeler. Varsayılan tetikleyici kipi — her isteği profillemek dakikalar içinde yüzlerce megabayt ve gözle görülür yavaşlama demek, bu yüzden yalnızca işaretlediğiniz istekler ölçülür.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🔄</span><h3>Sürüm denetimi</h3><p>BRAMPP yeni bir sürüm var mı diye GitHub'a sorar ve size söyler. Arkanızdan hiçbir şey kurmaz.</p></div>
-      <div class="card"><span class="ico" aria-hidden="true">🍏</span><h3>Baştan sona yerel arm64</h3><p>Uygulama macOS 14+ üzerinde yerel bir Apple Silicon ikilisidir; yönettiği her şey de öyle — <code>httpd</code>, <code>php-fpm</code>, <code>mariadbd</code> ve <code>redis-server</code> hepsi Homebrew'un arm64 paketlerinden gelir. Hiçbir katmanda Rosetta ya da öykünme yok.</p></div>
+      <div class="card"><h3>PHP eklentileri</h3><p>PHP Ext. sekmesi, kurulu her PHP sürümü için 26 eklenti listeler. Çoğu PHP'nin parçasıdır ve hep açıktır. Redis, Imagick, MongoDB ve Xdebug gibi öbürleri PECL ile kurulur, her sürümde ayrı açılıp kapanır. Eklenti bir PHP sürümünü desteklemiyorsa BRAMPP bunu yazar: Xdebug 8.6'yı henüz desteklemiyor.</p></div>
+      <div class="card"><h3>php.ini ayarları</h3><p>Her PHP sürümünün bellek sınırı, çalışma süresi, yükleme boyutu, hata gösterimi ve saat dilimi uygulamadaki alanlardan değişir.</p></div>
+      <div class="card"><h3>PHP profilleyici</h3><p>Bir PHP sayfasının hangi kısmının zaman aldığını gösterir. BRAMPP, Xdebug'ın profilleyicisini açar ve dosyalarını toplar; bunları qcachegrind ile açarsınız. Varsayılan olarak yalnızca <code>XDEBUG_TRIGGER</code> taşıyan istekler ölçülür, böylece site yavaşlamaz. Xdebug gerektirdiği için PHP 8.2-8.5 ile çalışır.</p></div>
+      <div class="card"><h3>Çöken uygulamayı yeniden başlatma</h3><p>Node.js, Python ya da .NET uygulaması çökerse BRAMPP onu yeniden başlatır, beşinci çöküşte bırakır. Uygulamanın çıktısı tek bir logda toplanır; log alan adının satırından açılır.</p></div>
+      <div class="card"><h3>Mailpit ile posta denemesi</h3><p>Uygulamanızın posta sunucusunu <code>127.0.0.1</code>, portunu 1025 yapın. Mailpit her iletiyi yakalar, siz tarayıcıda okursunuz. Hiçbir posta Mac'inizden çıkmaz.</p></div>
+      <div class="card"><h3>Loglar</h3><p>Loglar sekmesi Apache ve PHP-FPM loglarını canlı gösterir, içlerinde arama yapabilirsiniz. Bir sitenin erişim ve hata logları kendi satırından açılır.</p></div>
+      <div class="card"><h3>Kurulumunuzun yedeği</h3><p>Ayarlar → Gelişmiş bölümünde alan adı listesini, ayarları, sitelerinizin sunucu ayarlarını, sertifikaları ve <code>php.ini</code> dosyalarını yedeklersiniz. Veritabanları ve site klasörleri yedeğe girmez. Eksik kalan yedek, geri yükleme listesinde görünmez.</p></div>
+      <div class="card"><h3>Menü çubuğu</h3><p>Servisleri pencereyi açmadan başlatır, durdurur ve yeniden başlatırsınız. BRAMPP, Mac'inizde oturum açtığınızda kendiliğinden açılabilir.</p></div>
+      <div class="card"><h3>Yapay zekâ yardımcıları için MCP sunucusu</h3><p>Claude, Codex ve öbür MCP istemcileri 25 araçla site oluşturur, servis başlatır, log okur ve veritabanı sorgular. Beş alanın her birinin iznini siz verirsiniz. Sunucu kapalı gelir. <a href="{{UP}}mcp/">İstemci nasıl bağlanır</a></p></div>
+      <div class="card"><h3>BRAMPP'in güncellenmesi</h3><p>BRAMPP yeni bir sürüm çıktığında haber verir. Onaylarsanız dosyayı indirir, imzasını denetler, uygulamayı değiştirir ve yeniden açar. Servisleriniz çalışmayı sürdürür, yönetici parolası istenmez. <a href="{{UP}}install/#update">Güncelleme nasıl yapılır</a></p></div>
+      <div class="card"><h3>Kurulum Sihirbazı</h3><p>İlk açılışta onayladığınız paketleri kurar; Apache'yi, PHP'yi, sertifika otoritesini, MariaDB'yi ve phpMyAdmin'i ayarlar. <a href="{{UP}}install/#steps">Sihirbaz neler yapar</a></p></div>
+      <div class="card"><h3>Türkçe ve İngilizce</h3><p>Dili BRAMPP çalışırken ayarlardan değiştirebilirsiniz.</p></div>
     </div>
   </div>
 </section>
 
 <div class="nextprev">
-  <a href="{{UP}}install/"><small>Sırada</small><b>BRAMPP'ı kurun →</b></a>
-  <a href="{{UP}}compare/"><small>Ayrıca</small><b>Nerede duruyor? →</b></a>
+  <a href="{{UP}}install/"><small>Başlamak için</small><b>BRAMPP'i kurun</b></a>
+  <a href="{{UP}}compare/"><small>Karşılaştırmak için</small><b>Hazır paket, Homebrew ya da konteyner</b></a>
 </div>

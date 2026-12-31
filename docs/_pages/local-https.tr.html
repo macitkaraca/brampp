@@ -1,83 +1,86 @@
-<h1>macOS'ta yerel HTTPS ve asma kilidin göründüğünden zor olmasının sebebi</h1>
-<p class="lede">Modern tarayıcı API'leri düz HTTP üzerinde çalışmayı reddediyor. Yani yerel siteniz sertifika istiyor — ama tek başına sertifika yetmiyor ve sebebi çoğu rehberin atladığı kısımda.</p>
-<p class="meta">macOS geliştiricileri için pratik rehber · mkcert, sistem güven deposu, <code>.local</code> ile <code>.test</code> farkı ve Apache/Nginx ayrımı</p>
+<h1>Mac'te localhost ve .test adreslerinde HTTPS</h1>
+<p class="lede">Mac'te localhost'a ya da bir <code>.test</code> adresine HTTPS eklemek için mkcert ile yerel bir sertifika otoritesi oluşturun ve Mac'in ona güvenmesini sağlayın. <code>mkcert -install</code> komutunu bir kez, <code>mkcert projem.test</code> komutunu her site için çalıştırın; Apache'ye ya da Nginx'e oluşan iki dosyayı gösterin. Sertifika macOS'in güvendiği bir otoriteden geldiği için tarayıcı uyarı vermez.</p>
 
-<h2>Yerelde neden birdenbire HTTPS gerekiyor</h2>
-<p>Service worker'lar, Clipboard API, <code>getUserMedia</code>, Web Crypto'nun <code>subtle</code> arayüzü, pratikte HTTP/2 — hepsi tarayıcıların <strong>güvenli bağlam</strong> dediği koşulun arkasında. <code>http://localhost</code> özel bir istisnayla güvenli sayılıyor. <code>http://projem.test</code> sayılmıyor.</p>
-<p><code>localhost</code>'tan çıkıp gerçek bir ana makine adına geçtiğiniz anda — ki birden fazla projeniz olduğunda, alt alan adı gerektiğinde ya da çerezlerin üretimdeki gibi kapsanmasını istediğinizde bu kaçınılmaz — gerçek bir sertifikaya ihtiyacınız var.</p>
+<h2>mkcert ile sertifika oluşturun</h2>
+<p>İlk iki komut Mac başına bir kez, son ikisi site başına bir kez çalışır. <code>mkcert</code> komutunu sertifikaları saklayacağınız klasörde çalıştırın.</p>
+<pre><code>brew install mkcert
+mkcert -install
+mkcert projem.test "*.projem.test"
+printf '127.0.0.1\tprojem.test\n::1\tprojem.test\n' | sudo tee -a /etc/hosts</code></pre>
+<p><code>mkcert -install</code> otoriteyi oluşturur. Otoriteyi Sistem anahtar zincirine eklediği için yönetici parolanızı sorar. Üçüncü komut <code>projem.test+1.pem</code> sertifikasını ve <code>projem.test+1-key.pem</code> anahtarını yazar; <code>+1</code>, bir ek ad daha olduğunu gösterir.</p>
+<p>Son komut adı kendi Mac'inize yönlendirir. İki satır da gerekir. macOS bir adın IPv4 ve IPv6 adresini birlikte sorar. Yalnızca ilk satır varsa ikinci soru ağa çıkar ve sayfayı saniyelerce geciktirebilir.</p>
+<p><code>localhost</code> için <code>mkcert localhost 127.0.0.1 ::1</code> komutunu çalıştırın. Bu komut <code>localhost+2.pem</code> ve <code>localhost+2-key.pem</code> dosyalarını yazar. <code>localhost</code> zaten içinde olduğu için <code>/etc/hosts</code> dosyasını değiştirmeniz gerekmez.</p>
 
-<h2>Kendi imzalı sertifika çözüm değil</h2>
-<p>Akla ilk gelen <code>openssl req -x509</code>. Sertifikayı üretir, sunucu kabul eder, tarayıcı yine de reddeder.</p>
-<p>Sebebi şu: tarayıcılar sertifikayı kendi başına değerlendirmez, bir <strong>güven zinciri</strong> yürür. Bu sertifikayı şu otorite imzalamış, onu bir başkası imzalamış, ta ki işletim sisteminin zaten güvendiği bir köke ulaşana kadar. Kendi imzalı sertifika kendi köküdür ve ona kimse güvenmez.</p>
-<p>Uyarıyı tıklayıp geçebilirsiniz. Bunu alışkanlık hâline getirmemelisiniz — üstelik service worker'lar yine kaydolmayı reddeder, çünkü tıklayıp geçmek geçerli bir zincirle aynı şey değildir.</p>
+<h2>Sertifikayı Apache'ye ya da Nginx'e gösterin</h2>
+<p>İki sunucu da sertifikayı ve anahtarını iki ayrı dosyadan okur. Apache'de bir site şöyle yazılır; Homebrew ile yeri <code>/opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code> dosyasıdır:</p>
+<pre><code>&lt;VirtualHost *:443&gt;
+    ServerName projem.test
+    DocumentRoot "/Users/siz/Sites/projem.test"
+    SSLEngine on
+    SSLCertificateFile    "/yol/projem.test+1.pem"
+    SSLCertificateKeyFile "/yol/projem.test+1-key.pem"
+    &lt;Directory "/Users/siz/Sites/projem.test"&gt;
+        Require all granted
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<p>Homebrew'un Apache'si yalnızca 8080 portunu dinler, SSL modülü de kapalıdır. <code>/opt/homebrew/etc/httpd/httpd.conf</code> dosyasına <code>Listen 443</code> satırını ekleyin. <code>LoadModule ssl_module</code> satırının ve <code>httpd-vhosts.conf</code> dosyasını çağıran <code>Include</code> satırının başındaki <code>#</code> işaretini kaldırın.</p>
+<p>Aynı site Nginx'te <code>/opt/homebrew/etc/nginx/servers</code> klasöründe ayrı bir dosyadır:</p>
+<pre><code>server {
+    listen 8443 ssl;
+    server_name projem.test;
+    root /Users/siz/Sites/projem.test;
+    ssl_certificate     /yol/projem.test+1.pem;
+    ssl_certificate_key /yol/projem.test+1-key.pem;
+}</code></pre>
+<p>Adresi <code>https://projem.test:8443</code> olur. Portları ve yeni ayarın nasıl yükleneceğini <a href="{{UP}}guides/apache-nginx-together/">Apache ve Nginx'i birlikte çalıştırma</a> rehberi anlatır.</p>
+<h3>Vite ve Next.js</h3>
+<p>Geliştirme sunucuları da aynı iki dosyayı kullanır. Dosyalar Vite ayarında <code>server.https</code> altına <code>key</code> ve <code>cert</code> olarak yazılır, Next.js'e komut satırından verilir:</p>
+<pre><code>npx next dev --experimental-https --experimental-https-key ./localhost+2-key.pem --experimental-https-cert ./localhost+2.pem</code></pre>
+<p>Yalnızca <code>--experimental-https</code> yazarsanız Next.js, mkcert ile kendisi bir sertifika oluşturur.</p>
 
-<h2>İşe yarayan yol: kendi sertifika otoriteniz</h2>
-<p>Çözüm, kendi makineniz için sertifika otoritesi olmak. Bir kök sertifika üretirsiniz, macOS'a ona güvenmesini söylersiniz, sonra o kökten istediğiniz kadar site sertifikası çıkarırsınız. Her biri sistemin zaten kabul ettiği bir köke bağlandığı için tarayıcılar susar.</p>
-<p><a href="https://github.com/FiloSottile/mkcert">mkcert</a> tam olarak bunu yapar, fazlasını değil. Kökü tek bir yerde durur:</p>
+<h2>Kendinden imzalı sertifika neden yetmez</h2>
+<p>Tarayıcı bir sertifikayı ancak güvendiği bir otoriteye ulaşıyorsa kabul eder. <code>openssl req -x509</code> ile üretilen sertifika kendi anahtarıyla imzalanmıştır. Arkasında güvenilen bir otorite olmadığı için tarayıcı uyarı sayfası gösterir.</p>
+<p><a href="https://github.com/FiloSottile/mkcert">mkcert</a> size kendi otoritenizi verir. Otoriteyi, tarayıcıların güvenilen otoriteleri aradığı macOS anahtar zincirine ekler ve her sitenin sertifikasını onunla imzalar. Otorite on yıl, her sertifika iki yıl üç ay geçerlidir. Otoritenin dosyalarının nerede olduğunu şu komut yazar:</p>
 <pre><code>$ mkcert -CAROOT
-/Users/siz/Library/Application Support/mkcert
+/Users/siz/Library/Application Support/mkcert</code></pre>
+<div class="callout"><p><b>O klasördeki <code>rootCA-key.pem</code> dosyasını gizli tutun.</b> Bu dosyayı ele geçiren biri istediği site için sertifika üretebilir, Mac'iniz de ona güvenir. Dosyayı başka bir bilgisayara kopyalamayın, bir depoya koymayın.</p></div>
 
-$ ls "$(mkcert -CAROOT)"
-rootCA-key.pem    rootCA.pem</code></pre>
-<p><code>rootCA.pem</code> sistem güven deposuna kurulan açık sertifika. <code>rootCA-key.pem</code> ise site sertifikalarınızı imzalayan özel anahtar.</p>
+<h2>Kendi Mac'inizde HTTPS ne zaman gerekir</h2>
+<p>Tarayıcılar bazı işlevleri yalnızca güvenli saydıkları sayfalarda sunar. Service worker'lar, Clipboard API, kamera ve mikrofon erişimi, geçiş anahtarları (WebAuthn) ve Web Crypto bunların arasındadır. <code>http://localhost</code> sertifika olmadan da güvenli sayılır. <code>http://projem.test</code> sayılmaz; kendi adı olan bir sitede bu işlevler için HTTPS gerekir.</p>
+<p>Tarayıcılar HTTP/2'yi de yalnızca HTTPS üzerinden kullanır.</p>
 
-<div class="callout"><p><b>O özel anahtara parola gibi davranın.</b> <code>rootCA-key.pem</code> elinde olan biri istediği ana makine adı için — <code>google.com</code> dahil — sertifika üretebilir ve Mac'iniz buna itirazsız güvenir. Bu dosya makinenizden çıkmaz, depoya girmez, "zaman kazanmak için" ikinci bir bilgisayara kopyalanmaz.</p></div>
+<h2>Yeni projelerde .test kullanın</h2>
+<p><code>.test</code> uzantısı <a href="https://www.rfc-editor.org/rfc/rfc6761">RFC 6761</a> ile deneme işlerine ayrılmıştır, hiçbir zaman gerçek bir siteye ait olmaz. <code>.local</code> uzantısı ise <a href="https://www.rfc-editor.org/rfc/rfc6762">RFC 6762</a> ile Multicast DNS'e ayrılmıştır; Mac'ler ağdaki yazıcıları ve öbür aygıtları onunla bulur.</p>
+<p><code>/etc/hosts</code> dosyasındaki bir <code>.local</code> adı Mac'te çalışır, ama dosyanın yanıtlayamadığı soru ağa çıkar. <code>::1</code> satırı yoksa macOS, sayfa yüklenmeye başlamadan önce beş saniye bekler. İki satır da varsa mevcut projeniz <code>.local</code> adını koruyabilir.</p>
 
-<h2>macOS neden bir kez parola soruyor</h2>
-<p>Kökü kurmak <strong>Sistem anahtar zincirine</strong> yazar, oturum anahtar zincirinize değil. Orası ayrıcalıklı bir depo, bu yüzden macOS yönetici parolasını tam olarak bir kez ister: CA ilk kurulduğunda. Sonrasında üretilen her sertifika yerelde imzalanır ve hiçbir istem çıkmaz.</p>
-<p>Size sürekli parola soruluyorsa, bir şey CA'yı her çalıştırmada yeniden kuruyor demektir — bu araçtaki bir hatadır, olağan davranış değil.</p>
-
-<h2><code>.local</code> tuzağı</h2>
-<p>Rehberlerin çoğu <code>projem.local</code> kullanmanızı söyler. macOS'ta genelde çalışır. Aynı zamanda altında standart sorunu olan tek seçenektir.</p>
-<p><a href="https://www.rfc-editor.org/rfc/rfc6762">RFC 6762</a>, <code>.local</code> uzantısını Multicast DNS'e ayırır — yani ağınızdaki yazıcıları ve AirPlay hedeflerini bulan Bonjour'a. macOS'ta <code>/etc/hosts</code> kaydı öncelik aldığı için çözülür:</p>
-<pre><code>$ ping -c1 projem.local
-PING projem.local (127.0.0.1): 56 data bytes</code></pre>
-<p>Ama başkasına ait bir ad alanını ödünç alıyorsunuz. Başka işletim sistemlerinde, konteyner içinde ya da mDNS'i yakalayan VPN'lerde aynı ad yavaş çözülebilir veya hiç çözülmez.</p>
-<p><a href="https://www.rfc-editor.org/rfc/rfc6761">RFC 6761</a> ise <code>.test</code> uzantısını tam bu iş için ayırır: internette asla tahsis edilmeyeceği garanti edilen, test amaçlı adlar. İkinci bir anlamı yok, onu dinleyen bir multicast yanıtlayıcı yok ve ileride satın alacağınız gerçek bir alan adıyla çakışma ihtimali yok.</p>
-<div class="callout"><p><b>Yeni projelerde <code>.test</code> tercih edin.</b> <code>projem.test</code> macOS'ta birebir aynı davranır, diğer her yerde belirsizliği ortadan kaldırır. Mevcut bir proje <code>.local</code>'a bağlıysa taşımak için acele etmeyin — sadece yeni işe oradan başlamamak için bir sebep var.</p></div>
-
-<h2>Hizalanması gereken üç parça</h2>
-<p>Çalışan bir yerel HTTPS kurulumu tek şey değil, üç şeydir; ve herhangi birindeki arıza tarayıcıda aynı görünür:</p>
+<h2>Tarayıcı hataları ne anlama gelir</h2>
+<p>Dört parça birbirini tutmalıdır. Son sütunda, biri yanlış olduğunda Chrome'un gösterdiği kod yazar.</p>
 <table>
-<thead><tr><th>Parça</th><th>Ne yapar</th><th>Bozulunca</th></tr></thead>
+<thead><tr><th scope="col">Parça</th><th scope="col">Ne yapar</th><th scope="col">Yanlışsa ne görürsünüz</th></tr></thead>
 <tbody>
-<tr><td><code>/etc/hosts</code></td><td>Adı 127.0.0.1'e yönlendirir</td><td>Tarayıcı siteye hiç ulaşamaz</td></tr>
-<tr><td>Sertifika</td><td>Sunucunun o ad olduğunu kanıtlar</td><td>Uyarı sayfası veya <code>ERR_CERT_COMMON_NAME_INVALID</code></td></tr>
-<tr><td>Sanal sunucu</td><td>443'te hangi dosyaların sunulacağını söyler</td><td>Yanlış site ya da varsayılan sayfa</td></tr>
+<tr><th scope="row"><code>/etc/hosts</code></th><td>Adı Mac'inize yönlendirir</td><td><code>DNS_PROBE_FINISHED_NXDOMAIN</code></td></tr>
+<tr><th scope="row">Otorite</th><td>Mac'in sertifikaya güvenmesini sağlar</td><td><code>ERR_CERT_AUTHORITY_INVALID</code></td></tr>
+<tr><th scope="row">Sertifikadaki ad</th><td>Sertifikanın bu siteye ait olduğunu gösterir</td><td><code>ERR_CERT_COMMON_NAME_INVALID</code></td></tr>
+<tr><th scope="row">Sanal sunucu</th><td>Sunucuya bu adın hangi siteye ait olduğunu söyler</td><td>Başka bir site ya da sunucunun varsayılan sayfası</td></tr>
 </tbody>
 </table>
-<p>Sertifika ana makine adını birebir taşımalı. <code>projem.test</code> için üretilmiş sertifika <code>api.projem.test</code>'i kapsamaz — onu ek ad olarak listelemeniz ya da joker karakter kullanmanız gerekir.</p>
+<p>Ad birebir aynı olmalıdır. <code>projem.test</code> sertifikası <code>api.projem.test</code> adresini kapsamaz; yukarıdaki komutta verilen ikinci ad, <code>*.projem.test</code>, kapsar. Yıldız yalnızca bir düzeyi kapsar, <code>a.b.projem.test</code> için ayrı bir ad gerekir.</p>
 
-<h2>Apache ve Nginx port konusunda anlaşamaz</h2>
-<p>443 portunu aynı anda tek süreç tutabilir. İkisini birden çalıştırıyorsanız — ki bunun iyi sebepleri var, örneğin WordPress'i Apache'de tutup Next.js uygulamasını Nginx'in arkasına almak — birinin taşınması gerekir.</p>
-<p>Alışılmış bölüşüm Apache 80/443, Nginx 8080/8443. Çalışır, ama Nginx siteleri adreslerinde port taşır: <code>https://uygulamam.test:8443</code>. Sertifikalar portu umursamadığı için aynı sertifika ikisini de kapsar.</p>
-<p>Yapılandırmada akılda tutulacak bir fark var: Apache sertifika ve anahtarı iki ayrı direktif olarak ister, Nginx ise sertifika dosyasının zinciri zaten içermesini bekler.</p>
-<pre><code># Apache
-SSLCertificateFile      /yol/uygulamam.test.pem
-SSLCertificateKeyFile   /yol/uygulamam.test-key.pem
+<h2>Sık görülen sorunlar</h2>
+<h3>mkcert -install çalıştı, tarayıcı yine uyarı veriyor</h3>
+<p>Tarayıcıdan tamamen çıkıp yeniden açın. Firefox, 120 sürümünden beri macOS anahtar zincirindeki otoriteleri kullanır. Daha eski bir Firefox için <code>brew install nss</code> komutunu, ardından yeniden <code>mkcert -install</code> komutunu çalıştırın.</p>
+<h3>Safari, openssl ile üretilen sertifikayı reddediyor</h3>
+<p>macOS, <a href="https://support.apple.com/tr-tr/103769">825 günden uzun süre geçerli</a> sunucu sertifikalarını, kendi otoritenizden gelseler bile reddeder. Bu yüzden <code>-days 3650</code> ile üretilen sertifika çalışmaz. mkcert'in ürettikleri bu sınırın hemen altında kalır. Herkese açık siteler için geçerli olan daha kısa sınırlar burada uygulanmaz: <a href="https://support.apple.com/tr-tr/102028">Apple</a> ve <a href="https://chromium.googlesource.com/chromium/src/+/main/net/docs/certificate_lifetimes.md">Chrome</a>, sizin eklediğiniz otoriteleri bunun dışında tutar.</p>
+<h3>Service worker kaydolmuyor</h3>
+<p>Sayfa da worker'ın betiği de HTTPS ile ve sertifika uyarısı olmadan gelmelidir. HTTPS ile açılan bir sayfada tarayıcı, <code>http://</code> adresli betikleri engeller.</p>
+<h3>Node.js "unable to verify the first certificate" yazıyor</h3>
+<p>Tarayıcılar anahtar zincirini kullanır, Node.js ise varsayılan olarak kullanmaz. Node.js programınız kendi HTTPS sitenize istek gönderiyorsa programı başlatmadan önce şu değişkeni tanımlayın:</p>
+<pre><code>export NODE_EXTRA_CA_CERTS="$(mkcert -CAROOT)/rootCA.pem"</code></pre>
+<h3>Site telefonumda açılmıyor</h3>
+<p>Telefon ne <code>/etc/hosts</code> dosyanızdaki adı ne de otoritenizi tanır. Çalışan iki yolu <a href="{{UP}}guides/local-site-on-phone/">Localhost'a telefondan bağlanma</a> rehberi anlatır.</p>
 
-# Nginx
-ssl_certificate         /yol/uygulamam.test.pem;
-ssl_certificate_key     /yol/uygulamam.test-key.pem;</code></pre>
-
-<h2>Hataları okumak</h2>
-<h3>CA kurulduğu hâlde tarayıcı hâlâ uyarıyor</h3>
-<p>Neredeyse her zaman kendi güven deposunu tutan bir tarayıcı ya da eski sertifikayı önbelleğe almış bir oturum. Firefox varsayılan olarak kendi deposunu kullanır — mkcert oraya da kurabilir, ama yalnızca CA kurulurken Firefox yüklüyse. Kurulum yanlış demeden önce tarayıcıyı yeniden başlatın.</p>
-<h3>Safari'de çalışıyor, Chrome'da çalışmıyor</h3>
-<p>Chrome sertifika ömrü konusunda daha katı. 398 günden uzun süre geçerli sertifikaları doğrudan reddeder. mkcert bu sınırın altında kalır; elle yazılmış <code>-days 3650</code> içeren OpenSSL komutları kalmaz.</p>
-<h3>Service worker yine kaydolmuyor</h3>
-<p>Geçerli sertifika gerekli ama yeterli değil — sayfanın tamamı HTTPS üzerinden gelmeli, karışık içerik olmamalı. Tek bir <code>http://</code> betik etiketi sayfayı güvenli bağlamın dışına düşürmeye yeter.</p>
-
-<h2>Elle yapmak, bir kereliğine</h2>
-<p>Tek proje için işin tamamı dört komut:</p>
-<pre><code>brew install mkcert
-mkcert -install                          # parolayı bir kez sorar
-mkcert uygulamam.test "*.uygulamam.test" # .pem çiftini buraya yazar
-printf '127.0.0.1\tuygulamam.test\n::1\tuygulamam.test\n' | sudo tee -a /etc/hosts</code></pre>
-<p>İki hosts satırı da gerekli. macOS IPv4 ve IPv6 adresini birlikte sorar; yalnızca <code>127.0.0.1</code> satırı varken IPv6 sorusu dosyadan çıkar — <code>.local</code> bir adda sayfa yüklenmeye başlamadan mDNS'in beş saniyelik zaman aşımı beklenir.</p>
-<p>Sonra sanal sunucuyu bu iki dosyaya yönlendirip sunucuyu yeniden yüklersiniz. Zorluk bunu bir kez yapmakta değil — on birinci projede yapmakta, hangi sertifikanın hangi vhost'a ait olduğunu hatırlamakta ve projeler gelip giderken hosts dosyasını dürüst tutmakta.</p>
-
-<h2>BRAMPP bunu nasıl yapıyor</h2>
-<p><a href="{{UP}}">BRAMPP</a> alan adı eklediğinizde bunları sizin için yapıyor: hosts kaydını ekliyor, sertifikayı mkcert ile üretiyor, vhost'u oluşturuyor ve doğru web sunucusunu yeniden yüklüyor. Bir fark var: otoriteyi Sistem yerine oturum anahtar zincirinize ekliyor, bu yüzden macOS yönetici parolasını değil, kendi hesabınızın parolasını soruyor. Yönetici parolası <code>/etc/hosts</code> için soruluyor. Hiçbir şey gizli değil — her adım konsola anında yazılıyor ve üretilen sertifikalar inceleyebileceğiniz, başka yerde kullanabileceğiniz sıradan mkcert dosyaları.</p>
-<p>MIT lisanslı, ücretsiz ve açık kaynak; kendi Apache'sini, PHP'sini ya da MySQL'ini paketlemiyor, makinenizde zaten kurulu Homebrew servislerini yönetiyor.</p>
-<a class="backlink" href="{{UP}}">← BRAMPP'e dön</a>
+<h2>BRAMPP bunu nasıl yapar</h2>
+<p><a href="{{UP}}">BRAMPP</a>, alan adı eklediğinizde bunların hepsini yapar. <code>/etc/hosts</code> satırlarını ekler, sertifikayı mkcert ile üretir, Apache ya da Nginx ayarını yazar ve yükler. Sertifika hem adı hem <code>api.projem.test</code> gibi alt alan adlarını kapsar. Bitmesine 30 günden az kaldıysa BRAMPP, siteyi kaydettiğinizde ya da etkinleştirdiğinizde onu yeniler.</p>
+<p>Yukarıdaki komutlardan bir farkı vardır. BRAMPP otoriteyi oturum açma anahtar zincirinize ekler; bu yüzden macOS bir kez kendi hesabınızın parolasını sorar. Yönetici parolası yalnızca <code>/etc/hosts</code> için gerekir. Sertifikalar, <code>~/Library/Application Support/BRAMPP/ssl</code> klasöründeki olağan mkcert dosyalarıdır.</p>
+<p>BRAMPP ücretsizdir, kaynak kodu MIT lisansıyla açıktır. Homebrew'un kurduğu Apache'yi, Nginx'i ve mkcert'i kullanır. <a href="{{UP}}install/">BRAMPP'i kurun</a></p>
+<a class="backlink" href="{{UP}}">← BRAMPP ana sayfası</a>

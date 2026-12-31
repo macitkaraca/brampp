@@ -1,0 +1,91 @@
+<h1>Open a local site on your phone, or share it from a Mac</h1>
+<p class="lede">On an iPhone or Android phone, <code>localhost</code> means that phone, and <code>.test</code> names exist only in the Mac's <code>/etc/hosts</code>. On the same Wi-Fi, start the development server with <code>--host</code> and open the Mac's IP address, such as <code>http://192.168.1.20:5173</code>. For a <code>.test</code> site or a client, <code>cloudflared tunnel --url</code> gives a temporary public HTTPS address in 4 to 6 seconds, without an account. It opens seconds later; on some days we measured up to 22 minutes.</p>
+<p class="meta">Tested with: macOS 27.2.1 · Apache 2.4.72 · Nginx 1.31.11 · PHP 8.5.14 · Node.js 22.24.0 · flags checked in cloudflared 2026.12.2 · requests of the phone and of the tunnel reproduced with curl</p>
+
+<h2>Why localhost and .test do not open on a phone</h2>
+<p><code>localhost</code> always means the device that asks, and the phone runs no web server. A name such as <code>shop.test</code> is a line in the Mac's <code>/etc/hosts</code> file. Other devices do not read that file, and DNS servers do not know the name. The phone needs the Mac's IP address or a public address.</p>
+
+<h2>Access localhost from an iPhone or Android phone on the same Wi-Fi</h2>
+<p>This works for a development server with a port of its own.</p>
+<ol>
+<li>Read the Mac's IP address in Terminal. If nothing is printed, try <code>en1</code>.
+<pre><code>$ ipconfig getifaddr en0
+192.168.1.20</code></pre></li>
+<li>Start the server so that it accepts connections from the network. Vite needs <code>--host</code> for this and then prints the address for the phone after <code>Network:</code>.
+<pre><code>npm run dev -- --host</code></pre>
+PHP's own server needs <code>0.0.0.0</code> in place of <code>localhost</code>:
+<pre><code>php -S 0.0.0.0:8000</code></pre></li>
+<li>Type the whole address on the phone, with <code>http://</code> and the port: <code>http://192.168.1.20:5173</code>.</li>
+</ol>
+<p>Every device on the same network can now open the site. If the phone cannot, run <code>curl -I -m 5 http://192.168.1.20:5173</code> on the Mac. If the Mac gets no answer either, the server listens on localhost only. If only the phone gets none, check that it uses the same Wi-Fi, then allow the program in the macOS firewall: System Settings &gt; Network &gt; Firewall &gt; Options.</p>
+<p>Service workers and camera access from JavaScript (<code>getUserMedia</code>) do not work on such an address, because they need <a href="{{UP}}guides/local-https/">HTTPS or localhost</a>. Test them through a tunnel.</p>
+
+<h2>The IP address opens another site</h2>
+<p>Apache and Nginx serve many sites on one port and choose by the name in the <code>Host</code> header. The phone sends <code>192.168.1.20</code> there. No site has that name, so <a href="https://httpd.apache.org/docs/2.4/vhosts/name-based.html">Apache shows its first virtual host</a> and <a href="https://nginx.org/en/docs/http/request_processing.html">Nginx its default server</a>, normally also the first. In our test with <code>old.test</code> and <code>shop.test</code>, both showed <code>old.test</code>. Add the IP address to the site that you want to see:</p>
+<pre><code># Apache, inside &lt;VirtualHost *:80&gt;
+ServerName  shop.test
+ServerAlias 192.168.1.20
+
+# Nginx, inside server { }
+server_name shop.test 192.168.1.20;</code></pre>
+<p>Load the change with <code>/opt/homebrew/bin/apachectl -k graceful</code> or <code>nginx -s reload</code>. Use the full path for Apache, because macOS has an <code>apachectl</code> of its own. Now <code>http://192.168.1.20</code> opens <code>shop.test</code>. Add the port if it is not 80; Homebrew sets both servers to 8080. If the router gives the Mac another address later, change the line.</p>
+<p>A site with HTTPS needs a tunnel. Its redirect sends the phone to <code>https://shop.test</code>, and the phone does not trust a certificate that <a href="{{UP}}guides/local-https/">mkcert</a> made on your Mac.</p>
+
+<h2>Share localhost with a temporary public address</h2>
+<p>A Cloudflare <a href="https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/">quick tunnel</a> connects a public address to the web server on your Mac. The address opens from other networks too, with a certificate that phones trust. For a virtual host with HTTPS:</p>
+<pre><code>brew install cloudflared
+cloudflared tunnel --url https://127.0.0.1:443 \
+  --http-host-header shop.test \
+  --origin-server-name shop.test \
+  --no-tls-verify</code></pre>
+<p>The terminal prints "Your quick Tunnel has been created" and an address that ends in <code>.trycloudflare.com</code>. It works until you stop the command with <kbd>Control</kbd>+<kbd>C</kbd>.</p>
+<ul>
+<li><code>--url</code>: the address of your web server. Change the port if it is not 443; Homebrew's Apache configuration uses 8443.</li>
+<li><code>--http-host-header</code>: the name that your server gets. Without it the server gets the <code>trycloudflare.com</code> name, which none of your sites has, and shows its first site or an error.</li>
+<li><code>--origin-server-name</code>: the name in the TLS handshake (SNI). Without it no name is sent, because the target is an IP address. In our test Apache then answered <code>421 Misdirected Request</code>; Nginx showed the right site.</li>
+<li><code>--no-tls-verify</code>: accepts the local certificate, which your own authority signed. The connection from the Mac to Cloudflare stays encrypted.</li>
+</ul>
+<p>A site without HTTPS needs only <code>--url http://127.0.0.1:80 --http-host-header shop.test</code>. If <code>~/.cloudflared/config.yml</code> contains <code>ingress</code> rules from another tunnel, they replace these flags. Rename that file before you start.</p>
+<p>For a development server, use <code>--url http://localhost:5173 --http-host-header localhost</code>. Do not write <code>127.0.0.1</code> here: in our test, servers started on <code>localhost</code> listened only on the IPv6 address <code>::1</code>. The second flag is for Vite, which <a href="https://vite.dev/config/server-options.html#server-allowedhosts">refuses unknown names</a> with "Blocked request".</p>
+
+<h2>The public address does not open yet</h2>
+<p>cloudflared prints the address before it is in DNS. In our measurements the address came after 4 to 6 seconds. The DNS record followed 3 to 11 seconds later on 31 December 2026, but took 2 to 22 minutes on 23 and 24 December 2026. A Cloudflare developer confirmed such delays in an <a href="https://github.com/cloudflare/cloudflared/issues/1835">open report</a>. They can return at peak hours until a fix is out.</p>
+<p>If you open the address too early, DNS servers remember the answer "does not exist" for up to 60 seconds. The browser then keeps failing although the site can already be reached. Ask Cloudflare's own name server first; no server in between can remember that answer:</p>
+<pre><code>dig +short example-words.trycloudflare.com @kevin.ns.cloudflare.com</code></pre>
+<p>If nothing is printed, wait. When IP addresses appear, open the site. Do not restart cloudflared meanwhile: the wait would start again with a new address.</p>
+
+<h2>The phone is sent back to shop.test (WordPress and others)</h2>
+<p>With <code>--http-host-header</code> your application sees the name <code>shop.test</code>. If it writes that name into links or redirects, the phone leaves the public address. Our test page with <code>header('Location: https://' . $_SERVER['HTTP_HOST'] . '/panel/')</code> led to <code>https://shop.test/panel/</code>. In your own code, leave the host out: <code>header('Location: /panel/')</code>.</p>
+<p>WordPress keeps its address in the database, as <code>siteurl</code> and <code>home</code>, so its styles and links point to <code>shop.test</code>. cloudflared passes the public name in the <code>X-Forwarded-Host</code> header. These lines use it, for visitors of the tunnel only. Put them into <code>wp-config.php</code>, above the last line, which loads <code>wp-settings.php</code>:</p>
+<pre><code>$public = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? '';
+if (preg_match('/\.trycloudflare\.com$/', $public)) {
+    $_SERVER['HTTP_HOST'] = $public;
+    $_SERVER['HTTPS'] = 'on';
+    define('WP_HOME', 'https://' . $public);
+    define('WP_SITEURL', 'https://' . $public);
+}</code></pre>
+<p>If the file already defines <code>WP_HOME</code> and <code>WP_SITEURL</code>, move those two lines into an <code>else</code> branch. The <a href="https://developer.wordpress.org/advanced-administration/wordpress/wp-config/">database stays unchanged</a>. We checked the lines with a small test page and against the source of WordPress 7.2. Images inside posts are stored with the full address and can stay broken.</p>
+<p>Laravel reads the same header once <code>trustProxies</code> names <code>127.0.0.1</code>. Symfony needs <code>127.0.0.1</code> in <code>trusted_proxies</code> and <code>x-forwarded-host</code> in <code>trusted_headers</code>.</p>
+
+<h2>What you see on the phone, and how to fix it</h2>
+<table>
+<thead><tr><th scope="col">You see</th><th scope="col">Reason</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><th scope="row">The IP address does not answer</th><td>The server listens on localhost only, or the firewall blocks it</td><td>Start it with <code>--host</code>; allow the program</td></tr>
+<tr><th scope="row">Another site opens</th><td>The first virtual host answers</td><td><code>ServerAlias</code> or <code>server_name</code>; in a tunnel <code>--http-host-header</code></td></tr>
+<tr><th scope="row">A certificate warning</th><td>The phone does not know your authority</td><td>Use a tunnel</td></tr>
+<tr><th scope="row">The public address cannot be found</th><td>It is not in DNS yet</td><td>Wait, and ask with <code>dig</code></td></tr>
+<tr><th scope="row">The address changes to <code>shop.test</code></th><td>The application writes its own name</td><td>Relative redirects; for WordPress the lines above</td></tr>
+<tr><th scope="row"><code>502 Bad Gateway</code></th><td>cloudflared cannot reach your server</td><td>Start the server; check <code>--url</code> and <code>--no-tls-verify</code></td></tr>
+<tr><th scope="row"><code>Error 1033</code></th><td>cloudflared has stopped or lost its connection</td><td>Look at the terminal; after a new start, send the new address</td></tr>
+</tbody>
+</table>
+
+<h2>Before you send the link</h2>
+<p>Cloudflare offers quick tunnels for testing and development and gives no uptime guarantee. At most 200 requests can be in progress at once; further ones get <code>429</code>. Server-Sent Events do not work. The address changes with every start.</p>
+<div class="callout"><p><b>Anyone with the address can open the site and see its data.</b> The tunnel reaches your server from the Mac itself. Rules such as <code>Require local</code> or <code>allow 127.0.0.1</code> therefore let every visitor in, for example to phpMyAdmin under the same virtual host.</p></div>
+<p>To let in one person only, add <a href="https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/#restrict-access-by-email"><code>--allowed-mail client@example.com</code></a> (cloudflared 2026.9.2 or newer). The visitor types this e-mail address and receives a one-time code. A login in the application or in the web server works too. Stop the tunnel when you are finished. Never point a tunnel at a database port such as 3306, 5432 or 6379.</p>
+
+<h2>How BRAMPP does it</h2>
+<p><a href="{{UP}}">BRAMPP</a>, a free and open-source Mac app that runs Homebrew's Apache, Nginx and PHP, opens the same tunnel with the same flags from a button beside the site and shows the address with a QR code. It asks Cloudflare's name server first, then the Mac's resolver and three public ones, and says when the address is published. You can ask visitors for a user name and password and let the share close after 1, 4, 8 or 24 hours; it also closes when BRAMPP quits or crashes. phpMyAdmin and Adminer stay closed to visitors, and a development server without a domain can be shared by its port if it listens on <code>127.0.0.1</code> and accepts the public name. BRAMPP does not change your application, so WordPress needs the lines above here too.</p>
+<a class="backlink" href="{{UP}}guides/">← All guides</a>

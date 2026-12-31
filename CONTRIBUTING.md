@@ -11,7 +11,7 @@ macos/          the macOS app — SwiftUI, no third-party dependencies
 windows/        design decisions, no code yet
 linux/          the same
 spec/           what all three platforms must agree on
-docs/           the site — _pages/ is the source of the inner pages; the home pages, llms.txt and updates/ are edited by hand
+docs/           the site — _pages/ is the source of all pages, the home page included (home.html); llms.txt and updates/ are edited by hand
 .claude/skills/ the skill files the app installs, one copy of two
 ```
 
@@ -31,10 +31,10 @@ That builds and runs everything. Release builds use `-Osize`; `-O` costs half an
 
 **Each skill file exists twice.** `macos/BRAMPP/Core/MCPToolsSkill.swift` carries a `{{PORT}}` placeholder and `.claude/skills/mcptools/SKILL.md` carries the resolved port; `BramppMySQLSkill.swift` and `.claude/skills/brampp_mysql/SKILL.md` are the same kind of pair. A test compares them byte for byte, so change both or neither.
 
-**The site is generated and the output is committed.** `docs/_build.py --check` only validates links and writes nothing; `docs/_build.py` with no arguments does nothing at all. Pass the page names:
+**The site is generated and the output is committed.** `docs/_build.py` builds every page, the sitemap and `404.html`, then checks the links; `--check` only checks and writes nothing:
 
 ```bash
-python3 docs/_build.py features changelog
+python3 docs/_build.py
 ```
 
 Forgetting this means the change is in the repository and not on the site.

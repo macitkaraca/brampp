@@ -1,12 +1,13 @@
 {
  "published": "2026-08-08",
+ "modified": "2026-12-31",
  "en": {
-  "title": "Running Apache and Nginx side by side on one Mac",
-  "desc": "Only one process can hold port 80. How to run both web servers at once on macOS, split domains between them, and avoid the mistakes that make it look broken."
+  "title": "Apache and Nginx on one Mac: ports, HTTPS, reverse proxy",
+  "desc": "Only one program can listen on port 80. How to split the ports between Apache and Nginx on a Mac, share a certificate, reload safely and fix errors."
  },
  "tr": {
-  "title": "Aynı Mac'te Apache ve Nginx'i birlikte çalıştırmak",
-  "desc": "80 portunu aynı anda tek süreç tutabilir. macOS'ta iki web sunucusunu birlikte çalıştırma, alan adlarını bölüştürme ve bozuk göründüren hatalar."
+  "title": "Mac'te Apache ve Nginx birlikte: portlar, HTTPS, ters vekil",
+  "desc": "80 portunu tek bir program dinleyebilir. Mac'te Apache ve Nginx'e portları bölüştürme, ortak sertifika, güvenli yeniden yükleme ve sık görülen hatalar."
  },
  "path": "guides/apache-nginx-together",
  "nav": "guides/",

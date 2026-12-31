@@ -1,0 +1,15 @@
+{
+ "published": "2026-12-31",
+ "modified": "2026-12-31",
+ "path": "guides/local-site-on-phone",
+ "nav": "guides/",
+ "type": "TechArticle",
+ "en": {
+  "title": "Open a Local Site on Your Phone, or Share It from a Mac",
+  "desc": "localhost and .test names work only on your Mac. Open the site on iPhone or Android over Wi-Fi, or share it through a temporary Cloudflare address."
+ },
+ "tr": {
+  "title": "Localhost'a telefondan bağlanma ve siteyi paylaşma (Mac)",
+  "desc": "localhost ve .test adları yalnızca Mac'te çalışır. Siteyi iPhone ya da Android'de aynı Wi-Fi üzerinden açın ya da geçici Cloudflare adresiyle paylaşın."
+ }
+}

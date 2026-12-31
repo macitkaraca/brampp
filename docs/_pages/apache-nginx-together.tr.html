@@ -1,74 +1,96 @@
 <h1>Aynı Mac'te Apache ve Nginx'i birlikte çalıştırmak</h1>
-<p class="lede">80 portunu aynı anda tek süreç tutabilir. Bu tek olgu kurulumdaki her kararı belirliyor — ve işlerin ters gitme biçimlerinin çoğunu da açıklıyor.</p>
-<p class="meta">macOS geliştiricileri için pratik rehber · portlar, alan adı başına yönlendirme, ters vekil ve reload tuzağı</p>
+<p class="lede">Apache ve Nginx aynı Mac'te aynı anda çalışabilir, yeter ki her birinin kendi portları olsun: 80 portunu tek bir program dinleyebilir. Alışılmış bölüşümde Apache 80 ve 443'ü, Nginx 8080 ve 8443'ü kullanır. Her site için iki sunucudan birini seçersiniz; aynı sertifika ikisinde de geçerlidir.</p>
 
-<h2>Neden ikisi birden</h2>
-<p>Çoğu yığın bir sunucu seçip orada kalır. Ama birkaç yıldır kullanılan bir makinede nadiren tek tür proje bulunur. Eski bir WordPress sitesi Apache'nin <code>.htaccess</code> ve <code>mod_rewrite</code> davranışını bekler. Next.js ya da FastAPI uygulaması Nginx'e göre belgelenmiş, dağıtılmış ve hata ayıklanmıştır. Birinin yapılandırmasını diğerine uydurmak, karşılığı olmayan bir emektir.</p>
-<p>Alternatif, ikisini birden çalıştırıp her alan adını yazıldığı sunucuya yönlendirmek.</p>
-
-<h2>Port sorunu</h2>
-<p>80 ve 443 portlarını tek süreç bağlayabilir. Önce başlayan kazanır; ikincisi <code>Address already in use</code> ile düşer ve bir servis yöneticisiyle başlattıysanız arka planda sessizce yeniden denemeye devam edebilir.</p>
-<p>İşe yarayan düzen, bilinen portları bir sunucuya verip diğerini yukarı taşımak:</p>
+<h2>Her sunucuya kendi portlarını verin</h2>
+<p>Homebrew iki sunucuyu da 8080 portuna ayarlar, bu yüzden ikinci başlayan "Address already in use" hatasıyla açılmaz. Standart portları Apache'ye verin, yüksek portları Nginx'e bırakın:</p>
 <table>
-<thead><tr><th>Sunucu</th><th>HTTP</th><th>HTTPS</th><th>Adres şöyle görünür</th></tr></thead>
+<thead><tr><th scope="col">Sunucu</th><th scope="col">HTTP</th><th scope="col">HTTPS</th><th scope="col">Sitenin adresi</th></tr></thead>
 <tbody>
-<tr><td>Apache</td><td>80</td><td>443</td><td><code>https://eski.test</code></td></tr>
-<tr><td>Nginx</td><td>8080</td><td>8443</td><td><code>https://uygulama.test:8443</code></td></tr>
+<tr><th scope="row">Apache</th><td>80</td><td>443</td><td><code>https://magaza.test</code></td></tr>
+<tr><th scope="row">Nginx</th><td>8080</td><td>8443</td><td><code>https://projem.test:8443</code></td></tr>
 </tbody>
 </table>
-<p>Görünür bedel, ikinci sunucudaki sitelerin adresinde port taşıması. Kozmetik bir sorun ama mutlak adres üreten her şeye sızıyor — <code>HTTP_HOST</code>'tan bağlantı kuran çatılar bunu genelde doğru yapar, şemayı ve ana makineyi sabit yazanlar yapmaz.</p>
+<p>Apache için <code>/opt/homebrew/etc/httpd/httpd.conf</code> dosyasında şu satırları değiştirin:</p>
+<pre><code># "Listen 8080" yerine "Listen 80"
+Listen 80
+Listen 443
 
-<div class="callout"><p><b>Tek bir ön vekille çözmeye kalkışmayın, gerekmedikçe.</b> Nginx'i 80'e koyup bazı adları Apache'ye vekillemek adreslerden portu kaldırır, ama artık her Apache isteği Nginx'ten geçer ve tek bir istek yanlış davrandığında iki sunucuyu birden ayıklarsınız. Yerel geliştirmede bu takas nadiren değer.</p></div>
+# bu iki satırın başındaki # işaretini kaldırın
+LoadModule ssl_module lib/httpd/modules/mod_ssl.so
+Include /opt/homebrew/etc/httpd/extra/httpd-vhosts.conf</code></pre>
+<p><code>extra/httpd-ssl.conf</code> satırını kapalı bırakın. O dosya da 8443 portunu ister ve Homebrew'un kurmadığı bir sertifikayı gösterir.</p>
+<p>Nginx 8080 portunda kalır. Siteleri <code>/opt/homebrew/etc/nginx/servers</code> klasöründeki dosyalardır; HTTPS'li olanlarda <code>listen 8443 ssl;</code> yazar. İki sunucu da <code>sudo</code> istemez: güncel macOS sürümlerinde, <code>Listen 80</code> satırında olduğu gibi bütün adresleri dinleyen bir sunucu 1024'ün altındaki portları kullanabilir.</p>
 
-<h2>Portu gerçekte kim tutuyor</h2>
-<p>Yapılandırmayı değiştirmeden önce kimin dinlediğine bakın. Bu iş boyunca en çok işe yarayan tek komut budur:</p>
-<pre><code>$ sudo lsof -nP -iTCP:80 -sTCP:LISTEN
-COMMAND   PID   USER   FD   TYPE  DEVICE NODE NAME
-httpd    1234   root    4u  IPv6  0x...  TCP  *:80 (LISTEN)</code></pre>
-<p>Hiçbir şey listelenmiyorsa sunucu çalışmıyordur — ki bu yanlış yapılandırılmış olmakla aynı şey değil, çözümü de farklı. Beklemediğiniz bir şey listeleniyorsa çakışmayı bulmuşsunuz demektir.</p>
+<h2>Her site için bir sunucu seçin</h2>
+<p>Apache, WordPress gibi <code>.htaccess</code> dosyası kullanan PHP projelerine uygundur; Nginx bu dosyaları okumaz. Nginx, belgelerinde Nginx ayarı bulunan uygulamalara uygundur. Her site, kendi sunucusunun ayarında bir bloktur.</p>
+<p>Apache'de bir site, <code>extra/httpd-vhosts.conf</code> dosyasındaki iki örneğin yerine:</p>
+<pre><code>&lt;VirtualHost *:443&gt;
+    ServerName magaza.test
+    DocumentRoot "/Users/siz/Sites/magaza.test"
+    SSLEngine on
+    SSLCertificateFile    "/yol/magaza.test+1.pem"
+    SSLCertificateKeyFile "/yol/magaza.test+1-key.pem"
+    &lt;Directory "/Users/siz/Sites/magaza.test"&gt;
+        AllowOverride All
+        Require all granted
+    &lt;/Directory&gt;
+&lt;/VirtualHost&gt;</code></pre>
+<p>WordPress'in <code>.htaccess</code> dosyasındaki gibi yeniden yazma kuralları için <code>httpd.conf</code> dosyasında <code>rewrite_module</code> satırını da açın.</p>
+<p>Nginx'te bir uygulama, <code>/opt/homebrew/etc/nginx/servers/projem.test.conf</code> dosyasında:</p>
+<pre><code>server {
+    listen 8443 ssl;
+    server_name projem.test;
+    ssl_certificate     /yol/projem.test+1.pem;
+    ssl_certificate_key /yol/projem.test+1-key.pem;
 
-<h2>Tek sertifika ikisini de kapsar</h2>
-<p>Sertifikalar ana makine adına bağlanır, porta değil. <code>uygulama.test</code> için üretilmiş sertifika 443'te de 8443'te de aynı ölçüde geçerlidir; sunucuyu standart dışı bir porta taşımak TLS açısından hiçbir şeyi değiştirmez. Sertifikaların nasıl üretilip güvenildiğini <a href="../local-https/">yerel HTTPS rehberinde</a> anlattım.</p>
-<p>Değişen şey, her sunucunun sertifikayı nasıl istediği:</p>
-<pre><code># Apache — sertifika ve anahtar ayrı direktifler
-SSLCertificateFile      /yol/uygulama.test.pem
-SSLCertificateKeyFile   /yol/uygulama.test-key.pem
-
-# Nginx — sertifika dosyasının zinciri içermesi beklenir
-ssl_certificate         /yol/uygulama.test.pem;
-ssl_certificate_key     /yol/uygulama.test-key.pem;</code></pre>
-
-<h2>Ters vekil arkasındaki uygulamalar</h2>
-<p>PHP doğrudan sunulur, ama Node, Python ve .NET uygulamaları kendi portlarında dinler ve alan adının sahibi olan sunucunun arkasında durur. Bu, adı konmaya değer ikinci bir arıza biçimi ekliyor: uygulama kusursuz çalışırken site erişilemez olabilir, çünkü önündeki sunucu durmuştur.</p>
-<p>Başlatma sırasını da tersine çeviriyor. Vekili uygulamadan önce başlatmak, uygulama ayağa kalkana kadar <code>502</code> üretir; önce uygulamayı başlatmak daha temizdir. Bunları sizin yerinize başlatan bir şey varsa, o sıralamayı kontrol etmeye değer.</p>
-<pre><code># Nginx, 3001'deki bir uygulamanın önünde
-location / {
-    proxy_pass         http://127.0.0.1:3001;
-    proxy_set_header   Host              $host;
-    proxy_set_header   X-Forwarded-Proto $scheme;
+    location / {
+        proxy_pass       http://127.0.0.1:3001;
+        proxy_set_header Host              $http_host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
 }</code></pre>
-<p>Bu iki başlık göründüğünden önemli. <code>Host</code> olmadan uygulama <code>127.0.0.1</code>'i görür ve kendini gösteren bağlantılar üretir. <code>X-Forwarded-Proto</code> olmadan, TLS'i vekilde sonlandıran bir çatı isteğin HTTP ile geldiğini sanıp döngüye giren yönlendirme yapabilir.</p>
+<p>İki ad da <code>/etc/hosts</code> dosyasında olmalıdır. PHP'nin iki sunucuya nasıl bağlandığını <a href="{{UP}}guides/php-versions/">Birden çok PHP sürümü</a> rehberi gösterir.</p>
 
-<h2>Reload tuzağı</h2>
-<p>İki sunucu da yeniden başlatmak yerine reload ile yapılandırmayı yeniden okur ve ikisi de include glob'larını o anda genişletir. Yani yeni eklenen bir sanal sunucu dosyası reload ile <em>alınır</em>; yeniden başlatmaya gerek yoktur.</p>
-<pre><code>nginx.conf:   include sites-available/*.conf;
-httpd.conf:   Include */extra/httpd-vhosts.conf</code></pre>
-<p>Tuzak, reload'u koruyan kontrolde. Betikler genelde sunucunun çalışıp çalışmadığını sınar ve akla ilk gelen sınama Nginx için yanlıştır:</p>
-<pre><code>$ pgrep -x nginx        # çıktı yok — ama Nginx çalışıyor
-$ ps -eo comm= | grep '^nginx'
-nginx: master process /opt/homebrew/opt/nginx/bin/nginx -g daemon off;</code></pre>
-<p>Nginx master süreci kendi başlığını yeniden yazdığı için ada tam eşleşme onu asla bulmaz. Apache etkilenmez — onun süreç adı gerçekten <code>httpd</code>. <code>pgrep -x</code> kullanan bir betik reload'u sessizce atlar, yeni vhost hiç yüklenmez ve belirti şudur: "yeni alan adı ancak Nginx'i elle yeniden başlatınca görünüyor".</p>
-<div class="callout"><p><b>Reload'dan önce mutlaka doğrulayın.</b> <code>apachectl configtest</code> ve <code>nginx -t</code>, çalışan sunucuya dokunmadan sözdizimi hatalarını bildirir. Bozuk bir yapılandırmayı reload etmek sizi duran ve bir daha kalkmayan bir sunucuyla baş başa bırakabilir.</p></div>
+<h2>İki sunucuya tek sertifika</h2>
+<p>Sertifika bir ad için geçerlidir, port fark etmez. Bu yüzden aynı sertifika Apache'de 443'te, Nginx'te 8443'te çalışır; iki sunucu da sertifikayı ve anahtarını yukarıdaki gibi iki dosyadan okur. Mac'inizin güvendiği bir sertifikanın nasıl oluşturulduğunu <a href="{{UP}}guides/local-https/">Mac'te localhost HTTPS</a> rehberi anlatır.</p>
 
-<h2>Bozuk göründüğünde</h2>
+<h2>Sunucunun arkasındaki uygulama için başlıklar</h2>
+<p>Node.js, Python ya da .NET uygulaması kendi portunu dinler, web sunucusu istekleri ona iletir. Yukarıdaki Nginx bloğunda iki başlık önemlidir:</p>
+<ul>
+<li><code>Host</code> başlığına <code>$http_host</code> yazılınca adresteki port korunur. Uygulamanın ürettiği bağlantılar böylece yine 8443 portuna gider.</li>
+<li><code>X-Forwarded-Proto</code>, uygulamaya ziyaretçinin HTTPS kullandığını bildirir. Bu başlık olmazsa bazı çatılar sayfayı durmadan yeniden yönlendirir.</li>
+</ul>
+
+<h2>Ayarı denetleyin, sonra yükleyin</h2>
+<p>Sunucu, yeni ya da değişmiş dosyaları ancak ayar yeniden yüklenince kullanır. Önce denetleyin, sonra yükleyin. macOS'in kendi <code>apachectl</code> komutu olduğu için Apache'de tam yolu yazın:</p>
+<pre><code>/opt/homebrew/bin/apachectl configtest
+/opt/homebrew/bin/apachectl graceful</code></pre>
+<p>Nginx için:</p>
+<pre><code>nginx -t
+nginx -s reload</code></pre>
+<p>Yeni ayarda hata varsa yeniden yükleme hiçbir şeyi değiştirmez: iki sunucu da eski ayarla çalışmayı sürdürür. Yeniden başlatma farklıdır. Önce sunucuyu durdurur; ayarda hata varsa sunucu geri açılmaz.</p>
+<p>Bir betik Nginx'in çalışıp çalışmadığına bakıyorsa <code>pgrep -x nginx</code> yanlış sonuç verir. Homebrew servisi olarak çalışan Nginx, <code>nginx: master process …</code> adıyla görünür; tam ad araması onu bulmaz. <code>pgrep -f 'nginx: master'</code> bulur.</p>
+
+<h2>Portu kullanan programı bulun</h2>
+<pre><code>$ sudo lsof -nP -iTCP:80 -sTCP:LISTEN
+COMMAND   PID  USER   FD   TYPE  DEVICE  SIZE/OFF  NODE  NAME
+httpd    1234  siz    4u   IPv6  0x...   0t0       TCP   *:80 (LISTEN)</code></pre>
+<p>İlk sütun programın adı, ikincisi süreç numarasıdır. Liste boşsa o portta çalışan bir sunucu yoktur. <code>httpd</code>, macOS ile gelen Apache de olabilir. Şu komut tam yolu yazar; <code>/usr/sbin/httpd</code> macOS'e, <code>/opt/homebrew</code> altındaki bir yol Homebrew'a aittir:</p>
+<pre><code>ps -p 1234 -o command=</code></pre>
+
+<h2>Sık görülen sorunlar</h2>
 <h3>Yanlış site açılıyor</h3>
-<p>Hiçbir <code>ServerName</code> eşleşmediğinde iki sunucu da ilk ya da varsayılan sanal sunucuya düşer. Alakasız bir proje — ya da fabrika karşılama sayfası — görüyorsanız bu genelde ana makine adının hiç eşleşmediği anlamına gelir, vhost'un bozuk olduğu değil.</p>
-<h3>Bir portta çalışıyor, diğerinde çalışmıyor</h3>
-<p>Vhost'un gerçekten test ettiğiniz portu dinlediğini kontrol edin. <code>*:443</code> için tanımlanmış bir blok 8443'te hiçbir şeye yanıt vermez ve tarayıcı yapılandırma hatası değil bağlantı hatası bildirir.</p>
-<h3>Değişiklikler etkisiz</h3>
-<p>Ya reload atlandı (yukarıya bakın) ya da include edilmeyen bir dosyayı düzenlediniz. Sunucunun kendisine sorun: <code>apachectl -S</code> Apache'nin gerçekte yüklediği vhost'ları listeler, <code>nginx -T</code> yürürlükteki yapılandırmanın tamamını yazar.</p>
+<p>Hiçbir <code>ServerName</code> ya da <code>server_name</code> adrese uymuyordur; sunucu ilk sitesiyle yanıt verir. Adın yazımını ve dosyanın yüklenip yüklenmediğini denetleyin.</p>
+<h3>Site bir portta açılıyor, öbüründe açılmıyor</h3>
+<p><code>https://magaza.test</code> Apache'ye, <code>https://magaza.test:8443</code> Nginx'e gider. Siteyi yalnızca Apache tanıyorsa ikinci adreste Nginx'in ilk sitesi görünür ya da tarayıcı bağlanamaz.</p>
+<h3>Değişiklik etkisiz kalıyor</h3>
+<p>Sunucu ayarı yeniden yüklememiştir ya da dosya ayara eklenmemiştir. <code>/opt/homebrew/bin/apachectl -S</code>, Apache'nin dosyalarındaki siteleri listeler; <code>nginx -T</code>, Nginx ayarının tamamını yazar. İkisi de dosyaları okur, bu yüzden çalışan sunucunun henüz yüklemediği değişiklikleri de gösterir.</p>
+<h3>502 Bad Gateway ya da 503 Service Unavailable</h3>
+<p>Web sunucusu çalışıyor, arkasındaki uygulama çalışmıyor. Nginx 502, Apache 503 yanıtı verir. Uygulamayı başlatıp sayfayı yenileyin. Apache, uygulamayı yeniden denemeden önce beklediği için bir dakikaya kadar 503 vermeyi sürdürebilir.</p>
 
-<h2>BRAMPP bunu nasıl yapıyor</h2>
-<p><a href="{{UP}}">BRAMPP</a> iki sunucuyu bu bölüşümle varsayılan olarak çalıştırıyor ve her alan adı için hangisinin servis edeceğini seçtiriyor. Vhost'u yazıyor, sertifikayı üretiyor, hosts kaydını ekliyor ve doğru sunucuyu yeniden yüklüyor — ayrıca bir uygulamayı başlatmak önündeki web sunucusunu da başlattığı için, çalışan uygulama durmuş bir sunucunun arkasında erişilemez kalmıyor.</p>
-<p>MIT lisanslı, ücretsiz ve açık kaynak. Kendi Apache'sini ya da Nginx'ini paketlemiyor; makinenizde zaten kurulu Homebrew formüllerini yönetiyor.</p>
-<a class="backlink" href="{{UP}}">← BRAMPP'e dön</a>
+<h2>BRAMPP bunu nasıl yapar</h2>
+<p><a href="{{UP}}">BRAMPP</a> bu bölüşümü sizin için kurar: Apache 80 ve 443'te, Nginx 8080 ve 8443'te çalışır. Sunucuyu siteyi oluştururken seçersiniz. BRAMPP sitenin dosyasını, sertifikasını ve <code>/etc/hosts</code> satırlarını yazar, ayarı yüklemeden önce denetler. Portları Servisler sekmesinden değiştirebilirsiniz.</p>
+<p>BRAMPP'te Nginx'teki bir site portsuz adresle de açılır. BRAMPP o site için Apache'nin ayarına ikinci bir dosya yazar; <code>https://projem.test</code> adresine Apache, <code>https://projem.test:8443</code> adresine Nginx yanıt verir. PHP sitelerinde ve statik sitelerde Apache aynı klasörü sunar. Uygulamalarda istekleri doğrudan uygulamaya iletir.</p>
+<p>Portsuz adrese gelen istekler Nginx'ten geçmez. Nginx kurallarınızı denemek için portlu adresi kullanın; alan adı satırındaki tarayıcı düğmesi o adresi açar. Portsuz adres için Apache'nin de çalışması gerekir.</p>
+<p>BRAMPP ücretsizdir, kaynak kodu MIT lisansıyla açıktır. Homebrew'un kurduğu Apache'yi ve Nginx'i kullanır. <a href="{{UP}}install/">BRAMPP'i kurun</a></p>
+<a class="backlink" href="{{UP}}">← BRAMPP ana sayfası</a>

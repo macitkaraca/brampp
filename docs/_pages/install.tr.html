@@ -1,95 +1,174 @@
 <div class="pagehead">
   <p class="crumb"><a href="{{UP}}">BRAMPP</a> → Kurulum</p>
   <span class="eyebrow">Kurulum</span>
-  <h1>60 saniyede çalışır hâlde</h1>
-  <p class="lede">İndirin, sürükleyin, açın, sihirbazı çalıştırın. Bu sayfa her adımın ne yaptığını, uygulamanın gerçekten sizin indirdiğiniz şey olduğunu nasıl doğrulayacağınızı ve nadiren bir şey ters gittiğinde ne yapmanız gerektiğini anlatıyor.</p>
+  <h1>BRAMPP'i Mac'inize kurun</h1>
+  <p class="lede">BRAMPP'i kurmak için DMG dosyasını indirin (yaklaşık 5 MB), BRAMPP'i Uygulamalar klasörüne sürükleyin ve açın. Kurulum Sihirbazı onayladığınız Homebrew paketlerini kurar; Apache'yi, PHP'yi ve HTTPS sertifikasını ayarlar. Apple Silicon işlemcili bir Mac ve macOS 14 ya da üstü gerekir. Yeni bir Mac'te sürenin çoğunu Homebrew'un indirmeleri alır.</p>
 </div>
+
+<nav class="wrap" aria-label="Bu sayfada"><p class="ver"><a href="#requirements">Gereksinimler</a><a href="#steps">Adımlar</a><a href="#signature">İmza</a><a href="#update">Güncelleme</a><a href="#uninstall">Kaldırma</a><a href="#source">Kaynaktan derleme</a><a href="#trouble">Sorun giderme</a></p></nav>
 
 <section id="requirements">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Başlamadan önce</span>
       <h2>Gereksinimler</h2>
     </div>
     <ul class="bullets">
-      <li><b>macOS 14 Sonoma veya üzeri.</b> Uygulama, daha eski sürümlerde bulunmayan API'ler kullanıyor.</li>
-      <li><b>Apple Silicon.</b> BRAMPP yerel bir arm64 derlemesi; yönettiği Homebrew servisleri de öyle.</li>
-      <li><b>Homebrew.</b> Kurulu değilse sihirbaz kurmayı önerir — arkanızdan kendiliğinden kurmaz.</li>
-      <li><b>Yönetici hesabı.</b> Homebrew'u kurmak ve <code>/etc/hosts</code> düzenlemek için gerekir; parola tam o anda sorulur. Düşük portlar parola istemez. Yerel sertifika otoritesi oturum anahtar zincirinize eklenirken macOS bir kez kendi hesabınızın parolasını sorar.</li>
+      <li><b>Apple Silicon işlemcili bir Mac.</b> Intel Mac'ler desteklenmez.</li>
+      <li><b>macOS 14 Sonoma ya da üstü.</b></li>
+      <li><b>Homebrew.</b> BRAMPP, Homebrew'un kurduğu sunucuları yönetir. Homebrew yoksa sihirbazda Kur'a bastığınızda resmî yükleyicisi Terminal'de açılır.</li>
+      <li><b>Yönetici hesabı.</b> Homebrew'un yükleyicisi parolanızı sorar; <code>/etc/hosts</code> dosyasındaki her değişiklik de parola ister.</li>
+      <li><b>Sunucular için disk alanı.</b> Kurulu uygulama yaklaşık 20 MB yer kaplar. Apache buna yaklaşık 35 MB, her PHP sürümü 130 MB, MariaDB 260 MB ekler; gereken kütüphaneler ayrıca kurulur.</li>
     </ul>
-    <div class="callout"><p><b>Disk alanının çoğu BRAMPP'a ait değil.</b> Uygulamanın kendisi birkaç on megabayt. Yer kaplayan, onun üzerinden kurmayı seçtiğiniz ortam: Apache, PHP sürümleri, MariaDB ve gerisi diğer Homebrew paketleri gibi <code>/opt/homebrew</code> altında durur ve <code>brew upgrade</code> ile güncel kalır. Servisler sekmesinden güncellerseniz değişen servisler yeniden başlatılır ve MariaDB önce yedeklenir.</p></div>
   </div>
 </section>
 
-<section class="band" id="steps">
+<section id="steps">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Kurulum</span>
-      <h2>Dört adım</h2>
+      <h2>Dört adımda kurulum</h2>
     </div>
     <ol class="steps">
-      <li><b>İndirin ve sürükleyin.</b> <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> sayfasından <code>BRAMPP-&lt;sürüm&gt;.dmg</code> dosyasını alın ve BRAMPP.app'i Uygulamalar klasörüne sürükleyin. Bağlı disk imajından değil, Uygulamalar'dan çalıştırın — bazı macOS korumaları salt okunur bir birim içinde farklı davranır.</li>
-      <li><b>Açın.</b> Uygulama Developer ID ile imzalı ve noter onaylıdır; macOS onu fazladan bir adım gerektirmeden başlatır. Sağ tık → Aç yok, Gizlilik ve Güvenlik'e gitmek yok.</li>
-      <li><b>Kurulum sihirbazını çalıştırın.</b> Apache portları, PHP-FPM, mkcert sertifika otoritesi, localhost SSL, MariaDB root erişimi ve phpMyAdmin sırayla ele alınır — yalnızca onayladıklarınız kurulur ve her adımın sonucu konsola yazılır.</li>
-      <li><b>İlk alan adınızı oluşturun.</b> <i>+ Yeni Alan Adı</i> → ad ve platform seçin → <code>https://projem.test</code> adresini açın. Sanal sunucu, hosts kaydı, site klasörü, başlangıç projesi ve sertifika o âna kadar hazırdır.</li>
+      <li><b>BRAMPP'i indirin.</b> <code>BRAMPP-&lt;sürüm&gt;.dmg</code> dosyasını <a href="https://github.com/macitkaraca/brampp/releases/latest">son sürümün sayfasından</a> alın, açın ve BRAMPP'i Uygulamalar klasörüne sürükleyin. Uygulamayı disk kalıbının içinden çalıştırmayın, orada kendini güncelleyemez.</li>
+      <li><b>Açın.</b> macOS, internetten indirilmiş bir uygulamayı açmak isteyip istemediğinizi bir kez sorar ve Apple'ın kötü amaçlı yazılım saptamadığını yazar. Aç'a basın.</li>
+      <li><b>Kurulum Sihirbazı'nı izleyin.</b> Sihirbaz eksik paketleri gösterir; istediklerinizin yanındaki Kur'a basın. Homebrew, Apache ve PHP 8.5 zorunludur. HTTPS için mkcert, MariaDB ve phpMyAdmin isteğe bağlıdır. Sonraki ekranda her bölüm için Yapılandır'a basın.</li>
+      <li><b>İlk alan adınızı ekleyin.</b> Alan Adları sekmesinde Yeni Alan Adı'na basın, <code>projem.test</code> yazın, platformu seçin ve Oluştur'a basın. <code>/etc/hosts</code> değişeceği için macOS yönetici parolanızı sorar. Ardından tarayıcıda <code>https://projem.test</code> adresini açın.</li>
     </ol>
-    <p class="para">Sıfırdan bir makinede uzun süren kısım sihirbazdır ve uzun sürmesinin sebebi çoğunlukla Homebrew'un indirme yapmasıdır. Sonrasındaki her şey saniyeler alır.</p>
+    <h3 class="sub-h">Sihirbaz neleri yapılandırır</h3>
+    <div class="tscroll">
+      <table class="cmp">
+        <thead><tr><th scope="col">Bölüm</th><th scope="col">BRAMPP ne yapar</th><th scope="col">Zorunlu mu</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Apache</th><td>HTTP portunu 80 yapar; HTTPS, HTTP/2, PHP-FPM ve vekil modüllerini açar; sitelerinizin klasörünü ayara ekler</td><td>Evet</td></tr>
+          <tr><th scope="row">PHP 8.5</th><td>PHP-FPM'e kendi portunu verir: 9085</td><td>Evet</td></tr>
+          <tr><th scope="row">mkcert</th><td>Mac'inizde bir sertifika otoritesi oluşturur ve oturum açma anahtar zincirinize ekler; macOS hesabınızın parolasını bir kez sorar</td><td>Hayır</td></tr>
+          <tr><th scope="row">localhost</th><td><code>localhost</code> için bir klasör, mkcert hazırsa <code>https://localhost</code> için sertifika hazırlar</td><td>Hayır</td></tr>
+          <tr><th scope="row">MariaDB</th><td>Sunucuyu başlatır, bu Mac'teki programların <code>root</code> olarak parolasız bağlanmasını sağlar; <code>root</code> kullanıcısının parolası varsa kaldırmadan önce sorar</td><td>Hayır</td></tr>
+          <tr><th scope="row">phpMyAdmin</th><td>phpMyAdmin'i Apache'ye bağlar; <code>http://localhost/phpmyadmin</code> adresinde açılır</td><td>Hayır</td></tr>
+          <tr><th scope="row">Nginx</th><td>Yalnızca Nginx kuruluysa görünür. <code>nginx.conf</code> dosyasını 8080 ve 8443 portlarıyla yeniden yazar, eski dosyanızın tarihli bir kopyasını saklar</td><td>Hayır</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="para">Sihirbaz, Apache'nin ana dosyasını değiştirdiğinde sonucu denetler; Apache kabul etmezse eski dosyayı geri koyar. Nginx, PostgreSQL, Redis ve öbür PHP sürümleri sonradan, Servisler sekmesindeki Kurulabilir servisleri göster düğmesiyle kurulur.</p>
   </div>
 </section>
 
 <section id="signature">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Güven</span>
-      <h2>İmzalı — ve doğrulaması sizde</h2>
-      <p class="lede">Bir indirmenin ne olduğuna dair sözüne inanmak zorunda değilsiniz. Nasıl denetleyeceğiniz aşağıda.</p>
+      <h2>İmzayı denetleyin</h2>
     </div>
-    <p class="para">Her sürüm bir <b>Developer ID Application</b> sertifikasıyla imzalanır ve Apple'a gönderilir. Dönen bilet hem DMG'ye hem içindeki uygulamaya zımbalanır; ilk açılışınız ağsız gerçekleşiyorsa asıl önemli olan kısım budur — Gatekeeper zımbalanmış bileti çevrimdışı doğrulayabilir, zımbalanmamışı doğrulayamaz.</p>
-    <p class="para">Kurduktan sonra kendiniz doğrulayın:</p>
-    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app
-# accepted
-# source=Notarized Developer ID</code></pre>
-    <p class="para">Kimin, hangi takım kimliğiyle imzaladığını görmek için:</p>
-    <pre><code>codesign -dv --verbose=4 /Applications/BRAMPP.app 2>&amp;1 | grep -E 'Authority|TeamIdentifier'</code></pre>
-    <p class="note">Kaynaktan derlemek imzasız bir yerel derleme üretir. Bu beklenen davranıştır — kendi derlediğiniz bir uygulama hiçbir zaman karantinaya alınmaz, çünkü karantina bayrağını koyan indirme yolundan hiç geçmemiştir.</p>
+    <p class="para">1.2'den beri her sürüm Developer ID sertifikasıyla imzalanır ve Apple'ın noter onayından geçer. Apple'ın onay bileti hem DMG'ye hem uygulamaya eklenir; macOS ikisini de internet bağlantısı olmadan denetleyebilir. Kurulu uygulamayı kendiniz denetlemek için Terminal'de şunu çalıştırın:</p>
+    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code></pre>
+    <p class="para">Yanıtta şu satırlar olmalı:</p>
+    <pre><code>/Applications/BRAMPP.app: accepted
+source=Notarized Developer ID
+origin=Developer ID Application: Macit Karaca (HK873WVS2H)</code></pre>
+    <p class="para">DMG'yi de açmadan önce denetleyebilirsiniz. SHA-256 değerini, sürüm sayfasındaki <code>checksums.txt</code> dosyasında yazan değerle karşılaştırın:</p>
+    <pre><code>shasum -a 256 ~/Downloads/BRAMPP-*.dmg</code></pre>
   </div>
 </section>
 
-<section class="band" id="source">
+<section id="update">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Alternatif</span>
-      <h2>Kaynaktan derleme</h2>
+      <h2>BRAMPP'i ve sunucularınızı güncelleyin</h2>
     </div>
-    <p class="para">Depo MIT lisanslıdır ve Xcode 26 veya üzeriyle derlenir:</p>
+    <p class="para">BRAMPP her açılışta yeni bir sürüm çıkıp çıkmadığına bakar. Bunu Ayarlar → Güncelleme bölümünde kapatabilirsiniz. Yeni sürüm varsa bir pencere sürüm notlarını gösterir; varsayılan ayarda siz <b>İndir ve doğrula</b>'ya basmadan hiçbir şey inmez.</p>
+    <p class="para">BRAMPP sonra dosyanın SHA-256 değerini, imzasını, geliştiricisini ve Apple'ın noter onayını denetler. Biri tutmazsa dosyayı siler. Ardından <b>Güncelle ve yeniden başlat</b> uygulamayı değiştirir. Yeni sürüm açık kalmazsa eskisi geri konur.</p>
+    <p class="para">Güncelleme yönetici parolası istemez, Homebrew servisleriniz çalışmayı sürdürür. BRAMPP yeniden başladığı için açık paylaşımlar kapanır. BRAMPP bulunduğu klasöre yazamıyorsa doğrulanmış disk kalıbını açar, uygulamayı Uygulamalar klasörüne siz sürüklersiniz.</p>
+    <p class="para">Apache, PHP, MariaDB ve öbür paketler ayrıca güncellenir. Servisler sekmesindeki <b>Sürümleri denetle</b> yeni sürümleri gösterir. BRAMPP güncellemeden önce değişecek bütün paketleri listeler; aralarında MariaDB varsa önce veritabanlarını yedekler. Ardından güncellenen sunuculardan çalışmakta olanları yeniden başlatır. Terminal'de <code>brew upgrade</code> da kullanabilirsiniz; o zaman sunucuları siz yeniden başlatırsınız.</p>
+  </div>
+</section>
+
+<section id="uninstall">
+  <div class="wrap">
+    <div class="shead">
+      <h2>BRAMPP'i kaldırın</h2>
+    </div>
+    <ol class="steps">
+      <li><b>Alan Adları sekmesinde alan adlarınızı silin.</b> BRAMPP sunucu ayarlarını, sertifikalarını, <code>/etc/hosts</code> satırlarını ve loglarını kaldırır. Site klasörleri yerinde kalır. Siteleriniz BRAMPP olmadan da çalışsın istiyorsanız bu adımı atlayın.</li>
+      <li><b>Yapay zekâ istemcilerindeki kayıtları kaldırın.</b> Ayarlar → MCP bölümünde Claude Desktop'ı, Codex'i ya da beceriyi eklediyseniz oradan kaldırın.</li>
+      <li><b>BRAMPP'ten çıkın, uygulamayı silin.</b> Uygulama, Uygulamalar klasöründedir.</li>
+      <li><b>Ayar klasörünü silin:</b> <code>~/Library/Application Support/BRAMPP</code>. Ayarlarınız, yedekleriniz ve sertifikalar bu klasördedir. Homebrew'un Apache'sini ya da Nginx'ini kullanmayı sürdürecekseniz içindeki <code>ssl</code> klasörünü bırakın: <code>localhost</code> ve sitelerinizin ayarları oradaki dosyaları gösterir, dosyalar yoksa sunucular açılmaz.</li>
+      <li><b>Artık gerekmiyorsa sunucuları kaldırın.</b> Hepsi olağan Homebrew paketleridir; örneğin <code>brew uninstall httpd</code> Apache'yi kaldırır.</li>
+    </ol>
+    <p class="para">Sertifika otoritesi oturum açma anahtar zincirinizde kalır. Kaldırmak için Anahtar Zinciri Erişimi'ni açıp adı <code>mkcert</code> ile başlayan sertifikayı silin. Otoritenin dosyaları, <code>mkcert -CAROOT</code> komutunun yazdığı klasördedir. macOS, BRAMPP için küçük bir tercih dosyası da tutar: <code>~/Library/Preferences/Karaca.BRAMPP.plist</code>. Onu da silebilirsiniz.</p>
+  </div>
+</section>
+
+<section id="source">
+  <div class="wrap">
+    <div class="shead">
+      <h2>Kaynaktan derleyin</h2>
+    </div>
+    <p class="para">Kaynak kodu MIT lisansıyla açıktır, Xcode 26 ya da üstüyle derlenir:</p>
     <pre><code>git clone https://github.com/macitkaraca/brampp.git
 cd brampp/macos
 open BRAMPP.xcodeproj</code></pre>
-    <p class="para">BRAMPP şemasını seçip çalıştırın. Birim testler <code>BRAMPPTests</code> hedefindedir ve <kbd>⌘U</kbd> ile koşar — gerçek servislerinize dokunacak hiçbir şeyi değil, saf mantığı (sürüm karşılaştırma, yapılandırma ayrıştırma, bağımlılık sıralaması, yol doğrulama) sınarlar.</p>
+    <p class="para">BRAMPP şemasını seçip <kbd>⌘R</kbd>'ye basın. <kbd>⌘U</kbd> birim testleri çalıştırır; testler sunucularınıza dokunmaz.</p>
+    <p class="para">Kendi derlediğiniz kopyada Developer ID imzası yoktur, bu yüzden BRAMPP onu güncelleyemez. Yeni sürüm için kodu çekip yeniden derleyin.</p>
   </div>
 </section>
 
 <section id="trouble">
   <div class="wrap">
     <div class="shead">
-      <span class="eyebrow">Sorun giderme</span>
-      <h2>Bir şey ters gittiğinde</h2>
+      <h2>Sorun giderme</h2>
     </div>
-    <h3 class="sub-h">"BRAMPP açılamıyor"</h3>
-    <p class="para">Neredeyse her zaman eski bir indirmedir. İmzalama ve noter onayı belirli bir sürümle geldi; ondan önce kaydedilmiş bir DMG hâlâ Gatekeeper'a takılır. Uygulamalar'daki kopyayı silin, Çöp Kutusu'nu boşaltın ve <a href="https://github.com/macitkaraca/brampp/releases/latest">Releases</a> sayfasından güncel DMG'yi yeniden indirin. Sürerse, macOS'un tam olarak neye itiraz ettiğine bakın:</p>
-    <pre><code>spctl -a -vvv -t exec /Applications/BRAMPP.app</code></pre>
-    <h3 class="sub-h">Port zaten kullanımda</h3>
-    <p class="para">macOS kendi Apache'siyle gelir ve arada bir çalışır hâlde olur. BRAMPP portun kullanımda olduğunu söyler ve servisi başlatmaz. Portu kimin tuttuğunu <code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code> gösterir; <b>Servisler → Teşhis</b> yalnızca sizin kullanıcınızla çalışan süreçleri görür. Tutan sistem kopyasıysa durdurun:</p>
-    <pre><code>sudo launchctl unload -w /System/Library/LaunchDaemons/org.apache.httpd.plist</code></pre>
-    <h3 class="sub-h">Yeni alan adı sunulmuyor</h3>
-    <p class="para">Tarayıcı adresi hiç bulamıyorsa <code>/etc/hosts</code> satırı eksik olabilir: <b>Servisler → Teşhis</b> böyle alan adlarını listeler. Alan adını devre dışı bırakıp yeniden etkinleştirmek satırı ekler; bu, vhost dosyasını da yeniden üretir ve çalışan uygulamasını durdurur.</p>
-    <p class="para">Bir alan adı web sunucusuna görünmez gibiyse, Servisler sekmesinden o servisi yeniden başlatın — güncel bir derlemede bu tekrarlıyorsa lütfen alan adının platformunu ve web sunucusunu belirterek bir issue açın; bu, etrafından dolaşmanız gereken bir durum değil, bir hatadır.</p>
-    <h3 class="sub-h">Tarayıcı hâlâ sertifikadan şikâyetçi</h3>
-    <p class="para">Sihirbazın mkcert adımını tamamladığından emin olun; otoritenin yalnızca üretilmiş olması yetmez, oturum anahtar zincirinizde güvenilir olması gerekir; <b>Servisler → Teşhis</b> bunu gösterir. <a href="{{UP}}guides/local-https/">Yerel HTTPS rehberi</a> neye bakacağınızı ve her şey doğruyken bile <code>.local</code> uzantısının neden başarısız olabileceğini anlatıyor.</p>
+
+    <h3 class="sub-h" id="cannot-verify">"Apple, BRAMPP'in kötü amaçlı yazılım içermediğini doğrulayamadı"</h3>
+    <p class="para"><b>Neden:</b> Dosya, Apple'ın noter onayından geçen ilk sürüm olan 1.2'den (8 Ağustos 2026) eskidir ya da yolda bozulmuş veya değiştirilmiştir.</p>
+    <p class="para"><b>Çözüm:</b> Uygulamalar klasöründeki kopyayı silin ve DMG'yi <a href="https://github.com/macitkaraca/brampp/releases/latest">son sürümün sayfasından</a> yeniden indirin. İleti yine çıkarsa <a href="#signature">İmzayı denetleyin</a> başlığındaki <code>spctl</code> komutu nedenini gösterir.</p>
+
+    <h3 class="sub-h" id="homebrew-missing">Sihirbaz Homebrew'un kurulu olmadığını söylüyor</h3>
+    <p class="para"><b>Neden:</b> Bu Mac'te <code>/opt/homebrew/bin/brew</code> yok. Homebrew'un yükleyicisi yönetici parolasını Terminal'de sorduğu için BRAMPP onu arka planda çalıştırmaz.</p>
+    <p class="para"><b>Çözüm:</b> Homebrew'un yanındaki Kur'a basın. Terminal açılır ve resmî betik çalışır; parolanızı orada yazın ve bitmesini bekleyin. Sonra BRAMPP'e dönüp Yeniden Kontrol Et'e basın. Betiği kendiniz de çalıştırabilirsiniz:</p>
+    <pre><code>/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"</code></pre>
+
+    <h3 class="sub-h" id="port-in-use">Port kullanımda olduğu için Apache ya da Nginx başlamıyor</h3>
+    <p class="para"><b>Neden:</b> 80, 443, 8080 ya da 8443 portunu başka bir program dinliyor, örneğin başka bir yerel sunucu ya da bir konteyner. Açılan pencerede port ve programın adı yazar. BRAMPP adı yalnızca program sizin kullanıcı hesabınızla çalışıyorsa görebilir. macOS ile gelen Apache gibi root olarak çalışan programları şu komut gösterir:</p>
+    <pre><code>sudo lsof -nP -iTCP:80 -sTCP:LISTEN</code></pre>
+    <p class="para"><b>Çözüm:</b> O programı kapatın. macOS ile gelen Apache normalde kapalıdır; çalışıyorsa şu komut onu durdurur ve kapalı tutar:</p>
+    <pre><code>sudo /usr/sbin/apachectl stop</code></pre>
+    <p class="para">Öbür programa ihtiyacınız varsa Apache'ye başka bir port verin: Servisler sekmesinde Apache satırındaki dişliye basın, HTTP Port ya da HTTPS Port değerini değiştirin ve Kaydet ve Yeniden Başlat'a basın. Nginx satırında da aynı düğme vardır. İki sunucu aynı portu istiyorsa ikisinin portuna da oradan bakın. Homebrew ikisini de 8080 portuyla kurar; BRAMPP'te Apache 80 ve 443'ü, Nginx 8080 ve 8443'ü kullanır.</p>
+
+    <h3 class="sub-h" id="config-error">Apache ya da Nginx yeniden başlamıyor, pencerede bir dosyanın satırı yazıyor</h3>
+    <p class="para"><b>Neden:</b> Ayarda bir hata vardır; çoğunlukla elle düzenlenmiş bir dosyadadır. BRAMPP yeniden başlatmadan önce ayarı denetler, hata varsa çalışan sunucuya dokunmaz; siteleriniz açık kalır.</p>
+    <p class="para"><b>Çözüm:</b> Pencerede yazan satırı düzeltin, sonra sunucuyu yeniden başlatın. Şu komutlar dosyaları Terminal'de, sunucuya dokunmadan denetler:</p>
+    <pre><code>/opt/homebrew/bin/apachectl configtest
+/opt/homebrew/bin/nginx -t</code></pre>
+
+    <h3 class="sub-h" id="password">Alan adı oluştururken macOS yönetici parolası istiyor</h3>
+    <p class="para"><b>Neden:</b> Alan adı, kendi Mac'inizi göstersin diye <code>/etc/hosts</code> dosyasına yazılır. Bu dosyayı yalnızca yönetici değiştirebilir. Parolayı macOS'in kendi penceresi sorar. BRAMPP parolanızı görmez ve arka planda yönetici yetkisiyle çalışan bir yardımcı bırakmaz.</p>
+    <p class="para"><b>Çözüm:</b> Parolayı girin. Pencereyi üç kez iptal ederseniz BRAMPP nasıl devam edeceğini sorar: <b>Atla ve devam et</b> alan adını bu kayıt olmadan oluşturur, <b>İptal et</b> hiçbir şey oluşturmaz. Kayıt olmadan alan adı tarayıcıda açılmaz.</p>
+
+    <h3 class="sub-h" id="domain-not-found">Tarayıcı yeni alan adını bulamıyor</h3>
+    <p class="para"><b>Neden:</b> <code>/etc/hosts</code> dosyasında alan adının satırları eksiktir; örneğin parola penceresi iptal edilmiştir. <b>Servisler → Teşhis</b> böyle alan adlarını listeler.</p>
+    <p class="para"><b>Çözüm:</b> İki satırı Terminal'de, kendi alan adınızla ekleyin:</p>
+    <pre><code>printf '127.0.0.1\tprojem.test\n::1\tprojem.test\n' | sudo tee -a /etc/hosts</code></pre>
+    <p class="para">Ya da BRAMPP'te alan adına sağ tıklayıp önce Devre Dışı Bırak'ı, sonra Etkinleştir'i seçin. BRAMPP etkin alan adlarının eksik satırlarını hep birlikte yazar. Bu arada bu alan adının sunucu ayarını da yeniden yazar, uygulamasını durdurur ve paylaşımını kapatır. O ayarı elle düzenlediyseniz komutu kullanın.</p>
+
+    <h3 class="sub-h" id="wrong-page">Adres başka bir sayfa açıyor</h3>
+    <p class="para"><b>Neden:</b> Web sunucusu bu alan adının dosyasını yüklememiştir; varsayılan sayfasıyla ya da başka bir siteyle yanıt verir.</p>
+    <p class="para"><b>Çözüm:</b> Servisler sekmesinde alan adının web sunucusunu yeniden başlatın. Güncel sürümde yine olursa lütfen alan adının platformunu ve web sunucusunu yazarak <a href="https://github.com/macitkaraca/brampp/issues">bildirin</a>.</p>
+
+    <h3 class="sub-h" id="certificate-warning">Tarayıcı sertifika uyarısı veriyor</h3>
+    <p class="para"><b>Neden:</b> Tarayıcı, Mac'inizdeki sertifika otoritesine güvenmiyor. Sihirbazın mkcert adımı atlanmıştır ya da otorite eklenirken tarayıcı zaten açıktı.</p>
+    <p class="para"><b>Çözüm:</b> Ayarlar → SSL bölümünü açın. "Sistem tarafından güvenilir" yazmıyorsa Sertifika Otoritesini Kur satırındaki Kur'a basın. Sonra tarayıcıdan tamamen çıkıp yeniden açın. Alan adı sertifikasız oluşturulduysa ayarlarında SSL (HTTPS) seçeneğini açıp kaydedin. Tarayıcı iletilerinin anlamını <a href="{{UP}}guides/local-https/">Mac'te localhost HTTPS</a> rehberi anlatır.</p>
+
+    <h3 class="sub-h" id="answers-503">Site 502 ya da 503 yanıtı veriyor</h3>
+    <p class="para"><b>Neden:</b> Web sunucusu çalışıyor, arkasındaki program çalışmıyor. PHP sitesinde bu PHP-FPM'dir; Node.js, Python ve .NET'te sizin uygulamanızdır.</p>
+    <p class="para"><b>Çözüm:</b> PHP sitesi için Servisler sekmesinde sitenin PHP sürümünü başlatın. Uygulama için alan adının satırındaki ▶ düğmesine basın. Uygulama yine durursa aynı satırdan logunu açın; neden çoğunlukla son satırlardadır.</p>
+
+    <h3 class="sub-h" id="mcp-missing">Claude ya da Codex BRAMPP'i görmüyor</h3>
+    <p class="para"><b>Neden:</b> MCP sunucusu kapalıdır, istemci başka bir port kullanıyordur ya da son değişiklikten sonra yeniden bağlanmamıştır.</p>
+    <p class="para"><b>Çözüm:</b> Ayarlar → MCP bölümünde MCP sunucusunu etkinleştir seçeneğini açın ve BRAMPP'i açık tutun. Sunucu yanıt veriyorsa şu komut <code>405</code> yazar:</p>
+    <pre><code>curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8765/mcp</code></pre>
+    <p class="para">Sonra istemciyi yeniden başlatın. Claude Desktop'tan tamamen çıkmanız gerekir; Claude Desktop ayrıca Node.js ister. Yalnızca bazı araçlar eksikse izinlere bakın: İzin yok seçili alanın araçları görünmez. <a href="{{UP}}mcp/#trouble">Araçlar görünmediğinde bakılacak yerlerin</a> tamamı MCP sayfasındadır.</p>
   </div>
 </section>
 
 <div class="nextprev">
-  <a href="{{UP}}features/"><small>Sırada</small><b>BRAMPP neleri yönetiyor →</b></a>
-  <a href="{{UP}}guides/"><small>Ayrıca</small><b>Rehberler →</b></a>
+  <a href="{{UP}}features/"><small>Ayrıntılar</small><b>BRAMPP neleri yönetir</b></a>
+  <a href="{{UP}}guides/"><small>Komutlarıyla birlikte</small><b>Yerel geliştirme rehberleri</b></a>
 </div>

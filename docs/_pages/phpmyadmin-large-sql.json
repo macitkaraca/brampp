@@ -1,0 +1,15 @@
+{
+ "published": "2026-12-31",
+ "modified": "2026-12-31",
+ "path": "guides/phpmyadmin-large-sql",
+ "nav": "guides/",
+ "type": "TechArticle",
+ "en": {
+  "title": "Import a Large SQL File in phpMyAdmin on a Mac",
+  "desc": "Fix “file too large”, 413 and 504 in phpMyAdmin with Homebrew: which limit each message means, how to raise it for phpMyAdmin only, and import in Terminal."
+ },
+ "tr": {
+  "title": "phpMyAdmin'de büyük SQL dosyası yükleme (Mac)",
+  "desc": "phpMyAdmin'de “dosya çok büyük”, 413 ve 504 hatalarının nedeni, sınırı Homebrew'da yalnızca phpMyAdmin için yükseltme ve Terminal'den içe aktarma."
+ }
+}

@@ -1,66 +1,86 @@
-<h1>Yerel geliştirme ortamınız için MCP sunucusu</h1>
-<p class="lede">Bir asistana makinenizde kabuk erişimi vermek kolay ve pervasız. Model Context Protocol daha dar bir şey sunuyor: tanımlı bir işlem kümesi ve sizin belirlediğiniz bir sınır.</p>
-<p class="meta">MCP'nin yerel geliştirmede değiştirdikleri · izin kapsamları · güvenli bir araç yüzeyi neye benzer</p>
+<h1>Mac'te MySQL ve yerel siteler için MCP sunucusu</h1>
+<p class="lede">Bir MCP sunucusu, Claude Code'un Mac'inizdeki MySQL ya da MariaDB veritabanını okuyup değiştirebilmesini sağlar. Ücretsiz ve açık kaynak BRAMPP uygulamasının içinde böyle bir sunucu vardır: sunucuyu açar, projenize kısa bir <code>.mcp.json</code> dosyası koyar ve sorunuzu kendi cümlenizle yazarsınız. SQL salt okunur çalışır; değişiklik için hem sizin izniniz hem de çağrıdaki onay gerekir. Aynı sunucu yerel sitelerinizi de yönetir.</p>
 
-<h2>"Terminal versek yeter" yaklaşımının sorunu</h2>
-<p>Bir asistanın geliştirme ortamınızı yönetmesinin en hızlı yolu ona kabuk vermek. Hemen çalışır ve iş için yanlış biçimdir.</p>
-<p>Kabuğun sözlüğü yoktur. Asistanın sizin tam dizin düzeninizi bilmesi, yapılandırma yollarını tahmin etmesi ve sürümler arasında değişen insan okunur çıktıyı ayrıştırması gerekir. Her işlem serbest metin olduğu için "okuyabilirsin ama yazamazsın" demenin bir yolu yoktur — veritabanlarını listeleyen komut, birini silen komutla aynı kapıdan geçer.</p>
-<p>Üstelik sonuçlar araçlarınıza görünmez. Asistan bir yapılandırma dosyasını doğrudan düzenlerse, o dosyayı yöneten uygulamanın haberi olmaz; bellekteki durumu ile diskteki dosya sessizce ayrışır.</p>
+<h2 id="mysql">Claude Code'u yerel MySQL ya da MariaDB veritabanına bağlamak</h2>
+<p>Apple Silicon işlemcili, macOS 14 ya da üstü bir Mac, <a href="{{UP}}install/">BRAMPP</a> ve Claude Code gerekir. MCP sunucusu uygulamanın parçasıdır, ayrıca bir paket kurmazsınız.</p>
+<ol>
+<li><strong>Veritabanını başlatın.</strong> MariaDB kurulu değilse BRAMPP'in Servisler sekmesinde yanındaki Kur düğmesine basın, sonra başlatın. Homebrew ile kurulmuş MySQL de çalışır; <code>127.0.0.1</code> adresinde, 3306 portunda yanıt vermesi yeter.</li>
+<li><strong>root parolasını denetleyin.</strong> Araçlar önce <code>root</code> kullanıcısını parolasız dener; BRAMPP'in kurulum sihirbazı MariaDB'yi böyle ayarlar. <code>root</code> kullanıcınızın parolası varsa onu <code>~/.my.cnf</code> dosyasına yazın, böylece parola sohbette hiç geçmez:
+<pre><code>[client]
+password=parolaniz</code></pre></li>
+<li><strong>Sunucuyu açın.</strong> BRAMPP'te Ayarlar → MCP bölümündeki MCP sunucusunu etkinleştir anahtarını açın. Veritabanları alanı Okuma + Yazma ile başlar. Claude Code yalnızca baksın isterseniz Okuma seçin.</li>
+<li><strong>Sunucuyu projenize ekleyin.</strong> Şunu projenin kök klasörüne <code>.mcp.json</code> adıyla kaydedin:
+<pre><code>{
+  "mcpServers": {
+    "brampp": {
+      "type": "http",
+      "url": "http://127.0.0.1:8765/mcp"
+    }
+  }
+}</code></pre></li>
+<li><strong>Sorunuzu yazın.</strong> Claude Code'u o klasörde başlatın, sunucuyu onaylayın ve örneğin şunu yazın: "magaza veritabanında hangi tablolar var? siparisler tablosunun sütunlarını göster."</li>
+</ol>
+<p>Claude Desktop ve ChatGPT Codex aynı adresi başka dosyalarla kullanır. <a href="{{UP}}mcp/#clients">Bütün istemcilerin kurulumu</a> MCP sayfasındadır. Araçlar yalnızca bu Mac'teki veritabanı sunucularına bağlanır. PostgreSQL için de aynı yol geçerlidir; yardımcı o zaman çağrıya <code>engine: "postgres"</code> ekler.</p>
 
-<h2>MCP gerçekte nedir</h2>
-<p><a href="https://modelcontextprotocol.io">Model Context Protocol</a>, bir asistan ile yetenek sunan bir program arasındaki JSON-RPC arayüzü. Program bir <em>araç</em> listesi yayınlar — her birinin adı, açıklaması ve argümanları için tipli bir şeması vardır — asistan da onları adıyla çağırır.</p>
-<p>Bundan üç özellik doğar ve kabuğa tercih etmenin bütün gerekçesi bunlardır:</p>
-<ul>
-<li><strong>Sözlük açıktır.</strong> <code>list_domains</code> ya vardır ya yoktur. Deneme yanılmayla keşfedilecek bir şey kalmaz.</li>
-<li><strong>Argümanlar tipli ve doğrulanmıştır</strong>; hatalı bir çağrı iş yarıda kalmadan sınırda reddedilir.</li>
-<li><strong>Yüzey sonludur.</strong> Araç olmayan şey yapılamaz — "yapılmamalı" değil, yapılamaz.</li>
-</ul>
+<h2>Claude Code sorunuzdan sorguya nasıl ulaşır</h2>
+<p>Bu araçlarla Claude Code'un ad tahmin etmesi gerekmez. Önce tablolara, sonra sütunlara bakabilir, sorguyu ondan sonra yazar. magaza adlı bir veritabanıyla örnek:</p>
+<pre><code>Siz          Kaç sipariş hâlâ açık?
+db_tables    magaza → musteriler, siparisler, siparis_satirlari
+db_describe  siparisler → id, musteri_id, durum, tutar, tarih
+db_query     SELECT durum, COUNT(*) FROM siparisler GROUP BY durum
+Yanıt        yeni 14, odendi 231, gonderildi 1906</code></pre>
+<p>Yardımcı bu sırayı <code>brampp_mysql</code> beceri dosyasından öğrenir. Dosyayı Ayarlar → MCP'deki Beceriyi Kur düğmesi kurar.</p>
 
-<h2>Sunucu neden uygulamanın içinde olmalı</h2>
-<p>Geliştirme ortamı için bir MCP sunucusu, aynı servislerle konuşan bağımsız bir süreç olabilir. Akla ilk gelen tasarım budur ve çözmesi gereken sorunu geri getirir: aynı yapılandırmayı yöneten iki program, biri bir şey değiştirdiğinde ayrışır.</p>
-<p>Sunucuyu, o durumun zaten sahibi olan uygulamanın <em>içinde</em> çalıştırmak bunu ortadan kaldırır. Araçlar, düğmelerin çağırdığı kod yollarını çağırır. Ayrışacak ikinci bir uygulama yoktur ve pencere araç çalıştığı anda güncellenir, çünkü aynı nesne grafiğidir.</p>
-<div class="callout"><p><b>Bedeli bir bağımlılıktır.</b> Uygulama kapalıysa uç nokta da yoktur. Bunu örtmek yerine açıkça söylemek gerekir — çözüm sunucuyu dışarı taşımak değil, uygulamanın oturumla birlikte başlamasıdır.</p></div>
+<h2 id="sql-limits">SQL sınırları nasıl çalışır</h2>
+<p>BRAMPP her ifadeye, çalıştırmadan önce üç düzeyden birini verir: okuma, yazma ya da yıkıcı. Her düzeyin ne istediği <a href="{{UP}}mcp/#sql">MCP sayfasında</a> yazar. Düzey şöyle bulunur.</p>
+<p><strong>Çoğu zaman ilk kelime belirler.</strong> <code>SELECT</code> ve <code>SHOW</code> okur, <code>UPDATE</code> yazar, <code>DROP</code> yıkıcıdır. BRAMPP'in tanımadığı bir kelime de yıkıcı sayılır. İfadedeki diğer kelimeler burada önemli değildir, bu yüzden şunların hepsi okumadır:</p>
+<pre><code>SELECT 'delete me' AS aciklama;                         -- metin
+SELECT REPLACE(url, 'http:', 'https:') FROM yazilar;    -- işlev
+SELECT updated_at FROM siparisler;                      -- sütun adı</code></pre>
+<p><strong>Bazen ilk kelime yetmez.</strong> <code>WITH</code>, <code>EXPLAIN ANALYZE</code> ve <code>MERGE</code> için BRAMPP ifadenin gerisini de okur. Şu PostgreSQL ifadesi okuma gibi başlar ama satır siler, bu yüzden yıkıcıdır:</p>
+<pre><code>WITH silinen AS (DELETE FROM oturumlar RETURNING id)
+SELECT * FROM silinen;</code></pre>
+<p><strong>Dosya açan ifadeler her düzeyde reddedilir.</strong> Veritabanı izni diskinizi kapsamaz. Şu ifade çalışmaz; <code>INTO OUTFILE</code>, <code>LOAD DATA</code> ve PostgreSQL'in <code>COPY</code> komutu da çalışmaz:</p>
+<pre><code>SELECT LOAD_FILE('/etc/passwd');</code></pre>
+<p><strong>Veritabanı sunucusu ikinci engeldir.</strong> Okumalar salt okunur bir işlemde (transaction) çalışır, bu yüzden yazan bir işlevi çağıran <code>SELECT</code> bile başarısız olur. MariaDB ve MySQL'de ifade sunucuya veri olarak gider ve tek ifade kabul eden <code>PREPARE</code> ile derlenir. <code>mysql</code> programı onu hiç metin olarak almaz; kabuk açan <code>\!</code> gibi kendi komutları bu yüzden çalışamaz. PostgreSQL'de BRAMPP, kesin olarak çözümleyemediği her ifadeyi reddeder.</p>
 
-<h2>İzin kapsamları araç sayısından önemli</h2>
-<p>"25 araç" güvenlik hakkında hiçbir şey söylemez. Önemli olan, alan bazında asistanın neye izinli olduğuna karar verebilmeniz — ve bu kararın birden fazla yerde uygulanması.</p>
-<p>İşe yarayan model, araçları kapsamlara ayırıp her kapsama üç düzey verir:</p>
+<h2>Yardımcıya veri değiştirme izni vermek</h2>
+<p>Bir değişiklik için iki şey gerekir: Veritabanları alanında Okuma + Yazma izni ve çağrıda bir argüman. <code>INSERT</code>, <code>UPDATE</code>, <code>REPLACE</code> ve <code>MERGE</code> için <code>allow_write</code> yeter. <code>DELETE</code> ya da <code>ALTER</code> gibi veri ya da tablo kaybettirebilen ifadeler ayrıca <code>allow_destructive</code> ister. Bir çağrı şöyle görünür:</p>
+<pre><code>{
+  "sql": "UPDATE siparisler SET durum = 'odendi' WHERE id = 1042",
+  "database": "magaza",
+  "allow_write": true
+}</code></pre>
+<p>Bu argümanları yardımcı kendisi gönderir; amaçları, yanlışlıkla yapılan değişiklikleri önlemektir. Asıl sınırı siz izinle koyarsınız: Veritabanları Okuma'dayken hiçbir argüman bir ifadenin veri değiştirmesini sağlamaz. Okuma + Yazma'da ise iki argümanı birlikte, veritabanı sunucusuna tam erişim sayın; bu yolla yazılan bir saklı yordam dosyalara da ulaşabilir.</p>
+<p>Büyük değişiklikler için güvenli sıra:</p>
+<ol>
+<li>Veritabanını <code>db_export</code> ile dışa aktarın.</li>
+<li>Aynı <code>WHERE</code> koşuluyla satırları sayın.</li>
+<li>Değişikliği yapın.</li>
+<li>Saydığınız satır sayısını, yanıttaki etkilenen satır sayısıyla karşılaştırın.</li>
+</ol>
+<p>İçe aktarmadan önce de dışa aktarın, çünkü bir döküm var olan tabloların yerine geçebilir. Yalnızca güvendiğiniz dosyaları içe aktarın: PostgreSQL'de bir döküm Mac'inizde komut çalıştırabilir.</p>
+
+<h2>Neden her alanın ayrı izni var</h2>
+<p>Bir yardımcının Terminal'de çalıştırdığı komut, kullanıcı hesabınızın bütün yetkilerine sahiptir. Veritabanlarını listeleyen de silen de aynı <code>mysql</code> programıdır; kabuk ikisini birbirinden ayırmaz. BRAMPP'in araçları ise sabit bir listedir. Listede olmayan bir iş sunucu üzerinden yapılamaz ve bir istemcinin listenin ne kadarını göreceğine her alan için siz karar verirsiniz.</p>
+<p>Bu yüzden araç sayısı risk hakkında az şey söyler. Riski belirleyen, seçtiğiniz düzeylerdir. Sık yapılan işlere şunlar yeter:</p>
 <table>
-<thead><tr><th>Kapsam</th><th>İzin yok</th><th>Okuma</th><th>Okuma + yazma</th></tr></thead>
+<thead><tr><th scope="col">İş</th><th scope="col">Alan Adları</th><th scope="col">Servisler</th><th scope="col">Veritabanları</th><th scope="col">Loglar</th><th scope="col">Paylaşım</th></tr></thead>
 <tbody>
-<tr><td>Alan Adları</td><td>görünmez</td><td>listeleme, uygulama durumu, sağlık denetimi</td><td>oluşturma, güncelleme, etkinleştirme, uygulama başlatma</td></tr>
-<tr><td>Servisler</td><td>görünmez</td><td>durum</td><td>başlat, durdur, yeniden başlat, kur</td></tr>
-<tr><td>Veritabanları</td><td>görünmez</td><td>listeleme, salt-okunur SQL</td><td>oluşturma, yedek, geri yükleme, yazma</td></tr>
-<tr><td>Loglar</td><td>görünmez</td><td>okuma</td><td>—</td></tr>
-<tr><td>Paylaşım</td><td>görünmez (varsayılan)</td><td>listeleme</td><td>herkese açık adres açma ve kapatma</td></tr>
+<tr><th scope="row">Veri hakkında soru sormak</th><td>İzin yok</td><td>İzin yok</td><td>Okuma</td><td>İzin yok</td><td>İzin yok</td></tr>
+<tr><th scope="row">Bir sitenin neden açılmadığını bulmak</th><td>Okuma</td><td>Okuma</td><td>İzin yok</td><td>Okuma</td><td>İzin yok</td></tr>
+<tr><th scope="row">Yeni bir proje kurmak</th><td>Okuma + Yazma</td><td>Okuma + Yazma</td><td>Okuma + Yazma</td><td>Okuma</td><td>İzin yok</td></tr>
+<tr><th scope="row">Siteyi bir müşteriye göstermek</th><td>Okuma</td><td>Okuma</td><td>İzin yok</td><td>Okuma</td><td>Okuma + Yazma</td></tr>
 </tbody>
 </table>
-<p>Bunu süsten çıkarıp gerçek yapan iki ayrıntı var.</p>
-<p><strong>İzin verilmeyen araç hiç gönderilmez.</strong> <code>tools/list</code> yanıtını süzmek, asistanın o yeteneğin varlığını bilmemesi demektir; denemeye karar veremez, size seçenek olarak da söyleyemez.</p>
-<p><strong>Çağrı ayrıca reddedilir.</strong> Liste süzmesi tek başına güvenlik sınırı değildir — araç adını sabit yazmış bir istemci onu atlar. İzin, çağrı geldiğinde yeniden denetlenmelidir.</p>
+<p>Kurulumdan sonra Paylaşım dışındaki bütün alanlar Okuma + Yazma düzeyindedir. Yalnızca bakmasını istediğiniz bir yardımcıyı bağlamadan önce düzeyleri düşürün.</p>
+<p>İzin verilmeyen araç, istemcinin listesinde yer almaz. Bu tek başına yetmezdi, çünkü bir istemci aracın adını önceki oturumdan hatırlayabilir. BRAMPP bu yüzden her çağrıyı yeniden denetler.</p>
+<div class="callout"><p><b>Yanıtlar Mac'inizden çıkabilir.</b> Sorgudan dönen satırlar konuşmanın parçası olur; model bulutta çalışıyorsa sağlayıcısına gider. Sunucunun diğer sınırları MCP sayfasındaki <a href="{{UP}}mcp/#security">Güvenlik</a> bölümünde yazar.</p></div>
 
-<h2>Varsayılan salt okuma, özellikle SQL'de</h2>
-<p>Geliştirme ortamındaki en tehlikeli araç serbest SQL'dir ve naif uygulama ilk kelimeye bakar. Bu hemen çöker:</p>
-<pre><code>-- WITH ile başlıyor, her şeyi siliyor
-WITH gitti AS (DELETE FROM users RETURNING *) SELECT * FROM gitti;
+<h2>Sunucu neden uygulamanın içinde</h2>
+<p>Ayrı bir sunucu programı, BRAMPP ile aynı yapılandırma dosyalarını yönetirdi. İkisinden biri bir şey değiştirdiğinde diğeri eski durumu gösterirdi. BRAMPP'in araçları bu yüzden uygulamanın içinde çalışır ve düğmelerin arkasındaki kodu kullanır. Yardımcının oluşturduğu site hemen listededir; pencerede yaptığınız her değişikliği yardımcı da görür.</p>
+<p>Bunun bedeli, BRAMPP'in açık olması gerektiğidir. Sunucuyu her gün kullanıyorsanız Ayarlar → Genel'deki Girişte BRAMPP'i başlat seçeneğini açın.</p>
 
--- SELECT ile başlıyor, diskten dosya okuyor
-SELECT LOAD_FILE('/etc/passwd');</code></pre>
-<p>Önek kontrolü ikisini de geçirir. İfadenin gövdesi hem veri değiştiren komutlar hem de dosya sistemine uzanan fonksiyonlar için incelenmelidir — <code>LOAD_FILE</code>, <code>pg_read_file</code>, <code>lo_import</code>, <code>INTO OUTFILE</code>.</p>
-<p>Zor olan yarısı, dürüst sorguları bozmadan katı kalmak. Şunların hepsi meşru okumadır ve geçmelidir:</p>
-<pre><code>SELECT 'delete me' AS not_;      -- tehlikeli kelime, dizge içinde
-SHOW CHARACTER SET;              -- içinde SET geçiyor
-SELECT updated_at FROM siparis;  -- içinde UPDATE geçiyor</code></pre>
-<p>Yazmak mümkün kalmalı — ama hem açık bir bayrağın hem yazma izninin arkasında, yani bir dikkatsizlikle değil iki bilinçli adımla.</p>
-
-<h2>Loopback'te tutun, varsayılan kapalı</h2>
-<p>Yerel bir geliştirme sunucusunun ağdan bağlantı kabul etmesi için sebep yok. <code>0.0.0.0</code> yerine <code>127.0.0.1</code>'e bağlanmak, asistanınızın kullandığı bir araçla kafedeki herkesin erişebileceği bir servis arasındaki farktır.</p>
-<p>Varsayılan kapalı olması aynı sebeple önemli: kimsenin açmadığı yetenek kötüye kullanılamaz. Gelen isteklerde <code>Origin</code> başlığını denetlemek, ziyaret ettiğiniz bir web sayfasının kendi tarayıcınızdan o porta ulaşmaya çalıştığı boşluğu kapatır.</p>
-
-<h2>Asistana nasıl kullanacağını anlatın</h2>
-<p>Araç listesi belge değildir. Adlar ve şemalar neyin var olduğunu söyler; ne zaman başvurulacağını ya da işlemlerin hangi sırayla yapılacağını söylemez. Beceri dosyalarının doldurduğu boşluk budur: istemcinin araçlarla birlikte yüklediği, iş akışlarını ve kısıtları anlatan düz metin.</p>
-<p>Değerli olan kısım şemanın ifade edemediğidir — döküm uygulamadan önce yedek al; yıkıcı SQL'i önce kullanıcıya doğrulat; veritabanı adını tahmin etme, listele; bir araç eksikse bu bir izin ayarıdır, kabuğa dönmek için gerekçe değil.</p>
-
-<h2>BRAMPP bunu nasıl yapıyor</h2>
-<p><a href="{{UP}}">BRAMPP</a> çalışan uygulamanın içinden <code>127.0.0.1</code> üzerinde bir MCP sunucusu yayınlıyor; siz açana kadar kapalı. Yukarıdaki beş kapsamda 25 araç sunuyor, burada anlatılan iki katmanlı izin modelini ve SQL kurallarını uyguluyor, ayrıca asistanın bunları nasıl kullanacağını bilmesi için iki beceri dosyası kuruyor.</p>
-<p>MIT lisanslı, ücretsiz ve açık kaynak — sunucu, izin denetimleri ve SQL süzgeci sınırların tam olarak nerede olduğunu görmek isterseniz depoda.</p>
-<a class="backlink" href="{{UP}}">← BRAMPP'e dön</a>
+<h2>Sunucu hakkında daha fazlası</h2>
+<p><a href="{{UP}}mcp/">MCP sayfasında</a> bütün araçlar argümanlarıyla birlikte, her istemcinin kurulumu ve <a href="{{UP}}mcp/#trouble">araçlar görünmediğinde</a> izlenecek adımlar yer alır.</p>
+<a class="backlink" href="{{UP}}">← BRAMPP ana sayfası</a>

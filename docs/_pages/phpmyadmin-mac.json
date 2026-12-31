@@ -1,0 +1,15 @@
+{
+ "published": "2026-12-31",
+ "modified": "2026-12-31",
+ "path": "guides/phpmyadmin-mac",
+ "nav": "guides/",
+ "type": "TechArticle",
+ "en": {
+  "title": "Install phpMyAdmin on a Mac with Homebrew",
+  "desc": "Install phpMyAdmin on a Mac with Homebrew, open it with Apache or Nginx, and fix MariaDB's “Access denied for user 'root'@'localhost'” (1698) at sign-in."
+ },
+ "tr": {
+  "title": "Mac'e phpMyAdmin kurulumu (Homebrew ile)",
+  "desc": "Mac'te Homebrew ile phpMyAdmin kurun, Apache ya da Nginx'te açın, MariaDB'nin “Access denied for user 'root'@'localhost'” (1698) hatasını çözün."
+ }
+}

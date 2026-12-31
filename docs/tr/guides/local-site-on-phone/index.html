@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Localhost&#x27;a telefondan bağlanma ve siteyi paylaşma (Mac)</title>
+<meta name="description" content="localhost ve .test adları yalnızca Mac&#x27;te çalışır. Siteyi iPhone ya da Android&#x27;de aynı Wi-Fi üzerinden açın ya da geçici Cloudflare adresiyle paylaşın.">
+<link rel="canonical" href="https://macitkaraca.github.io/brampp/tr/guides/local-site-on-phone/">
+<link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/guides/local-site-on-phone/">
+<link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/guides/local-site-on-phone/">
+<link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/guides/local-site-on-phone/">
+<link rel="icon" type="image/png" href="../../../assets/icon-256.png">
+<link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Localhost&#x27;a telefondan bağlanma ve siteyi paylaşma (Mac)">
+<meta property="og:description" content="localhost ve .test adları yalnızca Mac&#x27;te çalışır. Siteyi iPhone ya da Android&#x27;de aynı Wi-Fi üzerinden açın ya da geçici Cloudflare adresiyle paylaşın.">
+<meta property="og:url" content="https://macitkaraca.github.io/brampp/tr/guides/local-site-on-phone/">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-tr.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Localhost'a telefondan bağlanma ve siteyi paylaşma (Mac)","description":"localhost ve .test adları yalnızca Mac'te çalışır. Siteyi iPhone ya da Android'de aynı Wi-Fi üzerinden açın ya da geçici Cloudflare adresiyle paylaşın.","inLanguage":"tr","datePublished":"2026-12-31","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/guides/local-site-on-phone/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"Rehberler","item":"https://macitkaraca.github.io/brampp/tr/guides/"},{"@type":"ListItem","position":3,"name":"Localhost'a telefondan bağlanma ve siteyi paylaşma (Mac)","item":"https://macitkaraca.github.io/brampp/tr/guides/local-site-on-phone/"}]}</script>
+<style>
+:root{
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+body{
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
+}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
+}
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
+}
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
+}
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
+}
+.btn{
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
+}
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
+.btn-primary{
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
+}
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
+}
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
+}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
+}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
+}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
+}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
+}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
+.guide p{margin:0 0 17px}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
+.guide li{margin:7px 0}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../../../tr/"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
+  <div class="navlinks" id="sitenav"><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/guides/" aria-current="true">Rehberler</a><a href="../../../tr/changelog/">Değişiklikler</a><a href="../../../tr/#faq">SSS</a></div>
+  <div class="barcta">
+    <div class="langs"><a href="../../../guides/local-site-on-phone/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/local-site-on-phone/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">İndir</a>
+  </div>
+</nav>
+<main id="main">
+<div class="pagehead">
+<p class="crumb"><a href="../../../tr/">BRAMPP</a> → <a href="../../../tr/guides/">Rehberler</a></p>
+<h1>Localhost'a telefondan bağlanma ve siteyi paylaşma (Mac)</h1>
+<p class="lede">iPhone'da ya da Android telefonda <code>localhost</code> telefonun kendisidir; <code>.test</code> adları ise yalnızca Mac'in <code>/etc/hosts</code> dosyasında kayıtlıdır. Aynı Wi-Fi'deyken geliştirme sunucusunu <code>--host</code> ile başlatın, telefonda Mac'in IP adresini portuyla açın: <code>http://192.168.1.20:5173</code>. Bir <code>.test</code> sitesini açmak ya da müşteriye göstermek için <code>cloudflared tunnel --url</code> komutunu kullanın. Komut, hesap istemeden 4-6 saniyede geçici ve herkese açık bir HTTPS adresi verir. Adres birkaç saniye sonra açılır; bazı günlerde bunun 22 dakikayı bulduğunu ölçtük.</p>
+<p class="meta">Denendi: macOS 27.2.1 · Apache 2.4.72 · Nginx 1.31.11 · PHP 8.5.14 · Node.js 22.24.0 · seçenekler cloudflared 2026.12.2'de denetlendi · telefonun ve tünelin istekleri curl ile taklit edildi</p>
+  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2026-12-31">Son güncelleme: 31 Aralık 2026</time></p>
+</div>
+<div class="guide">
+<h2>localhost ve .test telefonda neden açılmaz</h2>
+<p><code>localhost</code> her zaman adresi açan cihazın kendisidir; telefonda ise çalışan bir web sunucusu yoktur. <code>magaza.test</code> gibi bir ad, Mac'in <code>/etc/hosts</code> dosyasındaki bir satırdır. Diğer cihazlar bu dosyayı okumaz, DNS sunucuları da bu adı bilmez. Telefonda Mac'in IP adresini ya da herkese açık bir adresi kullanmanız gerekir.</p>
+
+<h2>Aynı Wi-Fi'deki telefondan localhost'a bağlanma</h2>
+<p>Bu yol, kendi portunda çalışan bir geliştirme sunucusu içindir.</p>
+<ol>
+<li>Terminal'de Mac'in IP adresini öğrenin. Komut bir şey yazmazsa <code>en1</code> ile deneyin.
+<pre><code>$ ipconfig getifaddr en0
+192.168.1.20</code></pre></li>
+<li>Sunucuyu, ağdan gelen bağlantıları kabul edecek biçimde başlatın. Vite bunun için <code>--host</code> ister ve telefonda açacağınız adresi <code>Network:</code> satırında gösterir.
+<pre><code>npm run dev -- --host</code></pre>
+PHP'nin kendi sunucusunda <code>localhost</code> yerine <code>0.0.0.0</code> yazın:
+<pre><code>php -S 0.0.0.0:8000</code></pre></li>
+<li>Telefonda adresin tamamını, <code>http://</code> ve port dahil yazın: <code>http://192.168.1.20:5173</code>.</li>
+</ol>
+<p>Artık aynı ağdaki her cihaz siteyi açabilir. Telefon açamıyorsa Mac'te <code>curl -I -m 5 http://192.168.1.20:5173</code> komutunu çalıştırın. Mac de yanıt alamıyorsa sunucu yalnızca localhost'u dinliyordur. Yalnızca telefon alamıyorsa önce telefonun aynı Wi-Fi'ye bağlı olduğunu doğrulayın, sonra programa macOS güvenlik duvarında izin verin: Sistem Ayarları &gt; Ağ &gt; Güvenlik Duvarı &gt; Seçenekler.</p>
+<p>Service worker'lar ve JavaScript ile kamera erişimi (<code>getUserMedia</code>) böyle bir adreste çalışmaz, çünkü ikisi de <a href="../../../tr/guides/local-https/">HTTPS ya da localhost</a> ister. Bunları tünelle deneyin.</p>
+
+<h2>IP adresini yazınca başka site açılıyor</h2>
+<p>Apache ve Nginx aynı portta birçok site sunar ve siteyi <code>Host</code> başlığındaki ada göre seçer. Telefon bu başlığa <code>192.168.1.20</code> yazar. Hiçbir sitenin adı bu olmadığı için <a href="https://httpd.apache.org/docs/2.4/vhosts/name-based.html">Apache ilk sanal sunucusunu</a>, <a href="https://nginx.org/en/docs/http/request_processing.html">Nginx de varsayılan sunucusunu</a> gösterir; o da çoğunlukla ilkidir. <code>eski.test</code> ve <code>magaza.test</code> ile yaptığımız denemede ikisi de <code>eski.test</code>'i gösterdi. IP adresini, görmek istediğiniz siteye ekleyin:</p>
+<pre><code># Apache, &lt;VirtualHost *:80&gt; içinde
+ServerName  magaza.test
+ServerAlias 192.168.1.20
+
+# Nginx, server { } içinde
+server_name magaza.test 192.168.1.20;</code></pre>
+<p>Değişikliği <code>/opt/homebrew/bin/apachectl -k graceful</code> ya da <code>nginx -s reload</code> ile yükleyin. Apache'de tam yolu yazın, çünkü macOS'in kendi <code>apachectl</code> komutu da vardır. Artık <code>http://192.168.1.20</code> adresi <code>magaza.test</code>'i açar. Port 80 değilse onu da ekleyin; Homebrew iki sunucuyu da 8080 portuna ayarlar. Modeminiz Mac'e sonradan başka bir adres verirse satırı değiştirin.</p>
+<p>HTTPS kullanan bir site için tünel gerekir. Sitenin HTTPS yönlendirmesi telefonu <code>https://magaza.test</code> adresine gönderir; telefon da <a href="../../../tr/guides/local-https/">mkcert</a>'in Mac'inizde ürettiği sertifikaya güvenmez.</p>
+
+<h2>Localhost'u geçici bir adresle internete açma</h2>
+<p>Cloudflare'in <a href="https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/">hızlı tüneli</a> (Quick Tunnel), herkese açık bir adresi Mac'inizdeki web sunucusuna bağlar. Adres başka ağlardan da açılır, telefonlar sertifikasına güvenir. HTTPS'li bir sanal sunucu için:</p>
+<pre><code>brew install cloudflared
+cloudflared tunnel --url https://127.0.0.1:443 \
+  --http-host-header magaza.test \
+  --origin-server-name magaza.test \
+  --no-tls-verify</code></pre>
+<p>Terminal "Your quick Tunnel has been created" yazar ve <code>.trycloudflare.com</code> ile biten bir adres verir. Adres, siz komutu <kbd>Control</kbd>+<kbd>C</kbd> ile durdurana kadar çalışır.</p>
+<ul>
+<li><code>--url</code>: web sunucunuzun adresi. Port 443 değilse değiştirin; Homebrew'un Apache yapılandırmasında 8443'tür.</li>
+<li><code>--http-host-header</code>: sunucunuza iletilen ad. Yazmazsanız sunucuya <code>trycloudflare.com</code> adı gider. Bu adda bir siteniz olmadığı için sunucu ilk sitesini ya da bir hata gösterir.</li>
+<li><code>--origin-server-name</code>: TLS bağlantısı kurulurken söylenen ad (SNI). Yazmazsanız hiç ad gitmez, çünkü hedef bir IP adresidir. Denememizde Apache o zaman <code>421 Misdirected Request</code> yanıtını verdi, Nginx doğru siteyi gösterdi.</li>
+<li><code>--no-tls-verify</code>: kendi sertifika otoritenizin imzaladığı yerel sertifikayı kabul eder. Mac ile Cloudflare arasındaki bağlantı şifreli kalır.</li>
+</ul>
+<p>HTTPS kullanmayan bir siteye <code>--url http://127.0.0.1:80 --http-host-header magaza.test</code> yeter. <code>~/.cloudflared/config.yml</code> dosyasında başka bir tünelin <code>ingress</code> kuralları varsa bu seçeneklerin yerine onlar geçer. Başlamadan önce o dosyanın adını değiştirin.</p>
+<p>Geliştirme sunucusu için <code>--url http://localhost:5173 --http-host-header localhost</code> yazın. Burada <code>127.0.0.1</code> yazmayın: denememizde <code>localhost</code> adıyla başlatılan sunucular yalnızca <code>::1</code> IPv6 adresini dinledi. İkinci seçenek Vite içindir; Vite <a href="https://vite.dev/config/server-options.html#server-allowedhosts">tanımadığı adları</a> "Blocked request" diyerek geri çevirir.</p>
+
+<h2>Herkese açık adres henüz açılmıyor</h2>
+<p>cloudflared, adresi DNS'e yazılmadan önce gösterir. Ölçümlerimizde adres 4-6 saniyede geldi. DNS kaydı 31 Aralık 2026'da bundan 3-11 saniye sonra yazıldı; 23 ve 24 Aralık 2026'da ise yazılması 2 ile 22 dakika arasında sürdü. Bir Cloudflare geliştiricisi bu tür gecikmeleri <a href="https://github.com/cloudflare/cloudflared/issues/1835">açık bir hata kaydında</a> doğruladı. Düzeltme çıkana kadar yoğun saatlerde yine gecikme olabilir.</p>
+<p>Adresi erken açarsanız DNS sunucuları "böyle bir ad yok" yanıtını 60 saniyeye kadar saklar. Siteye artık ulaşılabilse de tarayıcı bu sürede hata verir. Bu yüzden önce Cloudflare'in kendi ad sunucusuna sorun; araya başka sunucu girmediği için bu yanıt hiçbir yerde saklanmaz:</p>
+<pre><code>dig +short ornek-adres.trycloudflare.com @kevin.ns.cloudflare.com</code></pre>
+<p>Komut bir şey yazmıyorsa bekleyin. IP adresleri çıkınca siteyi açın. Beklerken cloudflared'i yeniden başlatmayın: bekleme yeni bir adresle baştan başlar.</p>
+
+<h2>Telefon magaza.test adresine gönderiliyor (WordPress ve benzerleri)</h2>
+<p><code>--http-host-header</code> kullanınca uygulamanız kendi adını <code>magaza.test</code> olarak görür. Bu adı bağlantılara ya da yönlendirmelere yazarsa telefon herkese açık adresten çıkar. İçinde <code>header('Location: https://' . $_SERVER['HTTP_HOST'] . '/panel/')</code> olan deneme sayfamız ziyaretçiyi <code>https://magaza.test/panel/</code> adresine gönderdi. Kendi kodunuzda sunucu adını yazmayın: <code>header('Location: /panel/')</code>.</p>
+<p>WordPress kendi adresini veritabanında, <code>siteurl</code> ve <code>home</code> olarak saklar. Bu yüzden stil dosyaları da bağlantılar da <code>magaza.test</code>'i gösterir. cloudflared herkese açık adı <code>X-Forwarded-Host</code> başlığında iletir. Aşağıdaki satırlar bu adı yalnızca tünelden gelenler için kullanır. Satırları <code>wp-config.php</code> dosyasında, <code>wp-settings.php</code>'yi yükleyen son satırın üstüne koyun:</p>
+<pre><code>$public = $_SERVER['HTTP_X_FORWARDED_HOST'] ?? '';
+if (preg_match('/\.trycloudflare\.com$/', $public)) {
+    $_SERVER['HTTP_HOST'] = $public;
+    $_SERVER['HTTPS'] = 'on';
+    define('WP_HOME', 'https://' . $public);
+    define('WP_SITEURL', 'https://' . $public);
+}</code></pre>
+<p>Dosyada <code>WP_HOME</code> ve <code>WP_SITEURL</code> zaten tanımlıysa o iki satırı bir <code>else</code> bloğuna taşıyın. <a href="https://developer.wordpress.org/advanced-administration/wordpress/wp-config/">Veritabanı değişmez</a>. Satırları küçük bir deneme sayfasıyla ve WordPress 7.2'nin kaynak koduna bakarak denetledik. Yazıların içindeki görseller tam adresleriyle saklanır, bu yüzden açılmayabilir.</p>
+<p>Laravel aynı başlığı, <code>trustProxies</code> ayarına <code>127.0.0.1</code> yazdığınızda okur. Symfony'de <code>trusted_proxies</code> ayarına <code>127.0.0.1</code>, <code>trusted_headers</code> ayarına da <code>x-forwarded-host</code> yazmanız gerekir.</p>
+
+<h2>Telefonda gördüğünüz sorun ve çözümü</h2>
+<div class="tscroll"><table role="table">
+<thead><tr role="row"><th role="columnheader" scope="col">Gördüğünüz</th><th role="columnheader" scope="col">Nedeni</th><th role="columnheader" scope="col">Yapılacak</th></tr></thead>
+<tbody>
+<tr role="row"><th role="rowheader" scope="row">IP adresi yanıt vermiyor</th><td role="cell" data-label="Nedeni">Sunucu yalnızca localhost'u dinliyor ya da güvenlik duvarı engelliyor</td><td role="cell" data-label="Yapılacak"><code>--host</code> ile başlatın; programa izin verin</td></tr>
+<tr role="row"><th role="rowheader" scope="row">Başka bir site açılıyor</th><td role="cell" data-label="Nedeni">İlk sanal sunucu yanıt veriyor</td><td role="cell" data-label="Yapılacak"><code>ServerAlias</code> ya da <code>server_name</code>; tünelde <code>--http-host-header</code></td></tr>
+<tr role="row"><th role="rowheader" scope="row">Sertifika uyarısı</th><td role="cell" data-label="Nedeni">Telefon sertifika otoritenizi tanımıyor</td><td role="cell" data-label="Yapılacak">Tünel kullanın</td></tr>
+<tr role="row"><th role="rowheader" scope="row">Herkese açık adres bulunamıyor</th><td role="cell" data-label="Nedeni">Adres henüz DNS'e yazılmadı</td><td role="cell" data-label="Yapılacak">Bekleyin, <code>dig</code> ile sorun</td></tr>
+<tr role="row"><th role="rowheader" scope="row">Adres <code>magaza.test</code> olarak değişiyor</th><td role="cell" data-label="Nedeni">Uygulama kendi adını yazıyor</td><td role="cell" data-label="Yapılacak">Göreli yönlendirme; WordPress için yukarıdaki satırlar</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><code>502 Bad Gateway</code></th><td role="cell" data-label="Nedeni">cloudflared sunucunuza ulaşamıyor</td><td role="cell" data-label="Yapılacak">Sunucuyu başlatın; <code>--url</code> ve <code>--no-tls-verify</code> seçeneklerini denetleyin</td></tr>
+<tr role="row"><th role="rowheader" scope="row"><code>Error 1033</code></th><td role="cell" data-label="Nedeni">cloudflared durmuş ya da bağlantısı kopmuş</td><td role="cell" data-label="Yapılacak">Terminal'e bakın; yeniden başlatırsanız yeni adresi gönderin</td></tr>
+</tbody>
+</table></div>
+
+<h2>Bağlantıyı göndermeden önce</h2>
+<p>Cloudflare hızlı tünelleri deneme ve geliştirme için sunar, kesintisiz çalışma sözü vermez. Aynı anda en çok 200 istek sürebilir, fazlası <code>429</code> alır. Server-Sent Events çalışmaz. Adres her başlatmada değişir.</p>
+<div class="callout"><p><b>Adresi bilen herkes siteyi açabilir ve verilerini görebilir.</b> Tünel, sunucunuza Mac'in kendisinden bağlanır. Bu yüzden <code>Require local</code> ya da <code>allow 127.0.0.1</code> gibi kurallar her ziyaretçiyi içeri alır; örneğin aynı sanal sunucudaki phpMyAdmin de açılır.</p></div>
+<p>Yalnızca bir kişiyi içeri almak için komuta <a href="https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/#restrict-access-by-email"><code>--allowed-mail musteri@example.com</code></a> ekleyin (cloudflared 2026.9.2 ve sonrası). Ziyaretçi bu e-posta adresini yazar ve tek kullanımlık bir kod alır. Uygulamanın ya da web sunucusunun kendi girişi de iş görür. İşiniz bitince tüneli durdurun. Tüneli hiçbir zaman 3306, 5432 ya da 6379 gibi bir veritabanı portuna yöneltmeyin.</p>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p>Homebrew'un Apache, Nginx ve PHP'sini çalıştıran ücretsiz ve açık kaynaklı Mac uygulaması <a href="../../../tr/">BRAMPP</a>, aynı tüneli aynı seçeneklerle sitenin yanındaki düğmeden açar ve adresi karekoduyla birlikte gösterir. Adresin yayımlanıp yayımlanmadığını önce Cloudflare'in ad sunucusuna, sonra Mac'in çözümleyicisine ve üç genel DNS sunucusuna sorar, yayımlanınca haber verir. Ziyaretçiden kullanıcı adı ve parola isteyebilir, paylaşımın 1, 4, 8 ya da 24 saat sonra kapanmasını seçebilirsiniz; BRAMPP'ten çıkınca ya da BRAMPP çökünce paylaşım da kapanır. phpMyAdmin ve Adminer ziyaretçiye kapalı kalır; alan adı olmayan bir geliştirme sunucusu da <code>127.0.0.1</code>'i dinliyor ve herkese açık adı kabul ediyorsa portuyla paylaşılabilir. BRAMPP uygulamanızı değiştirmez, bu yüzden WordPress için yukarıdaki satırlar burada da gerekir.</p>
+<a class="backlink" href="../../../tr/guides/">← Bütün rehberler</a>
+</div>
+</main>
+<footer class="sitefoot">
+  <div class="wrap footgrid">
+    <div><h2>Sayfalar</h2><a href="../../../tr/">Ana sayfa</a><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/changelog/">Değişiklikler</a></div>
+    <div><h2>Rehberler</h2><a href="../../../tr/guides/">Bütün rehberler</a><a href="../../../tr/guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL</a><a href="../../../tr/guides/php-versions/">Birden çok PHP sürümü</a><a href="../../../tr/guides/phpmyadmin-mac/">phpMyAdmin kurulumu</a><a href="../../../tr/guides/local-site-on-phone/">Yerel site telefonda</a><a href="../../../tr/guides/local-https/">Yerel HTTPS</a><a href="../../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a><a href="../../../tr/guides/mcp-local-dev/">MySQL için MCP</a></div>
+    <div><h2>Proje</h2><a href="https://github.com/macitkaraca/brampp">Depo</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a><a href="https://github.com/macitkaraca/brampp/issues">Sorun bildir</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a></div>
+    <div><h2>Dil</h2><div class="langs"><a href="../../../guides/local-site-on-phone/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/local-site-on-phone/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div></div>
+  </div>
+  <div class="wrap footbase">
+    <p><a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> tarafından <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> bünyesinde geliştirildi · MIT © 2023–2026 Karaca Teknoloji</p>
+    <p>"bremp" diye okunur.</p>
+  </div>
+</footer>
+<script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
+(function () {
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
+  });
+})();
+</script>
+</body>
+</html>

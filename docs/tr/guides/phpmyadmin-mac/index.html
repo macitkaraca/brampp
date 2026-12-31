@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mac&#x27;e phpMyAdmin kurulumu (Homebrew ile)</title>
+<meta name="description" content="Mac&#x27;te Homebrew ile phpMyAdmin kurun, Apache ya da Nginx&#x27;te açın, MariaDB&#x27;nin “Access denied for user &#x27;root&#x27;@&#x27;localhost&#x27;” (1698) hatasını çözün.">
+<link rel="canonical" href="https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/">
+<link rel="alternate" hreflang="en" href="https://macitkaraca.github.io/brampp/guides/phpmyadmin-mac/">
+<link rel="alternate" hreflang="tr" href="https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/">
+<link rel="alternate" hreflang="x-default" href="https://macitkaraca.github.io/brampp/guides/phpmyadmin-mac/">
+<link rel="icon" type="image/png" href="../../../assets/icon-256.png">
+<link rel="apple-touch-icon" href="../../../assets/apple-touch-icon.png">
+<link rel="manifest" href="../../../site.webmanifest">
+<meta name="theme-color" content="#092a47">
+<meta property="og:site_name" content="BRAMPP">
+<meta property="og:type" content="article">
+<meta property="og:locale" content="tr_TR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Mac&#x27;e phpMyAdmin kurulumu (Homebrew ile)">
+<meta property="og:description" content="Mac&#x27;te Homebrew ile phpMyAdmin kurun, Apache ya da Nginx&#x27;te açın, MariaDB&#x27;nin “Access denied for user &#x27;root&#x27;@&#x27;localhost&#x27;” (1698) hatasını çözün.">
+<meta property="og:url" content="https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/">
+<meta property="og:image" content="https://macitkaraca.github.io/brampp/assets/og-tr.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Mac'e phpMyAdmin kurulumu (Homebrew ile)","description":"Mac'te Homebrew ile phpMyAdmin kurun, Apache ya da Nginx'te açın, MariaDB'nin “Access denied for user 'root'@'localhost'” (1698) hatasını çözün.","inLanguage":"tr","datePublished":"2026-12-31","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"Rehberler","item":"https://macitkaraca.github.io/brampp/tr/guides/"},{"@type":"ListItem","position":3,"name":"Mac'e phpMyAdmin kurulumu (Homebrew ile)","item":"https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/"}]}</script>
+<style>
+:root{
+color-scheme:light dark;
+--navy-top:#18405c; --navy:#092a47; --navy-bottom:#061527;
+--unit-lo:#c56a04; --unit:#db8604; --unit-hi:#f0a412; --unit-ink:#1f1003; --unit-vent:#8e4e08;
+--led:#38d8a8; --cable:#b98a2e;
+--bg:#e8eef2; --bg-2:#dde6ec; --card:#fff; --card-2:#f4f7f9;
+--fg:#0b2233; --fg-2:#27435a; --muted:#466073; --dim:#566e80;
+--line:#c4d2dc; --line-soft:#d6e0e7;
+--amber:#8f4c00; --amber-hi:#7a4100; --tint:#f7e6c8;
+--good:#0c7a55; --bad:#b3261e;
+--shadow:0 1px 2px rgba(9,42,71,.08),0 18px 40px -24px rgba(9,42,71,.45);
+--mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,"Roboto Mono",Consolas,monospace;
+--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+--ease:cubic-bezier(.2,.8,.2,1);
+--maxw:1180px; --pad:24px; --bar-h:60px;
+--edge:max(var(--pad),env(safe-area-inset-left),env(safe-area-inset-right));
+}
+@media (prefers-color-scheme:dark){
+:root{
+--bg:#06131f; --bg-2:#0a1c2c; --card:#0d2234; --card-2:#0a1b2a;
+--fg:#e6eff5; --fg-2:#c5d6e2; --muted:#9db5c6; --dim:#8aa3b5;
+--line:#234259; --line-soft:#183348;
+--amber:#f6b545; --amber-hi:#ffcb6b; --tint:#2a2413;
+--good:#4fd6a6; --bad:#ff8f85;
+--shadow:0 1px 2px rgba(0,0,0,.4),0 22px 44px -26px rgba(0,0,0,.9);
+}
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{
+background:var(--bg);scroll-behavior:smooth;scroll-padding-top:calc(var(--bar-h) + 14px);
+-webkit-text-size-adjust:100%;text-size-adjust:100%;
+}
+body{
+font-family:var(--sans);font-size:1.0625rem;line-height:1.62;color:var(--fg);background:var(--bg);
+min-height:100vh;overflow-x:hidden;overflow-x:clip;overflow-wrap:break-word;-webkit-font-smoothing:antialiased;
+-webkit-tap-highlight-color:transparent;
+}
+[hidden]:not(.screen){display:none!important}
+img,svg{max-width:100%;display:block}
+img{height:auto}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;touch-action:manipulation}
+a{color:var(--amber);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{color:var(--amber-hi);text-decoration-thickness:2px}
+code,kbd{font-family:var(--mono);font-size:.88em}
+code,kbd{background:var(--bg-2);border-radius:6px;padding:.12em .4em;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px;border-radius:6px}
+::selection{background:#ffd98a;color:#1f1003}
+h1,h2{font-stretch:125%;font-weight:720;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(1.9rem,1.25rem + 2.9vw,3.5rem);line-height:1.08;letter-spacing:-.028em}
+h2{font-size:clamp(1.5rem,1.12rem + 1.6vw,2.3rem);line-height:1.16;letter-spacing:-.022em}
+h3{font-size:1.13rem;line-height:1.35;font-weight:680}
+.wrap{width:100%;max-width:calc(var(--maxw) + 2*var(--edge));margin-inline:auto;padding-inline:var(--edge)}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.skip{
+position:fixed;left:12px;top:-80px;z-index:100;background:var(--card);color:var(--fg);
+padding:12px 18px;border-radius:10px;box-shadow:var(--shadow);
+}
+.skip:focus{top:10px}
+.plate,.eyebrow{
+display:inline-flex;align-items:center;gap:10px;min-height:32px;padding:4px 12px;border-radius:8px;
+background:linear-gradient(100deg,var(--unit-lo),var(--unit) 45%,var(--unit-hi));color:var(--unit-ink);
+font-size:.875rem;font-weight:650;font-stretch:112%;line-height:1.3;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -1.5px 0 rgba(92,44,0,.35);
+}
+.plate::before,.eyebrow::before{
+content:"";width:14px;height:12px;flex:none;
+background:linear-gradient(var(--unit-vent) 0 0) 0 0/3px 100%,linear-gradient(var(--unit-vent) 0 0) 50% 0/3px 100%,
+linear-gradient(var(--unit-vent) 0 0) 100% 0/3px 100%;
+background-repeat:no-repeat;
+}
+.led{
+width:9px;height:9px;border-radius:50%;flex:none;
+background:radial-gradient(circle at 35% 30%,#e4fff6,var(--led) 55%,#14a57c);
+box-shadow:0 0 0 2.5px rgba(20,60,45,.28),0 0 10px 1px rgba(120,255,214,.75);
+transition:background .3s,box-shadow .3s;
+}
+.btn{
+display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:12px 24px;
+border-radius:13px;text-decoration:none;text-align:center;font-weight:650;line-height:1.25;
+transition:transform .18s var(--ease),background-color .18s,border-color .18s;touch-action:manipulation;
+}
+.btn svg{flex:none;width:1.15em;height:1.15em}
+.btn:active{transform:translateY(2px)}
+.btn-primary{
+background:linear-gradient(100deg,var(--unit) 0,var(--unit-hi) 70%);color:var(--unit-ink);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 -2px 0 rgba(92,44,0,.3);
+}
+.btn-primary:hover{color:var(--unit-ink)}
+.btn-ghost{border:1.5px solid var(--dim);color:var(--fg)}
+.btn-ghost:hover{color:var(--fg);border-color:var(--fg)}
+@media (hover:hover){.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(1px)}}
+.topbar{
+position:fixed;inset:0 0 auto;z-index:80;display:flex;align-items:center;gap:14px;min-height:var(--bar-h);
+padding:8px max(var(--edge),calc((100% - var(--maxw))/2));color:#eaf2f7;background:var(--navy);
+}
+.topbar a{color:inherit;text-decoration:none}
+.topbar :focus-visible{outline-color:#ffcb6b}
+.brandmark{display:flex;align-items:center;gap:9px;min-height:44px;flex:none}
+.brandmark svg,.brandmark img{width:32px;height:32px}
+.brandmark b{font-size:min(1.05rem,5.4vw);font-weight:760;font-stretch:125%;letter-spacing:-.01em}
+.navlinks{display:flex;gap:2px;margin-inline:auto}
+.navlinks a{padding:10px 11px;border-radius:9px;font-size:.92rem;font-weight:500;white-space:nowrap;color:#c9dae6}
+.navlinks a:hover{color:#fff;background:rgba(255,255,255,.1)}
+.navlinks a[aria-current="true"]{color:#ffcb6b}
+.barcta{display:flex;align-items:center;gap:10px;flex:none}
+.pill{
+display:inline-flex;align-items:center;min-height:40px;padding:8px 16px;border-radius:10px;
+font-size:.92rem;font-weight:650;white-space:nowrap;touch-action:manipulation;
+}
+.topbar .pill-dl{background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink)}
+.langs{display:flex;border:1px solid rgba(160,195,220,.45);border-radius:10px;overflow:hidden}
+.langs a{min-width:44px;min-height:40px;display:grid;place-items:center;font-size:min(.86rem,4.4vw);font-weight:620;text-decoration:none}
+.langs a[aria-current="true"]{background:rgba(255,255,255,.16)}
+.langs a:focus-visible{outline-offset:-3px}
+.navtoggle{display:none;width:44px;height:44px;border-radius:10px;place-items:center;align-content:center;gap:5px}
+.navtoggle span{display:block;width:20px;height:2px;border-radius:2px;background:currentColor;transition:transform .2s,opacity .2s}
+.navtoggle[aria-expanded="true"] span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.navtoggle[aria-expanded="true"] span:nth-child(2){opacity:0}
+.navtoggle[aria-expanded="true"] span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+@media (max-width:64em){
+.barcta{margin-left:auto}
+.navtoggle{display:grid;order:3;margin-right:-10px}
+.navlinks{
+display:none;position:absolute;top:100%;left:0;right:0;flex-direction:column;gap:0;
+max-height:calc(100vh - var(--bar-h));max-height:calc(100dvh - var(--bar-h));overflow-y:auto;overscroll-behavior:contain;
+background:var(--navy);padding:6px var(--edge) calc(18px + env(safe-area-inset-bottom));
+border-bottom:1px solid rgba(255,255,255,.12);
+}
+.navlinks.open{display:flex}
+.navlinks a{font-size:1.06rem;padding:13px 4px;border-radius:0;border-bottom:1px solid rgba(255,255,255,.1)}
+.navlinks a:last-child{border-bottom:0}
+}
+@media (max-width:30em){.topbar .pill-dl{display:none}}
+.sitefoot{
+background:var(--navy-bottom);color:#a9c0d0;margin-top:clamp(56px,8vw,96px);
+padding:52px 0 calc(36px + env(safe-area-inset-bottom));font-size:.95rem;
+}
+.sitefoot :focus-visible{outline-color:#ffcb6b}
+.footgrid{display:grid;gap:30px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.footgrid h2{font-size:.95rem;font-stretch:100%;font-weight:650;letter-spacing:0;color:#eaf2f7;margin-bottom:6px}
+.sitefoot a{color:inherit;text-decoration:none}
+.sitefoot a:hover{color:#fff;text-decoration:underline}
+.footgrid a{display:flex;align-items:center;min-height:40px;padding-block:6px;line-height:1.35}
+.footgrid .langs{display:inline-flex}
+.footgrid .langs a{justify-content:center}
+.footbase{margin-top:36px;padding-top:22px;border-top:1px solid rgba(160,195,220,.2);margin-inline:auto}
+.footbase p+p{margin-top:6px}
+.footbase b{font-weight:620;color:#d6e4ee}
+@media (max-width:480px){.footgrid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(8em,40%)),1fr))}}
+.pagehead{
+background:linear-gradient(var(--navy) 60px,rgba(9,42,71,0) 300px),radial-gradient(120% 90% at 50% 24%,var(--navy-top),var(--navy) 60%,var(--navy-bottom));color:#eaf2f7;
+padding:calc(var(--bar-h) + clamp(20px,4vw,48px)) max(var(--edge),calc((100% - 780px)/2)) clamp(36px,5vw,60px);
+border-radius:0 0 clamp(24px,4vw,44px) clamp(24px,4vw,44px);
+}
+.pagehead h1{margin:16px 0 0}
+.pagehead .lede,.pagehead .meta{color:#bcd0de}
+.pagehead .lede{font-size:1.16rem;margin-top:14px}
+.pagehead .meta{font-size:.92rem;margin-top:12px}
+.pagehead a{color:#ffcb6b}
+.pagehead code,.hero code{background:rgba(255,255,255,.14)}
+.crumb{font-size:.92rem;color:#a9c0d0;margin-bottom:16px}
+.crumb a{text-decoration:none}
+.lede{color:var(--muted);font-size:1.12rem;line-height:1.6}
+.lede b{color:var(--fg)}
+.page section{padding-top:clamp(48px,6vw,76px)}
+.page .shead,.page .para,.page .bullets,.page .callout,.page .note,.page .sub-h,.page pre,.page .steps,.page .endpoint,
+.page .faq{max-width:780px;margin-inline:auto}
+.shead h2{margin-top:14px}
+.shead .lede{margin-top:12px}
+.para,.guide p,.guide li,.bullets li{line-height:1.7;color:var(--fg-2)}
+.page .para{margin-top:18px}
+.para b,.bullets b,.guide strong,.guide li b,.guide p b{color:var(--fg)}
+.bullets{margin-top:18px;padding-left:22px}
+.bullets li{margin:9px 0}
+.sub-h{font-size:1.25rem;margin-top:38px}
+.guide{max-width:calc(780px + 2*var(--edge));margin-inline:auto;padding:0 var(--edge)}
+.guide h2{margin:46px 0 12px}
+.guide h3{margin:30px 0 8px}
+.guide p{margin:0 0 17px}
+.guide ul,.guide ol{padding-left:22px;margin:12px 0 18px}
+.guide li{margin:7px 0}
+.guide .first{margin-top:34px}
+.page pre,.guide pre{
+background:#071a2b;color:#d9e8f3;border-radius:12px;padding:16px 18px;margin:18px auto;overflow-x:auto;
+font-size:.9rem;line-height:1.6;tab-size:4;
+}
+.callout,.note{
+background:var(--card);border-radius:12px;padding:16px 20px;margin-top:24px;margin-bottom:24px;
+box-shadow:inset 4px 0 0 var(--unit);color:var(--fg-2);
+}
+.guide .callout p{margin:0}
+.callout b,.note b{color:var(--fg)}
+.steps{list-style:none;counter-reset:s;margin-top:24px;display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.steps li{counter-increment:s;position:relative;padding-left:56px;color:var(--fg-2)}
+.steps li::before{
+content:counter(s);position:absolute;left:0;top:1px;width:38px;height:30px;border-radius:7px;display:grid;place-items:center;
+background:linear-gradient(100deg,var(--unit),var(--unit-hi));color:var(--unit-ink);font-weight:720;font-stretch:125%;font-size:.95rem;
+}
+.steps b{color:var(--fg)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));margin-top:28px}
+.card{background:var(--card);border-radius:14px;padding:22px}
+.card .ico{display:none}
+.card h3{margin-bottom:7px}
+.card p{color:var(--muted);font-size:1rem}
+.stats{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));margin-top:28px}
+.stat{background:var(--card);border-radius:12px;padding:16px 18px}
+.stat .num{display:block;font-size:1.9rem;font-weight:740;font-stretch:125%;line-height:1.1}
+.stat .lbl{display:block;color:var(--muted);font-size:.95rem;margin-top:4px}
+.perms{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:22px auto 0}
+.perms span{background:var(--card);border-radius:9px;padding:8px 14px;color:var(--muted);font-size:.98rem}
+.perms b{color:var(--fg)}
+.clients{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));margin-top:20px}
+.client{background:var(--card);border-radius:12px;padding:18px 20px;font-weight:650}
+.client small{display:block;color:var(--muted);font-weight:400;font-size:.95rem;margin-top:3px}
+.endpoint{color:var(--muted);margin-top:22px}
+.tscroll{background:var(--card);border-radius:14px;overflow-x:auto;margin-top:26px;margin-bottom:26px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:14px 18px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line-soft);font-size:1rem;line-height:1.55}
+tbody tr:last-child>*{border-bottom:0}
+thead th{font-weight:650;background:var(--card-2);white-space:nowrap}
+tbody th{font-weight:640;width:24%}
+@media (min-width:721px){tbody th code{white-space:nowrap}}
+td{color:var(--muted)}
+td.win{color:var(--fg)}
+@media (max-width:720px){
+.tscroll{background:none;border-radius:0;overflow:visible}
+.tscroll thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.tscroll table,.tscroll tbody,.tscroll tr,.tscroll th,.tscroll td{display:block;width:auto}
+.tscroll tr{background:var(--card);border-radius:13px;padding:14px 18px;margin-bottom:10px}
+.tscroll th,.tscroll td{padding:0;border:0}
+.tscroll tbody th{font-size:1.06rem;margin-bottom:4px}
+.tscroll td{padding-top:6px}
+.tscroll td[data-label]::before{content:attr(data-label) ": ";font-weight:620;color:var(--dim)}
+}
+.faq{display:grid;gap:10px;margin-top:26px}
+.faq details{background:var(--card);border-radius:13px}
+.faq summary{
+list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;min-height:58px;padding:15px 20px;
+font-weight:640;line-height:1.4;border-radius:13px;touch-action:manipulation;
+}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{
+content:"";margin-left:auto;flex:none;width:9px;height:9px;border:solid var(--amber);border-width:0 2.5px 2.5px 0;
+transform:translateY(-2px) rotate(45deg);transition:transform .25s var(--ease);
+}
+.faq details[open] summary::after{transform:translateY(2px) rotate(225deg)}
+.faq details>p{padding:0 20px 20px;color:var(--fg-2)}
+.nextprev{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));max-width:calc(900px + 2*var(--edge));margin:56px auto 0;padding:0 var(--edge)}
+.nextprev a{background:var(--card);border-radius:13px;padding:16px 20px;text-decoration:none;color:var(--fg)}
+.nextprev a:hover{background:var(--tint)}
+.nextprev small{display:block;color:var(--muted);font-size:.9rem}
+.backlink{display:inline-flex;align-items:center;min-height:44px;margin-top:40px}
+.ver{display:flex;flex-wrap:wrap;gap:8px;max-width:780px;margin:32px auto 0}
+.ver a{display:grid;place-items:center;min-width:58px;min-height:40px;padding:0 12px;border-radius:9px;background:var(--card);text-decoration:none;font-weight:620;font-size:.95rem}
+.ver a:hover{background:var(--tint)}
+@view-transition{navigation:auto}
+@media (prefers-reduced-motion:reduce){
+html{scroll-behavior:auto}
+@view-transition{navigation:none}
+*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+@media print{.topbar,.sitefoot,.replay{display:none}}
+@media (scripting:none){.navtoggle,.bench-note,.patch-say{display:none}}
+.mk-lamp{fill:var(--led);transition:fill .5s}
+.mk-lamp.dim{fill:#5d3a05}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">İçeriğe geç</a>
+<nav class="topbar" aria-label="Site">
+  <a class="brandmark" href="../../../tr/"><svg viewBox="0 0 206 206" aria-hidden="true"><defs><linearGradient id="mk-n" x2="0" y2="1"><stop stop-color="#18405c"/><stop offset=".5" stop-color="#092a47"/><stop offset="1" stop-color="#061527"/></linearGradient><linearGradient id="mk-a"><stop stop-color="#c56a04"/><stop offset="1" stop-color="#f0a412"/></linearGradient></defs><rect width="206" height="206" rx="46" fill="url(#mk-n)"/><path d="M156 13c7 6 7 11 1 18s-8 13-2 23" fill="none" stroke="#b98a2e" stroke-width="7" stroke-linecap="round"/><rect x="28" y="55" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="71" r="9"/><rect x="28" y="97" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="113" r="9"/><rect x="28" y="139" width="150" height="33" rx="8" fill="url(#mk-a)"/><circle class="mk-lamp" cx="156" cy="155" r="9"/></svg><b>BRAMPP</b></a>
+  <button class="navtoggle" type="button" aria-label="Menü" aria-expanded="false" aria-controls="sitenav"><span></span><span></span><span></span></button>
+  <div class="navlinks" id="sitenav"><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/guides/" aria-current="true">Rehberler</a><a href="../../../tr/changelog/">Değişiklikler</a><a href="../../../tr/#faq">SSS</a></div>
+  <div class="barcta">
+    <div class="langs"><a href="../../../guides/phpmyadmin-mac/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/phpmyadmin-mac/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div>
+    <a class="pill pill-dl" href="https://github.com/macitkaraca/brampp/releases/latest">İndir</a>
+  </div>
+</nav>
+<main id="main">
+<div class="pagehead">
+<p class="crumb"><a href="../../../tr/">BRAMPP</a> → <a href="../../../tr/guides/">Rehberler</a></p>
+<h1>Mac'e Homebrew ile phpMyAdmin kurulumu ve MariaDB'ye giriş</h1>
+<p class="lede">phpMyAdmin'i <code>brew install phpmyadmin</code> ile kurun, <code>/opt/homebrew/share/phpmyadmin</code> klasörünü Apache'ye ya da Nginx'e tanıtın, PHP dosyalarını 9000 portundaki PHP-FPM'e yönlendirin ve <code>http://localhost:8080/phpmyadmin/</code> adresini açın. <code>root</code> ile giriş 1698 hatasıyla reddedilir (“Access denied for user 'root'@'localhost'”), çünkü Homebrew'un kurduğu MariaDB'de root'un geçerli bir parolası yoktur. Terminal'de <code>mariadb</code> yazın, parolalı ayrı bir kullanıcı (örneğin <code>yonetici</code>) oluşturun ve onunla girin.</p>
+<p class="meta">Denendi: phpMyAdmin 5.2.3, MariaDB 13.1.2, PHP 8.3.38, 8.4.29, 8.5.14 ve 8.6.1, Apache 2.4.72, Nginx 1.31.11; hepsi Homebrew'dan, macOS 27.2.1 yüklü, Apple Silicon işlemcili bir Mac'te</p>
+  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2026-12-31">Son güncelleme: 31 Aralık 2026</time></p>
+</div>
+<div class="guide">
+<h2>Homebrew ile phpMyAdmin kurulumu</h2>
+<p>phpMyAdmin bir PHP uygulamasıdır. Bir web sunucusuna, PHP-FPM'e (web sunucusu için PHP kodunu çalıştıran servis) ve bir veritabanı sunucusuna ihtiyaç duyar. Homebrew paketinde yalnızca phpMyAdmin vardır, diğerlerini ayrıca kurmanız gerekir:</p>
+<pre><code>brew install phpmyadmin php mariadb
+brew services start php
+brew services start mariadb</code></pre>
+<p>Sonra bir web sunucusu ekleyin: Apache için <code>brew install httpd</code>, Nginx için <code>brew install nginx</code>.</p>
+<p>Apple Silicon işlemcili Mac'lerde (M1 ve sonrası) Homebrew'un dosyaları <code>/opt/homebrew</code> altındadır. <code>brew --prefix</code> başka bir klasör yazarsa onu kullanın. Size gereken dosyalar şunlar:</p>
+<ul>
+<li><code>/opt/homebrew/share/phpmyadmin</code>: phpMyAdmin'in kendisi</li>
+<li><code>/opt/homebrew/etc/phpmyadmin.config.inc.php</code>: phpMyAdmin'in ayarları</li>
+<li><code>/opt/homebrew/etc/httpd/httpd.conf</code>: Apache'nin ayarları</li>
+<li><code>/opt/homebrew/etc/nginx/nginx.conf</code>: Nginx'in ayarları</li>
+</ul>
+<p>Homebrew'un PHP-FPM'i her PHP sürümünde <code>127.0.0.1:9000</code> adresini dinler. Çalışıyorsa <code>lsof -nP -i:9000</code> komutu <code>php-fpm</code> ile başlayan satırlar yazar. Sizinki başka bir porttaysa, örneğin <a href="../../../tr/guides/php-versions/">birden çok PHP sürümü</a> kullanıyorsanız, aşağıdaki bloklara o portu yazın.</p>
+
+<h2>Apache'de localhost/phpmyadmin adresini açmak</h2>
+<p><code>httpd.conf</code> dosyasında şu iki satırın başındaki <code>#</code> işaretini silin. Apache'yi PHP-FPM'e bu modüller bağlar. Kapalı oldukları sürece Apache PHP dosyalarını kaynak kod olarak gönderir; yapılandırma denetimi ise yine “Syntax OK” der.</p>
+<pre><code>LoadModule proxy_module lib/httpd/modules/mod_proxy.so
+LoadModule proxy_fcgi_module lib/httpd/modules/mod_proxy_fcgi.so</code></pre>
+<p>Dosyanın sonuna şu bloğu ekleyin:</p>
+<pre><code>Alias /phpmyadmin /opt/homebrew/share/phpmyadmin
+
+&lt;Directory /opt/homebrew/share/phpmyadmin&gt;
+    Options FollowSymLinks
+    AllowOverride None
+    DirectoryIndex index.php
+
+    &lt;RequireAll&gt;
+        Require local
+        Require expr "-z %{HTTP:X-Forwarded-For} &amp;&amp; -z %{HTTP:Cf-Ray}"
+    &lt;/RequireAll&gt;
+
+    &lt;FilesMatch "\.php$"&gt;
+        SetHandler "proxy:fcgi://127.0.0.1:9000"
+    &lt;/FilesMatch&gt;
+&lt;/Directory&gt;</code></pre>
+<p>Yapılandırmayı denetleyip Apache'yi yeniden başlatın:</p>
+<pre><code>/opt/homebrew/opt/httpd/bin/httpd -t
+brew services restart httpd</code></pre>
+<p>İlk komut “Syntax OK” yazmalıdır; üstündeki <code>ServerName</code> satırı (AH00558) zararsızdır. Homebrew'un Apache'si 8080 portunu dinler, giriş sayfası <code>http://localhost:8080/phpmyadmin/</code> adresinde açılır. <code>Listen 8080</code> satırını <code>Listen 80</code> yaparsanız adres <code>http://localhost/phpmyadmin/</code> olur.</p>
+<p><code>brew info phpmyadmin</code> komutunun yazdığı daha kısa blokta, PHP dosyalarını PHP-FPM'e veren bir kural yoktur. Denemede tarayıcıya dosya listesi geldi, <code>index.php</code> de kaynak kod olarak açıldı.</p>
+
+<h2>Nginx'te localhost/phpmyadmin adresini açmak</h2>
+<p>Şu bloğu <code>nginx.conf</code> içindeki <code>server { … }</code> bölümüne, <code>server_name</code> satırının hemen altına koyun:</p>
+<pre><code>location ^~ /phpmyadmin {
+    root  /opt/homebrew/share;
+    index index.php;
+
+    allow 127.0.0.1;
+    allow ::1;
+    deny  all;
+    if ($http_x_forwarded_for != "") { return 403; }
+    if ($http_cf_ray != "")          { return 403; }
+
+    location ~ \.php$ {
+        if ($http_x_forwarded_for != "") { return 403; }
+        if ($http_cf_ray != "")          { return 403; }
+        include       fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_pass  127.0.0.1:9000;
+    }
+}</code></pre>
+<p>Yapılandırmayı denetleyip Nginx'i yeniden başlatın:</p>
+<pre><code>nginx -t
+brew services restart nginx</code></pre>
+<p>İlk komutun çıktısı “test is successful” ile bitmelidir. Homebrew'un Nginx'i de 8080 portunu kullanır, yani adres aynıdır. <a href="../../../tr/guides/apache-nginx-together/">İki sunucuyu birlikte</a> çalıştırıyorsanız birine başka bir port verin.</p>
+<p>Bu bloktaki <code>^~</code>, sunucudaki başka kuralların, örneğin resim ve CSS dosyaları için yazılmış bir kuralın, phpMyAdmin'in dosyalarına karışmasını önler. <code>if</code> satırları iki kez yazılıdır, çünkü Nginx bunları içteki bloğa aktarmaz.</p>
+
+<h2>Site paylaşırken phpMyAdmin'i kapalı tutmak</h2>
+<p><code>Require local</code> ve <code>allow 127.0.0.1</code> yalnızca bağlantıyı açan bilgisayara bakar. Arada bir ters vekil (reverse proxy; istekleri web sunucunuza ileten program) ya da <a href="../../../tr/guides/local-site-on-phone/">tünel</a> varsa o bilgisayar sizin Mac'inizdir ve her ziyaretçi yerel sayılır. <a href="https://httpd.apache.org/docs/2.4/mod/mod_authz_host.html#proxy">Apache belgeleri</a> de bu konuda uyarır. Denemede, yalnızca <code>Require local</code> içeren blokla giriş sayfası ters vekil üzerinden de açıldı.</p>
+<p>Bu yüzden iki blok da <code>X-Forwarded-For</code> ya da <code>Cf-Ray</code> adlı HTTP başlığını taşıyan istekleri reddeder. Cloudflare, ilettiği isteklere <a href="https://developers.cloudflare.com/fundamentals/reference/http-headers/">ikisini de ekler</a>.</p>
+<div class="callout"><p><b>Bir siteyi her paylaştığınızda bunu deneyin:</b> paylaşılan adresin sonuna <code>/phpmyadmin/</code> ekleyip açın. Giriş sayfası açılmamalı, 403 ya da 404 görmelisiniz. İki başlığı da eklemeyen bir vekil bu kurala takılmaz. Apache'de <code>&lt;VirtualHost&gt;</code> dışına yazılan <code>Alias</code> ise sunucudaki bütün siteler için geçerlidir; phpMyAdmin <code>projem.test/phpmyadmin/</code> adresinde de açılır.</p></div>
+
+<h2>Access denied for user 'root'@'localhost' hatası</h2>
+<p>Giriş sayfası açılır, <code>root</code> yazarsınız ve phpMyAdmin şu yanıtı verir:</p>
+<pre><code>MySQL sunucusuna oturum açılamıyor
+mysqli::real_connect(): (HY000/1698): Access denied for user 'root'@'localhost'</code></pre>
+<p>İngilizce ekranda ilk satır <code>Cannot log in to the MySQL server</code> olur.</p>
+<p>Burada her parola reddedilir, çünkü <code>root</code>'un henüz geçerli bir parolası yoktur. Homebrew MariaDB'yi kurarken <a href="https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4">iki yönetici hesabı oluşur</a>: biri <code>root</code>, öbürü macOS kullanıcı adınızı taşır. İkisi de <code>unix_socket</code> denen yöntemi kullanır: program, yerel soket dosyası <code>/tmp/mysql.sock</code> üzerinden bağlanır; MariaDB onu hangi kullanıcının çalıştırdığını macOS'e sorar ve bu ad hesabın adıyla aynıysa girişe izin verir. PHP-FPM sizin macOS kullanıcınızla çalıştığı için hiçbir zaman <code>root</code> sayılmaz. TCP üzerinden (<code>127.0.0.1</code>) bu yöntem hiç çalışmaz.</p>
+
+<h2>Parolalı bir kullanıcı oluşturup giriş yapmak</h2>
+<p>Önerilen yol budur, <code>root</code> olduğu gibi kalır. Terminal'de <code>mariadb</code> yazın. Parola sormadan açılır, çünkü macOS kullanıcı adınız ikinci hesabın adıyla aynıdır. Şu iki satırı kendi parolanızla girin:</p>
+<pre><code>CREATE USER 'yonetici'@'localhost' IDENTIFIED BY 'parolaniz';
+GRANT ALL PRIVILEGES ON *.* TO 'yonetici'@'localhost' WITH GRANT OPTION;</code></pre>
+<p>Artık phpMyAdmin'e <code>yonetici</code> adıyla ve bu parolayla girebilirsiniz. Komuttaki <code>'localhost'</code> kalsın. <code>'%'</code> ile oluşturulan kullanıcı denemede doğru parolayla da giremedi: yeni kurulan MariaDB'de <code>localhost</code> için adsız bir hesap daha vardır ve MariaDB önce onu seçer.</p>
+<p>Sonra <code>phpmyadmin.config.inc.php</code> dosyasındaki <code>host</code> satırını şöyle değiştirin. Birkaç saniye bekleyip sayfayı yenileyin; servisleri yeniden başlatmanız gerekmez.</p>
+<pre><code>$cfg['Servers'][$i]['host'] = '127.0.0.1';</code></pre>
+<p>Satırın ilk hâlindeki <code>'localhost'</code> değeriyle phpMyAdmin soket üzerinden bağlanır. O durumda macOS kullanıcı adınız ve parola alanına yazılan herhangi bir metin, bütün yetkilerle girmeye yeter. <code>127.0.0.1</code> ile bağlantı TCP üzerinden kurulur ve yalnızca gerçek parola işe yarar.</p>
+
+<h3>root ile girmek</h3>
+<p><code>root</code>'u kullanmak istiyorsanız aynı <code>mariadb</code> penceresinde ona parola verin:</p>
+<pre><code>SET PASSWORD FOR 'root'@'localhost' = PASSWORD('parolaniz');</code></pre>
+<p>Bu komut soketten girişi korur. <code>ALTER USER … IDENTIFIED BY</code> da parola verir, ama soketten girişi kaldırır.</p>
+<p><code>AllowNoPassword</code> ayarı sorunu çözmez. Bu ayar yalnızca phpMyAdmin'in boş parolayı sunucuya iletip iletmeyeceğini belirler. <code>true</code> yapıldığında da MariaDB <code>root</code> için 1698 yanıtını verdi.</p>
+
+<h2>blowfish_secret uyarısı</h2>
+<p>İlk girişten sonra phpMyAdmin şunu yazar: “Yapılandırma dosyası, tanımlama bilgisi şifrelemesi için geçerli bir anahtara ihtiyaç duyar.” İngilizce ekranda bu ileti “The configuration file needs a valid key for cookie encryption.” biçimindedir. phpMyAdmin giriş çerezini bu anahtarla şifreler; Homebrew'un kurduğu dosyada anahtar boştur. Anahtar <a href="https://docs.phpmyadmin.net/en/latest/config.html#cfg_blowfish_secret">tam 32 bayt</a> uzunluğunda olmalıdır. Şu komut 32 karakter yazar:</p>
+<pre><code>openssl rand -base64 24</code></pre>
+<p>Karakterleri <code>phpmyadmin.config.inc.php</code> dosyasında tırnakların arasına koyun:</p>
+<pre><code>$cfg['blowfish_secret'] = '32 karakteri buraya yapıştırın';</code></pre>
+<p>Anahtar kısaysa uyarı kalır. Uzunsa phpMyAdmin anahtarın “gereğinden uzun” olduğunu yazar.</p>
+
+<h2>Hata iletileri ve anlamları</h2>
+<div class="tscroll"><table role="table">
+<thead><tr role="row"><th role="columnheader">Ne görüyorsunuz</th><th role="columnheader">Neden</th><th role="columnheader">Ne yapmalı</th></tr></thead>
+<tbody>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">“Index of /phpmyadmin” ya da PHP kaynak kodu</td><td role="cell" data-label="Neden">Apache'de PHP dosyaları için kural yok ya da iki proxy modülü kapalı</td><td role="cell" data-label="Ne yapmalı">Yukarıdaki bloğu kullanın, iki modülü de açın</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">Apache'de 503; Nginx'te “An error occurred.” (502), hata sayfası eksikse 404</td><td role="cell" data-label="Neden">Bloktaki portta PHP-FPM çalışmıyor</td><td role="cell" data-label="Ne yapmalı"><code>brew services start php</code> çalıştırın, portu karşılaştırın</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz">403 Forbidden</td><td role="cell" data-label="Neden">İstek başka bir cihazdan, bir vekilden ya da tünelden geldi</td><td role="cell" data-label="Ne yapmalı"><code>localhost</code> adresini bu Mac'te açın</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz"><code>Yapılandırma tarafından parolasız oturum açma yasaktır</code> (İngilizce: <code>Login without a password is forbidden by configuration</code>)</td><td role="cell" data-label="Neden">Parola alanı boş</td><td role="cell" data-label="Ne yapmalı">Parolası olan bir kullanıcıyla girin</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz"><code>(HY000/1698): Access denied for user 'root'@'localhost'</code></td><td role="cell" data-label="Neden"><code>root</code>'un henüz parolası yok ya da yazdığınız parola yanlış</td><td role="cell" data-label="Ne yapmalı"><code>yonetici</code> kullanıcısını oluşturun ya da <code>root</code>'a parola verin</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz"><code>(HY000/1045): Access denied … (using password: YES)</code></td><td role="cell" data-label="Neden">Kullanıcı adı veya parola yanlış ya da kullanıcı <code>'%'</code> ile oluşturulmuş</td><td role="cell" data-label="Ne yapmalı">İkisini de denetleyin, kullanıcıyı <code>'localhost'</code> ile oluşturun</td></tr>
+<tr role="row"><td role="cell" data-label="Ne görüyorsunuz"><code>(HY000/2002): Connection refused</code> ya da <code>No such file or directory</code></td><td role="cell" data-label="Neden">MariaDB çalışmıyor</td><td role="cell" data-label="Ne yapmalı"><code>brew services start mariadb</code> çalıştırın</td></tr>
+</tbody>
+</table></div>
+
+<h2>Büyük SQL dosyaları ve yapılandırma depolaması</h2>
+<p>Homebrew'un varsayılan ayarlarıyla PHP en çok 2 MB'lık dosya alır, Nginx ise 1 MB'ı geçen isteği daha önce durdurur. Sınırları nasıl yükselteceğinizi <a href="../../../tr/guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL dosyası yükleme</a> rehberi anlatır.</p>
+<p>“phpMyAdmin yapılandırma depolaması tamamiyle yapılandırılmadı” bildirimi, isteğe bağlı ek özelliklerle ilgilidir; içindeki “Nedenini bulun” bağlantısı bu özellikler için <code>phpmyadmin</code> adında bir veritabanı oluşturmayı önerir.</p>
+
+<h2>BRAMPP bunu nasıl yapıyor</h2>
+<p><a href="../../../tr/">BRAMPP</a>, phpMyAdmin'i ya da Adminer'i Veritabanı sekmesinden kurar, Apache bloğunu yazar ve phpMyAdmin'in çerezleri için 32 karakterlik rastgele bir anahtar belirler. Hazırladığı <code>nginx.conf</code> dosyasında Nginx bloğu da vardır. Bir site paylaşılırken de iki blok yalnızca bu Mac'in tarayıcısına yanıt verir. Giriş için başka bir yol izler: <code>root@localhost</code> hesabını TCP üzerinden boş parolayla açar; böylece phpMyAdmin, projeleriniz ve bu Mac'teki diğer bütün programlar parolasız bağlanabilir. <code>root</code>'un zaten parolası varsa BRAMPP ona dokunmaz, yalnızca siz onaylarsanız kaldırır.</p>
+<a class="backlink" href="../../../tr/guides/">← Bütün rehberler</a>
+</div>
+</main>
+<footer class="sitefoot">
+  <div class="wrap footgrid">
+    <div><h2>Sayfalar</h2><a href="../../../tr/">Ana sayfa</a><a href="../../../tr/features/">Özellikler</a><a href="../../../tr/install/">Kurulum</a><a href="../../../tr/mcp/">MCP</a><a href="../../../tr/compare/">Karşılaştırma</a><a href="../../../tr/changelog/">Değişiklikler</a></div>
+    <div><h2>Rehberler</h2><a href="../../../tr/guides/">Bütün rehberler</a><a href="../../../tr/guides/phpmyadmin-large-sql/">phpMyAdmin'de büyük SQL</a><a href="../../../tr/guides/php-versions/">Birden çok PHP sürümü</a><a href="../../../tr/guides/phpmyadmin-mac/">phpMyAdmin kurulumu</a><a href="../../../tr/guides/local-site-on-phone/">Yerel site telefonda</a><a href="../../../tr/guides/local-https/">Yerel HTTPS</a><a href="../../../tr/guides/apache-nginx-together/">Apache ve Nginx birlikte</a><a href="../../../tr/guides/mcp-local-dev/">MySQL için MCP</a></div>
+    <div><h2>Proje</h2><a href="https://github.com/macitkaraca/brampp">Depo</a><a href="https://github.com/macitkaraca/brampp/releases/latest">Son sürüm</a><a href="https://github.com/macitkaraca/brampp/issues">Sorun bildir</a><a href="https://github.com/macitkaraca/brampp/blob/main/LICENSE">Lisans</a></div>
+    <div><h2>Dil</h2><div class="langs"><a href="../../../guides/phpmyadmin-mac/" hreflang="en" lang="en" aria-label="EN, English">EN</a><a href="../../../tr/guides/phpmyadmin-mac/" hreflang="tr" lang="tr" aria-label="TR, Türkçe" aria-current="true">TR</a></div></div>
+  </div>
+  <div class="wrap footbase">
+    <p><a href="https://github.com/macitkaraca"><b>Macit Karaca</b></a> tarafından <a href="https://karacatechnology.com" rel="noopener"><b>Karaca Technology</b></a> bünyesinde geliştirildi · MIT © 2023–2026 Karaca Teknoloji</p>
+    <p>"bremp" diye okunur.</p>
+  </div>
+</footer>
+<script>
+/* Bütün sayfalarda: dar ekrandaki menü paneli. */
+(function () {
+  var bar = document.querySelector('.topbar'), btn = document.querySelector('.navtoggle'), nav = document.getElementById('sitenav');
+  function menu(open) { nav.classList.toggle('open', open); btn.setAttribute('aria-expanded', open); }
+  btn.addEventListener('click', function () { menu(!nav.classList.contains('open')); });
+  nav.addEventListener('click', function (e) { if (e.target.closest('a')) menu(false); });
+  document.addEventListener('click', function (e) { if (!bar.contains(e.target)) menu(false); });
+  bar.addEventListener('focusout', function (e) { if (e.relatedTarget && !bar.contains(e.relatedTarget)) menu(false); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && nav.classList.contains('open')) { menu(false); btn.focus(); }
+  });
+})();
+</script>
+</body>
+</html>
