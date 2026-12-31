@@ -78,6 +78,8 @@ struct Tunnel: Identifiable, Equatable {
     var rule: ShareRule? = nil
     /// Kendiliğinden kapanacağı an. `nil`: durdurulana kadar açık kalır.
     var endsAt: Date?
+    /// Cloudflare tüneli sildi, süreç bu yüzden kapatılıyor (`TunnelManager.watchLoss`).
+    var isLost = false
 
     /// Pencerede sunulan süreler (dakika). `0`: süresiz.
     static let limits = [0, 60, 240, 480, 1440]

@@ -123,6 +123,7 @@ enum L10n {
         "share.ended.title":  ["tr": "Paylaşımın süresi doldu", "en": "The share has ended"],
         "share.ended.body":   ["tr": "%@ artık internetten açılmıyor.", "en": "%@ no longer opens from the internet."],
         "share.died.title":   ["tr": "Paylaşım beklenmedik şekilde kapandı", "en": "The share closed unexpectedly"],
+        "share.lost.body":    ["tr": "Mac uyuduğu ya da ağ kesildiği için Cloudflare %@ paylaşımının adresini sildi. Yeniden paylaşırsanız yeni bir adres alırsınız.", "en": "The Mac slept or the network was down, so Cloudflare removed the address of %@. Share it again to get a new one."],
         "dom.share.limit":    ["tr": "Açık kalma süresi", "en": "Stay online for"],
         "dom.share.limitNone":  ["tr": "Süresiz", "en": "No limit"],
         "dom.share.limitHour":  ["tr": "1 saat", "en": "1 hour"],
@@ -250,7 +251,7 @@ enum L10n {
 
         // DatabaseTabView — Adminer bağlantı ipuçları
         "db.adminerHintMysql": ["tr": "Giriş — Sistem: MySQL · Sunucu: 127.0.0.1:3306 · Kullanıcı: root (parola boş)", "en": "Login — System: MySQL · Server: 127.0.0.1:3306 · User: root (empty password)"],
-        "db.adminerHintPg":    ["tr": "Giriş — Sistem: PostgreSQL · Sunucu: %@ · Kullanıcı: postgres", "en": "Login — System: PostgreSQL · Server: %@ · User: postgres"],
+        "db.adminerHintPg":    ["tr": "Giriş — Sistem: PostgreSQL · Sunucu: %@ · Kullanıcı: postgres (parola boş)", "en": "Login — System: PostgreSQL · Server: %@ · User: postgres (empty password)"],
         // DatabaseTabView — hata uyarıları (dbErrorMessage)
         "db.backupFailed":  ["tr": "Yedek alınamadı: %@", "en": "Backup failed: %@"],
         "db.restoreFailed": ["tr": "Geri yükleme başarısız: %@", "en": "Restore failed: %@"],

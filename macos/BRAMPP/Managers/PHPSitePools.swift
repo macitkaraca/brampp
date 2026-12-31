@@ -122,19 +122,67 @@ enum PHPSitePools {
     /// Büyük bir SQL dosyası yüklenebilsin, içe aktarma yarıda kesilmesin. `[PATH=…]` yalnız o klasördeki sayfalara geçer ve
     /// istek bitince geri alınır: php.ini ve siteler aynı kalır. Sayfa bu değerleri değiştiremez; phpMyAdmin'in kendi
     /// 5 dakikalık sınırı da bu yüzden işlemez.
+    ///
+    /// phpMyAdmin dosyayı parça parça okur. Adminer tümünü iki kez belleğe alır: 2 GB'lık dosya 4 GB ister.
     static let toolLimits = "; phpMyAdmin ve Adminer'in sınırları. BRAMPP bu dosyayı kendisi yazar, elle eklenen satır kalmaz.\n"
-        + [PathConfig.phpmyadminDir, PathConfig.adminerDir].map {
+        + [(PathConfig.phpmyadminDir, "2048M"), (PathConfig.adminerDir, "4608M")].map { folder, memory in
             """
 
-            [PATH=\($0)]
+            [PATH=\(folder)]
             upload_max_filesize = 2048M
             post_max_size = 2064M
-            memory_limit = 2048M
+            memory_limit = \(memory)
             max_execution_time = 3600
             max_input_time = 3600
 
             """
         }.joined()
+
+    /// Adminer boş parolayı reddeder, BRAMPP'ın kurduğu MariaDB ve PostgreSQL ise parolasızdır. Eklenti yalnızca bu Mac'teki
+    /// ikisine izin verir; öbür her şeyde karar Adminer'indir (`null`).
+    ///
+    /// GÜVENLİK, gevşetilmemeli. İnternetteki bir sayfa, tarayıcıya Adminer'e istek gönderterek root olarak SQL çalıştırabiliyordu
+    /// (üç tarayıcıda denendi). İki kural bunu kapatır:
+    /// - Boş parola yalnız localhost'ta ve Adminer'in kendi isteğinde geçer. `/adminer` bütün sitelerde açılır, tarayıcı ise
+    ///   `Sec-Fetch-Site`ı HTTPS olmayan siteye göndermez, localhost'a hep gönderir.
+    /// - Başka siteden gelen istek Adminer'e ulaşmaz. Adminer reddettiği isteğin SQL'ini giriş formunda gizlice saklar;
+    ///   kullanıcı Enter'a basınca çalıştırırdı.
+    static let adminerPlugin = #"""
+        <?php
+        // BRAMPP bu dosyayı kendisi yazar, elle eklenen satır kalmaz.
+
+        // Başka bir siteden gelen istek boş giriş sayfasına döner.
+        if (in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site', 'same-site'], true)
+            && ($_SERVER['REQUEST_METHOD'] !== 'GET' || $_GET)) {
+            header('Location: ./', true, 303);
+            exit;
+        }
+
+        class AdminerBrampp
+        {
+            function description()
+            {
+                return Adminer\LANG === 'tr' ? "Bu Mac'teki veritabanına boş parolayla giriş" : 'Login with an empty password to databases on this Mac';
+            }
+
+            function login($login, $password)
+            {
+                return $password === ''
+                    && in_array(Adminer\DRIVER, ['server', 'pgsql'], true)
+                    && preg_match('~^(localhost|127\.0\.0\.1|\[::1])?(:(?!:)|$)~i', Adminer\SERVER)
+                    && preg_match('~^(localhost|127\.0\.0\.1|\[::1])(:\d+)?$~i', $_SERVER['HTTP_HOST'] ?? '')
+                    && in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['same-origin', 'none'], true) ? true : null;
+            }
+        }
+
+        """#
+
+    /// Kurulu Adminer'in eklentisini yazar. Adminer onu her istekte okur, sunucuyu yeniden yüklemek gerekmez.
+    static func syncAdminerPlugin() {
+        guard PathConfig.isAdminerInstalled, FileHelper.readString(PathConfig.adminerPlugin) != adminerPlugin else { return }
+        FileHelper.createDirectory((PathConfig.adminerPlugin as NSString).deletingLastPathComponent)
+        FileHelper.write(adminerPlugin, to: PathConfig.adminerPlugin)
+    }
 
     enum ToolLimits { case unchanged, applied, refused(String) }
 

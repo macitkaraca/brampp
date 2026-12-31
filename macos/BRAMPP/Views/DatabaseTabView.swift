@@ -319,8 +319,8 @@ struct DatabaseTabView: View {
             return loc.t("db.adminerHintMysql")
         case .postgresql:
             let port = dbService?.port ?? 5432
-            let ver  = pgVersion.isEmpty ? "" : " (PG \(pgVersion))"
-            return String(format: loc.t("db.adminerHintPg"), "127.0.0.1:\(port)\(ver)")
+            let ver  = pgVersion.isEmpty ? "" : " · PG \(pgVersion)"       // adrese yapışmasın: metin kopyalanabiliyor
+            return String(format: loc.t("db.adminerHintPg"), "127.0.0.1:\(port)") + ver
         case .redis:
             return ""   // Adminer Redis'i desteklemez; bu bölüm Redis panelinde gösterilmiyor
         }

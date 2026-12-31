@@ -1299,6 +1299,7 @@ class ServiceManager: BaseManager {
                 return
             }
 
+            PHPSitePools.syncAdminerPlugin()
             installationLog += "\n🔧 Web sunucuları yapılandırılıyor...\n"
             let apacheOK = await configureAdminerForApache()
             let nginxOK  = PathConfig.isNginxInstalled ? await configureAdminerForNginx() : true

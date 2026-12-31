@@ -98,6 +98,8 @@ struct PathConfig {
     /// kara kutusu, geri dönen eski sürüm açılır açılmaz yok olurdu.
     static let swapDir: String      = "\(appSupport)/swap"
 
+    /// BRAMPP'ın tünellerine verilen boş ayar (`TunnelManager.command`).
+    static let tunnelConfig: String = "\(tunnels)/cloudflared.yml"
     static func tunnelPid(domain: String) -> String { "\(tunnels)/\(domain).pid" }
     static func tunnelLog(domain: String) -> String { "\(tunnels)/\(domain).log" }
     /// Süreç numarası: ikinci bir BRAMPP kopyası, birincinin açık paylaşımının parola dosyasını ezip silerdi.
@@ -238,6 +240,8 @@ struct PathConfig {
     /// brew'un standart web köküne kurulur (boşluksuz yol — Apache/Nginx config'leri sade kalır)
     static let adminerDir: String   = "\(brewBase)/var/www/adminer"
     static let adminerFile: String  = "\(adminerDir)/index.php"
+    /// Adminer bu klasördeki eklentileri kendisi yükler.
+    static let adminerPlugin: String = "\(adminerDir)/adminer-plugins/brampp.php"
     static let adminerConf: String  = Brew.adminerConf(brewBase)     // Apache include
     static var isAdminerInstalled: Bool { FileHelper.exists(adminerFile) }
 

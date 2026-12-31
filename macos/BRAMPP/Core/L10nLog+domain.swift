@@ -157,6 +157,9 @@ extension L10n {
         "log.tunnel.died":
             ["tr": "⚠️ %@ paylaşımı beklenmedik şekilde sona erdi — cloudflared süreci yok. Adres artık çalışmıyor; paylaşmak için yeniden başlatın.",
              "en": "⚠️ sharing for %@ ended unexpectedly — the cloudflared process is gone. The address no longer works; start the share again to publish it."],
+        "log.tunnel.lost":
+            ["tr": "⚠️ %@ paylaşımı kapandı: Mac uyuduğu ya da ağ kesildiği için Cloudflare adresi sildi. Yeniden paylaşırsanız yeni bir adres alırsınız.",
+             "en": "⚠️ sharing for %@ ended: the Mac slept or the network was down, so Cloudflare removed the address. Share it again to get a new one."],
         "log.dom.depReady":
             ["tr": "↳ bağımlılık hazır: %@",
              "en": "↳ dependency ready: %@"],

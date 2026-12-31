@@ -354,6 +354,9 @@ final class BRAMPPTests: XCTestCase {
             XCTAssertGreaterThan(try bytes("post_max_size"), try bytes("upload_max_filesize"), "form alanları da sayılır")
             XCTAssertEqual(PHPExtensionManager.iniValue("max_execution_time", in: section), "3600")
         }
+        let adminer = sections[2]       // dosyayı iki kez belleğe alır: 2 GB'lık dosya yarıda kesiliyordu
+        let memory = try XCTUnwrap(PHPExtensionManager.iniValue("memory_limit", in: adminer).flatMap(Domain.bytes))
+        XCTAssertGreaterThan(memory, 2 * (try XCTUnwrap(PHPExtensionManager.iniValue("upload_max_filesize", in: adminer).flatMap(Domain.bytes))) + (64 << 20))
 
         let config = NginxConfigManager.buildMainConfig(sslAvailable: true, adminerAvailable: true)
         XCTAssertEqual(config.components(separatedBy: "client_max_body_size 0;").count, 2)
@@ -363,6 +366,45 @@ final class BRAMPPTests: XCTestCase {
         for own in ["client_max_body_size 64m;", "fastcgi_read_timeout 90s;"] {     // aynı satır iki kez yazılırsa Nginx açılmaz
             let kept = old.replacingOccurrences(of: "# elle", with: own); XCTAssertEqual(NginxConfigManager.allowingUploads(kept), kept)
         }
+    }
+
+    /// Boş parolaya yalnızca bu Mac'teki MySQL ve PostgreSQL'de, yalnızca localhost'ta açılan Adminer'in kendi isteğinde izin
+    /// verilir. Başka her durumda karar Adminer'indir: gevşek kuralla başka bir web sitesi root olarak SQL çalıştırabiliyordu.
+    func testAdminerPlugin_AllowsEmptyPasswordOnlyForDatabasesOnThisMac() throws {
+        let php = PHPVersion.allCases.map { PathConfig.phpBin(version: $0.rawValue) }.first(where: FileHelper.exists)
+        guard let php else { throw XCTSkip("PHP kurulu değil") }
+        let file = NSTemporaryDirectory() + "brampp-adminer-\(UUID().uuidString).php"
+        XCTAssertTrue(FileHelper.write(PHPSitePools.adminerPlugin, to: file)); defer { FileHelper.remove(file) }
+        func login(_ server: String, _ password: String = "", driver: String = "server", site: String? = "same-origin", host: String = "localhost",
+                   method: String = "POST", query: String = "") -> String {
+            let code = """
+                error_reporting(E_ALL); define('Adminer\\LANG', 'tr'); define('Adminer\\DRIVER', $argv[2]); define('Adminer\\SERVER', $argv[3]);
+                $_SERVER['HTTP_HOST'] = $argv[6]; $_SERVER['REQUEST_METHOD'] = $argv[7]; parse_str($argv[8], $_GET); if ($argv[5] !== '-') { $_SERVER['HTTP_SEC_FETCH_SITE'] = $argv[5]; }
+                require $argv[1]; $p = new AdminerBrampp; echo $p->description() === '' ? 'açıklama yok' : var_export($p->login('root', $argv[4]), true);
+                """
+            let r = Shell.run(php, arguments: ["-n", "-d", "display_errors=1", "-r", code, "--", file, driver, server, password, site ?? "-", host, method, query])
+            return (r.output + r.error).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        for server in ["", "localhost", "LOCALHOST:3307", "127.0.0.1", "127.0.0.1:3306", "[::1]:3306", ":/tmp/mysql.sock"] {
+            XCTAssertEqual(login(server), "true", server)
+        }
+        XCTAssertEqual(login("127.0.0.1:5432", driver: "pgsql"), "true")
+        for server in ["db.ornek.test", "127.0.0.1.ornek.test", "localhost.ornek.test:3306", "192.168.1.20:3306", "127.0.0.10", "::ffff:192.168.1.20"] {
+            XCTAssertEqual(login(server), "NULL", server)
+        }
+        XCTAssertEqual(login("127.0.0.1", "0"), "NULL", "parola verildiyse eklenti karışmaz")
+        XCTAssertEqual(login("", driver: "sqlite"), "NULL")
+        for host in ["localhost", "localhost:8443", "127.0.0.1", "[::1]:8080"] {
+            for site in ["same-origin", "none"] { XCTAssertEqual(login("127.0.0.1", site: site, host: host), "true", host + site) }
+        }
+        XCTAssertEqual(login("127.0.0.1", site: nil), "NULL", "başlık yok")
+        for site in ["same-site", "cross-site"] {       // boş yanıt: istek Adminer'e ulaşmadan yönlendirildi
+            XCTAssertEqual(login("127.0.0.1", site: site), "", site)
+            XCTAssertEqual(login("127.0.0.1", site: site, method: "GET", query: "username=root&sql=drop"), "", site)
+            XCTAssertEqual(login("127.0.0.1", site: site, method: "GET"), "NULL", "bağlantıyla açılan boş giriş sayfası")
+        }
+        XCTAssertEqual(login("127.0.0.1", site: "none", method: "GET", query: "username=root"), "true", "yer iminden açılan sayfa")
+        for host in ["projem.test", "localhost.ornek.test", ""] { XCTAssertEqual(login("127.0.0.1", host: host), "NULL", host) }
     }
 
     /// `php@8.6`, `php` formülünün takma adıdır: ayarı kendi klasöründe durur, kaldırılırken `php` paketi kaldırılır.
@@ -1378,6 +1420,18 @@ final class BRAMPPTests: XCTestCase {
         }
     }
 
+    /// `--config` verilmezse cloudflared kullanıcının `~/.cloudflared/config.yml` dosyasını okur; oradaki `ingress` kuralı
+    /// `--url`in önüne geçer ve seçilen site yerine başka bir site yayınlanırdı (gerçek tünelle görüldü).
+    func testTunnel_NeverReadsTheUsersCloudflaredConfig() {
+        let site = TunnelManager.buildCommand(for: Domain(name: "shop.test", platform: .php, sslEnabled: true, webServer: .apache))
+        let port = TunnelManager.command(to: "http://127.0.0.1:5173", key: TunnelManager.portKey(5173))
+        for command in [site, port] {
+            XCTAssertTrue(command.contains(" tunnel --config \(Shell.quote(PathConfig.tunnelConfig)) --url "), command)
+        }
+        XCTAssertFalse(port.contains("--http-host-header"), "portun arkasında eşleşecek bir site yok")
+        XCTAssertTrue(port.contains(Shell.quote(PathConfig.tunnelLog(domain: ":5173"))), port)
+    }
+
     /// SSL KAPALI: HTTP hedeflenir ve TLS doğrulaması atlanmaz — atlanacak TLS yok.
     func testTunnel_CommandForPlainDomain() {
         let d = Domain(name: "demo.test", platform: .php, sslEnabled: false, webServer: .apache)
@@ -1476,6 +1530,26 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertTrue(NativeProcessManager.isAlive(forgotten))
         TunnelManager.forgetOwned(forgotten)
         let isClosed = try await isGone(forgotten); XCTAssertTrue(isClosed)
+    }
+
+    /// Mac on beş dakika uyuyunca Cloudflare tüneli silmiş, cloudflared 190 kez yeniden denemiş, paylaşım altı saat açık görünmüştü.
+    /// Dört dakikalık kopmada ise aynı adresle geri geliyor: o paylaşım kapatılmamalı. Satırlar gerçek günlükten.
+    func testTunnelLoss_IsCertainOnlyWhenCloudflareForgotTheTunnel() {
+        let up = #"{"level":"info","connIndex":0,"time":"2026-12-31T06:32:54Z","message":"Registered tunnel connection"}"# + "\n"
+        let drop = #"{"level":"error","error":"datagram manager error: timeout: no recent network activity","time":"2026-12-31T15:28:18Z","message":"Serve tunnel error"}"# + "\n"
+        let gone = #"{"level":"error","event":0,"connIndex":0,"error":"Unauthorized: Tunnel not found","time":"2026-12-31T15:28:19Z","message":"Register tunnel error from server side"}"# + "\n"
+        let visit = #"{"level":"error","error":"Incoming request ended abruptly","dest":"https://x.trycloudflare.com/Tunnel not found","message":"Request failed"}"# + "\n"
+        func isCertain(_ parts: String...) -> Bool {
+            var loss = TunnelManager.TunnelLoss()
+            return parts.map { loss.isCertain(adding: Data($0.utf8)) }.last ?? false
+        }
+        XCTAssertTrue(isCertain(up + drop + gone + gone + gone))
+        XCTAssertTrue(isCertain(up, drop, gone, String(gone.prefix(90)), String(gone.dropFirst(90)) + gone), "satır ortasından bölünerek okununca da")
+        XCTAssertFalse(isCertain(up, drop, gone, gone))
+        XCTAssertFalse(isCertain(up, drop, up, drop, up, drop, up), "kısa kopmalar")
+        XCTAssertFalse(isCertain(up, gone, gone, up, gone, gone), "yeniden bağlanınca sayım baştan başlar")
+        XCTAssertFalse(isCertain(gone, gone, gone, gone), "hiç bağlanmamış yeni tünel")
+        XCTAssertFalse(isCertain(up, visit, visit, visit, visit), "ziyaretçinin yazdığı adres paylaşımı kapatamamalı")
     }
 
     /// Sunucuda çalışan site, dosyası elle düzenlendi diye paylaşılamaz sayılmamalı; yorumdaki satır da HTTPS sayılmamalı.

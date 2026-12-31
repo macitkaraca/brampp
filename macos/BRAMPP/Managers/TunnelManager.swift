@@ -165,7 +165,26 @@ final class TunnelManager: BaseManager {
         return "\(scheme)://\(domain.name)\(WebServerPorts.portSuffix(port, https: domain.sslEnabled))"
     }
 
-    /// Çalıştırılacak komut.
+    /// Alan adının da portun da tüneli buradan kurulur.
+    ///
+    /// `--config` ŞART: verilmezse cloudflared kullanıcının `~/.cloudflared/config.yml` dosyasını okur. Oradaki `ingress`
+    /// kuralları `--url`in önüne geçer: paylaşım seçilen site yerine o kuraldaki siteyi yayınlar.
+    static func command(to origin: String, key: String, _ options: [String] = [],
+                        cloudflaredPath: String = PathConfig.cloudflared) -> String {
+        ([
+            Shell.quote(cloudflaredPath), "tunnel",
+            "--config", Shell.quote(PathConfig.tunnelConfig),
+            "--url", Shell.quote(origin),
+        ] + options + [
+            "--logfile", Shell.quote(PathConfig.tunnelLog(domain: key)),
+            "--loglevel", "info",
+            // Ölçüm sunucusu sabit portlara bağlanmaya çalışıyor; birden çok tünelde
+            // çakışıyordu. 0 = işletim sistemi boş port versin.
+            "--metrics", "127.0.0.1:0",
+        ]).joined(separator: " ")
+    }
+
+    /// Bir sitenin tüneli.
     ///
     /// `--http-host-header` ŞART: `--url` ile origin tanımlandığında cloudflared'in
     /// `Host` başlığını doğru göndermesinin tek yolu bu bayrak.
@@ -177,27 +196,15 @@ final class TunnelManager: BaseManager {
     /// Cloudflare kenarına giden bağlantı şifreli kalır.
     static func buildCommand(for domain: Domain,
                              cloudflaredPath: String = PathConfig.cloudflared) -> String {
-        let origin = origin(for: domain)
-        var parts = [
-            Shell.quote(cloudflaredPath), "tunnel",
-            "--url", Shell.quote(origin),
-            "--http-host-header", Shell.quote(domain.name),
-        ]
+        var options = ["--http-host-header", Shell.quote(domain.name)]
         if domain.sslEnabled {
             // SNI de alan adı olmalı. IP'ye bağlanırken SNI gönderilemez (IP adresi
             // geçerli bir SNI değildir), sunucu varsayılan sertifikayı sunar ve `Host`
             // ile uyuşmayınca 421 döner — ölçtüm. Bu bayrak TLS el sıkışmasındaki adı
             // düzeltir; `--no-tls-verify` ise mkcert sertifikası için.
-            parts += ["--origin-server-name", Shell.quote(domain.name), "--no-tls-verify"]
+            options += ["--origin-server-name", Shell.quote(domain.name), "--no-tls-verify"]
         }
-        parts += [
-            "--logfile", Shell.quote(PathConfig.tunnelLog(domain: domain.name)),
-            "--loglevel", "info",
-            // Ölçüm sunucusu sabit portlara bağlanmaya çalışıyor; birden çok tünelde
-            // çakışıyordu. 0 = işletim sistemi boş port versin.
-            "--metrics", "127.0.0.1:0",
-        ]
-        return parts.joined(separator: " ")
+        return command(to: origin(for: domain), key: domain.name, options, cloudflaredPath: cloudflaredPath)
     }
 
     // MARK: - Adres ayrıştırma
@@ -525,6 +532,8 @@ final class TunnelManager: BaseManager {
     private func launch(_ key: String, _ startedAt: Date, _ cmd: String, _ minutes: Int) async -> Bool {
         guard isCurrent(key, startedAt) else { return false }
         _ = FileHelper.createDirectory(PathConfig.tunnels)
+        // Yazılamazsa cloudflared açılmaz, site yanlış ayarla yayınlanmaz. `{}`: boş dosyayı cloudflared hata diye günlüğe yazar.
+        _ = FileHelper.write("{}\n", to: PathConfig.tunnelConfig)
         // Eski log SİLİNİR: bir önceki oturumun adresi dosyada duruyorsa yeni tünelin
         // adresi sanılır ve kullanıcıya ölü bir bağlantı gösterilirdi.
         _ = FileHelper.remove(PathConfig.tunnelLog(domain: key))
@@ -570,20 +579,67 @@ final class TunnelManager: BaseManager {
         // ekrana bakmasa bile konsolda iz bırakmalı.
         log(key: "log.tunnel.live", args: [key, url], type: .success)
         if minutes > 0 { limit(key, minutes: minutes) }
-        watchExit(pid)
+        watchExit(pid, watchLoss(key, pid))
         Task { await watchDNS(key, host: String(url.dropFirst("https://".count)), startedAt) }
         return true
     }
 
     /// cloudflared kendiliğinden kapanınca kayıt hemen düşer. BRAMPP arka plandayken durumu yoklayan yoktur: menü
     /// çubuğundaki simge, ölmüş paylaşımı saatlerce açık gösterirdi.
-    private func watchExit(_ pid: Int) {
+    private func watchExit(_ pid: Int, _ loss: DispatchSourceFileSystemObject?) {
         let source = DispatchSource.makeProcessSource(identifier: pid_t(pid), eventMask: .exit, queue: .main)
         source.setEventHandler { [weak self] in
             source.cancel()
+            loss?.cancel()
             Task { await self?.reconcile() }
         }
         source.activate()
+    }
+
+    /// Süreci yaşarken ölen paylaşımı kapatır; kaydı `watchExit` düşürür.
+    ///
+    /// Mac uzun süre uyuyunca ya da ağ kesilince Cloudflare hızlı tüneli siler. cloudflared bunu ölüm saymaz, sonsuza dek yeniden
+    /// dener: adres bir daha açılmazken paylaşım saatlerce açık görünüyordu. Kısa kopmaya dokunulmaz, aynı adresle geri gelinir.
+    private func watchLoss(_ key: String, _ pid: Int) -> DispatchSourceFileSystemObject? {
+        let file = open(PathConfig.tunnelLog(domain: key), O_RDONLY | O_CLOEXEC)
+        guard file >= 0 else { return nil }
+        let log = FileHandle(fileDescriptor: file)
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: file, eventMask: [.write, .extend], queue: .main)
+        var loss = TunnelLoss()
+        source.setEventHandler { [weak self] in
+            guard loss.isCertain(adding: (try? log.readToEnd()) ?? Data()) else { return }
+            source.cancel()
+            Task { await self?.closeLost(key, pid) }
+        }
+        source.setCancelHandler { close(file) }
+        source.activate()
+        return source
+    }
+
+    private func closeLost(_ key: String, _ pid: Int) async {
+        guard tunnels[key]?.pid == pid, !stopping.contains(key) else { return }
+        tunnels[key]?.isLost = true
+        _ = await Self.terminate(pid: pid)
+    }
+
+    /// cloudflared günlüğünden: Cloudflare tüneli sildi mi? Son bağlantıdan sonraki üç "böyle bir tünel yok" yanıtı yeter.
+    /// Hiç bağlanmamış tünelde sayılmaz: yeni tüneli kenar sunucusu henüz tanımıyor olabilir.
+    struct TunnelLoss {
+        private var rest = Data(), refusals: Int?
+
+        mutating func isCertain(adding data: Data) -> Bool {
+            rest.append(data)
+            guard let end = rest.lastIndex(of: UInt8(ascii: "\n")) else { return false }
+            for line in String(decoding: rest[...end], as: UTF8.self).split(separator: "\n") {
+                if line.contains("\"Registered tunnel connection\"") {
+                    refusals = 0
+                } else if line.contains("\"Register tunnel error"), line.contains("Tunnel not found") {
+                    refusals = refusals.map { $0 + 1 }
+                }
+            }
+            rest.removeSubrange(...end)
+            return (refusals ?? 0) >= 3
+        }
     }
 
     // MARK: - Süre
@@ -708,12 +764,7 @@ final class TunnelManager: BaseManager {
             lastPortRefusal = refusal
             return false
         }
-        return await launch(key, startedAt, [
-            Shell.quote(PathConfig.cloudflared), "tunnel",
-            "--url", Shell.quote("http://127.0.0.1:\(port)"),
-            "--logfile", Shell.quote(PathConfig.tunnelLog(domain: key)),
-            "--loglevel", "info", "--metrics", "127.0.0.1:0",
-        ].joined(separator: " "), minutes)
+        return await launch(key, startedAt, Self.command(to: "http://127.0.0.1:\(port)", key: key), minutes)
     }
 
     // MARK: - DNS
@@ -1094,9 +1145,10 @@ final class TunnelManager: BaseManager {
         t.endsAt = nil
         t.state = .failed("süreç yok")
         tunnels[name] = t
-        log(key: "log.tunnel.died", args: [name], type: .warning)
+        log(key: t.isLost ? "log.tunnel.lost" : "log.tunnel.died", args: [name], type: .warning)
         if observed?.isLive == true {
-            notify(title: Localizer.shared.t("share.died.title"), body: String(format: Localizer.shared.t("share.ended.body"), name), always: true)
+            let body = Localizer.shared.t(t.isLost ? "share.lost.body" : "share.ended.body")
+            notify(title: Localizer.shared.t("share.died.title"), body: String(format: body, name), always: true)
         }
         if let rule { Task { await dropRule(rule.domain) } }
     }
