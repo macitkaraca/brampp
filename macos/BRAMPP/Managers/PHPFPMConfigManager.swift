@@ -124,8 +124,10 @@ enum PHPFPMConfigManager {
         } == .written
     }
 
-    /// `www.conf` içeriğini BRAMPP'ın beklediği listen/user/group değerlerine getirir.
-    /// Saf metin dönüşümü — dosya sistemine dokunmaz (birim testten çağrılabilir).
+    /// PostgreSQL'e bağlanan PHP alt süreci macOS'ta çöküyor, site 503 veriyordu: libpq Kerberos'a bakıyor, macOS'un ayar sistemi
+    /// çatallanmış süreçte çalışmıyor. Yalnız launchd'nin başlattığı PHP'de görülür (ölçüldü: 12/12 yerine ilk istekte çökme).
+    static let pgsqlFix = "env[PGGSSENCMODE] = disable"
+
     /// `www.conf` içeriğini BRAMPP'ın beklediği listen/user/group değerlerine getirir.
     /// Saf metin dönüşümü — dosya sistemine dokunmaz (birim testten çağrılabilir).
     ///
@@ -141,6 +143,7 @@ enum PHPFPMConfigManager {
             ("group",        "group = _www"),
             ("listen.owner", "listen.owner = _www"),
             ("listen.group", "listen.group = _www"),
+            ("env[PGGSSENCMODE]", pgsqlFix),
         ]
 
         var lines = input.components(separatedBy: .newlines)

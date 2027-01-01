@@ -375,7 +375,7 @@ final class BRAMPPTests: XCTestCase {
         guard let php else { throw XCTSkip("PHP kurulu değil") }
         let file = NSTemporaryDirectory() + "brampp-adminer-\(UUID().uuidString).php"
         XCTAssertTrue(FileHelper.write(try XCTUnwrap(Adminer.resource("brampp.php")), to: file)); defer { FileHelper.remove(file) }
-        func login(_ server: String, _ password: String = "", driver: String = "server", site: String? = "same-origin", host: String = "localhost",
+        func login(_ server: String, _ password: String = "", driver: String = "pgsql", site: String? = "same-origin", host: String = "localhost",
                    method: String = "POST", query: String = "") -> String {
             let code = """
                 error_reporting(E_ALL); define('Adminer\\LANG', 'tr'); define('Adminer\\DRIVER', $argv[2]); define('Adminer\\SERVER', $argv[3]);
@@ -385,15 +385,17 @@ final class BRAMPPTests: XCTestCase {
             let r = Shell.run(php, arguments: ["-n", "-d", "display_errors=1", "-r", code, "--", file, driver, server, password, site ?? "-", host, method, query])
             return (r.output + r.error).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        for server in ["", "localhost", "LOCALHOST:3307", "127.0.0.1", "127.0.0.1:3306", "[::1]:3306", ":/tmp/mysql.sock"] {
+        for server in ["", "localhost", "LOCALHOST:5433", "127.0.0.1", "127.0.0.1:5432", "[::1]:5432", ":/tmp"] {
             XCTAssertEqual(login(server), "true", server)
         }
-        XCTAssertEqual(login("127.0.0.1:5432", driver: "pgsql"), "true")
+        for driver in ["server", "sqlite"] {        // MariaDB phpMyAdmin'in işi: boş parola geçmez, giriş sayfasına döner
+            XCTAssertEqual(login("127.0.0.1:3306", driver: driver), "NULL", driver)
+            XCTAssertEqual(login("127.0.0.1:3306", driver: driver, method: "GET", query: "username=root&db=information_schema"), "", driver)
+        }
         for server in ["db.ornek.test", "127.0.0.1.ornek.test", "localhost.ornek.test:3306", "192.168.1.20:3306", "127.0.0.10", "::ffff:192.168.1.20"] {
             XCTAssertEqual(login(server), "NULL", server)
         }
         XCTAssertEqual(login("127.0.0.1", "0"), "NULL", "parola verildiyse eklenti karışmaz")
-        XCTAssertEqual(login("", driver: "sqlite"), "NULL")
         for host in ["localhost", "localhost:8443", "127.0.0.1", "[::1]:8080"] {
             for site in ["same-origin", "none"] { XCTAssertEqual(login("127.0.0.1", site: site, host: host), "true", host + site) }
         }
@@ -403,7 +405,7 @@ final class BRAMPPTests: XCTestCase {
             XCTAssertEqual(login("127.0.0.1", site: site, method: "GET", query: "username=root&sql=drop"), "", site)
             XCTAssertEqual(login("127.0.0.1", site: site, method: "GET"), "NULL", "bağlantıyla açılan boş giriş sayfası")
         }
-        XCTAssertEqual(login("127.0.0.1", site: "none", method: "GET", query: "username=root"), "true", "yer iminden açılan sayfa")
+        XCTAssertEqual(login("127.0.0.1", site: "none", method: "GET", query: "pgsql=127.0.0.1:5432&username=postgres"), "true", "yer iminden açılan sayfa")
         for host in ["projem.test", "localhost.ornek.test", ""] { XCTAssertEqual(login("127.0.0.1", host: host), "NULL", host) }
     }
 
@@ -3313,6 +3315,16 @@ final class BRAMPPTests: XCTestCase {
     func testPeclReason_HasNoColorCodes() {
         let r = Shell.Result(output: "==> Downloading\r\n\u{1B}[31mError:\u{1B}[0m No such formula\r\n", error: "", exitCode: 1)
         XCTAssertEqual(PHPExtensionManager.peclReason(r), "Error: No such formula")
+    }
+
+    /// Bu satır yoksa PostgreSQL'e bağlanan PHP süreci macOS'ta çöküyor. Bir kez yazılır, ikinci havuza taşmaz.
+    func testPHPPools_TurnOffKerberosForPostgres() {
+        let fix = PHPFPMConfigManager.pgsqlFix, one = PHPFPMConfigManager.normalized("[www]\nlisten = 127.0.0.1:9000\n[site2]\nlisten = 1\n", version: "8.5")
+        XCTAssertEqual(one.components(separatedBy: fix).count, 2)
+        XCTAssertTrue(one.range(of: fix)!.lowerBound < one.range(of: "[site2]")!.lowerBound)
+        XCTAssertEqual(PHPFPMConfigManager.normalized(one, version: "8.5"), one)
+        var site = Domain(name: "magaza.test", platform: .php); site.phpMemoryLimit = "256M"
+        XCTAssertTrue(PHPSitePools.config(for: site)?.contains(fix) == true)
     }
 
     /// Mac yalnızca yayında paylaşım varken uyanık tutulur.

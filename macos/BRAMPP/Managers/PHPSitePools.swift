@@ -24,7 +24,8 @@ enum PHPSitePools {
                      // Yalnızca root olarak çalışan PHP-FPM'de gerekir
                      "user = _www", "group = _www",
                      "listen = \(socket)", "listen.mode = 0666",
-                     "pm = ondemand", "pm.max_children = 5"]
+                     "pm = ondemand", "pm.max_children = 5",
+                     PHPFPMConfigManager.pgsqlFix]
         if let upload = d.maxBodySize.flatMap(Domain.bytes) {
             lines.append("php_admin_value[upload_max_filesize] = \(upload)")
             // Form alanları da sayılır: eşit olursa tam sınırdaki dosya reddedilir. 0 = zaten sınırsız.

@@ -19,6 +19,8 @@ struct DatabaseTabView: View {
     @State private var restoreDBName: String = ""
     // Adminer kaldırma onayı
     @State private var showAdminerRemoveAlert: Bool = false
+    /// postgres boş parolayla girebiliyor mu? `nil`: bakılıyor.
+    @State private var isPGOpen: Bool?
     // Kritik DB hataları — konsol kapalı olabileceğinden alert ile de gösterilir
     @State private var dbErrorMessage: String? = nil
     @State private var pgSettings: [PGSetting] = PGSetting.defaults
@@ -318,20 +320,8 @@ struct DatabaseTabView: View {
         }
     }
 
-    /// Adminer giriş ekranı için seçili motora göre doğru bağlantı bilgisi.
     /// Port, "Sunucu" alanına host:port biçiminde yazılır (Adminer'de ayrı port alanı yok).
-    private var adminerConnectionHint: String {
-        switch selectedDB {
-        case .mariadb:
-            return loc.t("db.adminerHintMysql")
-        case .postgresql:
-            let port = dbService?.port ?? 5432
-            let ver  = pgVersion.isEmpty ? "" : " · PG \(pgVersion)"       // adrese yapışmasın: metin kopyalanabiliyor
-            return String(format: loc.t("db.adminerHintPg"), "127.0.0.1:\(port)") + ver
-        case .redis:
-            return ""   // Adminer Redis'i desteklemez; bu bölüm Redis panelinde gösterilmiyor
-        }
-    }
+    private var adminerConnectionHint: String { String(format: loc.t("db.adminerHintPg"), "127.0.0.1:\(dbService?.port ?? 5432)") }
 
     private func openAdminer() {
         // Apache yapılandırıldıysa 80/443; değilse Nginx 8080
@@ -391,7 +381,7 @@ struct DatabaseTabView: View {
                         infoRow("Port",     value: "\(dbService?.port ?? 5432)")
                         infoRow(loc.t("db.user"), value: "postgres")
                         infoRow(loc.t("db.password"),   value: loc.t("db.empty"))
-                        infoRow(loc.t("db.command"),    value: "psql -h 127.0.0.1 -U postgres")
+                        infoRow(loc.t("db.command"),    value: "psql -h 127.0.0.1\(dbService?.port == 5432 ? "" : " -p \(dbService?.port ?? 5432)") -U postgres")
 
                         Divider()
 
@@ -403,24 +393,28 @@ struct DatabaseTabView: View {
                                     .font(.caption2).foregroundColor(.secondary)
                             }
                             Spacer()
-                            Button(action: {
-                                if !pgVersion.isEmpty {
-                                    serviceManager.configurePGInitial(version: pgVersion)
+                            if isPGOpen == true {
+                                Label(loc.t("db.pg.ready"), systemImage: "checkmark.circle.fill")
+                                    .font(.caption).foregroundColor(.green)
+                            } else if isPGOpen == false {
+                                Button { serviceManager.configurePGInitial(version: pgVersion) } label: {
+                                    Label(loc.t("db.configure"), systemImage: "wrench.and.screwdriver").font(.caption)
                                 }
-                            }) {
-                                Label(loc.t("db.configure"), systemImage: "wrench.and.screwdriver")
-                                    .font(.caption)
+                                .buttonStyle(.bordered).controlSize(.small).tint(.orange)
+                                .disabled(serviceManager.isInstalling)
+                                .help(loc.t("db.pgConfigHelp"))
                             }
-                            .buttonStyle(.bordered).controlSize(.small).tint(.orange)
-                            .disabled(pgVersion.isEmpty)
-                            .help(loc.t("db.pgConfigHelp"))
                         }
                     }
                     .padding(8)
                 }
+                .task(id: "\(pgVersion) \(serviceManager.isInstalling)") {
+                    isPGOpen = nil
+                    guard !pgVersion.isEmpty, !serviceManager.isInstalling else { return }
+                    isPGOpen = await serviceManager.isPostgresOpen(pgVersion)
+                }
 
-
-                // Adminer — hafif web DB yöneticisi (PostgreSQL de destekler)
+                // Adminer — PostgreSQL'in web yöneticisi
                 adminerSection
 
                 // Veritabanları
@@ -625,9 +619,6 @@ struct DatabaseTabView: View {
                     }
                     .padding(8)
                 }
-
-                // Adminer — hafif web DB yöneticisi (MariaDB + PostgreSQL tek arayüz)
-                adminerSection
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 8) {

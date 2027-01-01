@@ -1072,10 +1072,6 @@ class ServiceManager: BaseManager {
             // Komutu gerçek zamanlı çalıştır — progress barları da canlı güncellenir
             let r = await streamInstallLog(cmd)
 
-            services[i].isLoading = false
-            lastRunSucceeded      = r.isSuccess
-            isInstalling          = false
-
             if r.isSuccess {
                 installationLog += "\n✅ Kurulum başarıyla tamamlandı!\n"
                 log(key: "log.svc.installed", args: [service.name], type: .success)
@@ -1084,6 +1080,21 @@ class ServiceManager: BaseManager {
                 if !r.error.isEmpty { installationLog += r.error + "\n" }
                 log(key: "log.svc.installFailed", args: [service.name, r.error], type: .error)
             }
+            // Veritabanı, pencere kapanmadan kullanıma hazır olur: çalışır ve boş parolayla girilir.
+            var isReady = true
+            if r.isSuccess, service.id.hasPrefix("postgresql@"), let port = service.port {
+                let version = String(service.id.dropFirst("postgresql@".count))
+                if setPostgresPort(in: PathConfig.pgDataDir(version: version) + "/postgresql.conf", port: port) {
+                    installationLog += "✅ postgresql.conf — port \(port) ayarlandı\n"
+                    log(key: "log.svc.pgPortConfigured", args: [version, "\(port)"], type: .info)
+                }
+                isReady = await configurePostgres(version)
+            } else if r.isSuccess, service.id == "mariadb" {
+                isReady = await prepareMariaDB()
+            }
+            services[i].isLoading = false
+            lastRunSucceeded      = r.isSuccess && isReady
+            isInstalling          = false
 
             // PHP kurulumu → FPM ayarlarını otomatik uygula
             if let phpVersion = PHPFPMConfigManager.phpVersion(from: service.id) {
@@ -1091,16 +1102,6 @@ class ServiceManager: BaseManager {
                     log(key: "log.svc.phpFpmNormalized", args: [phpVersion], type: .success)
                 }
                 if r.isSuccess { events.send(.phpChanged) }
-            }
-
-            // PostgreSQL kurulumu → postgresql.conf'a beklenen portu yaz (5432/5433/5434)
-            if r.isSuccess && service.id.hasPrefix("postgresql@"), let expectedPort = service.port {
-                let ver = service.id.replacingOccurrences(of: "postgresql@", with: "")
-                let confPath = PathConfig.pgDataDir(version: ver) + "/postgresql.conf"
-                if setPostgresPort(in: confPath, port: expectedPort) {
-                    installationLog += "✅ postgresql.conf — port \(expectedPort) ayarlandı\n"
-                    log(key: "log.svc.pgPortConfigured", args: [ver, "\(expectedPort)"], type: .info)
-                }
             }
 
             // Nginx kurulumu → nginx.conf sıfırdan yaz + sites-available dizini oluştur
@@ -1220,7 +1221,7 @@ class ServiceManager: BaseManager {
     ///
     /// Var olan parolaya `removingPassword` verilmeden dokunulmaz — bkz. `MySQLClient.openRoot`.
     @discardableResult
-    func configureMariaDBRoot(removingPassword: Bool = false) async -> MySQLClient.RootAccess {
+    func configureMariaDBRoot(removingPassword: Bool = false, keepsRunning: Bool = false) async -> MySQLClient.RootAccess {
         log(key: "log.svc.mariadbRootConfiguring", type: .info)
         let currentUser = NSUserName()
 
@@ -1250,7 +1251,7 @@ class ServiceManager: BaseManager {
         case .failed(let message): log(key: "log.svc.mariadbRootConfigureFailed", args: [message], type: .error)
         }
 
-        if !wasRunning {
+        if !wasRunning, !keepsRunning {
             _ = await Shell.brewBashAsync("\(Shell.brewBin) services stop mariadb 2>&1")
             log(key: "log.svc.mariadbTempStopped", type: .info)
         }
@@ -1387,12 +1388,34 @@ class ServiceManager: BaseManager {
         } == .written
     }
 
-    /// PostgreSQL için ilk yapılandırma:
+    /// `postgres` kullanıcısı bu Mac'ten boş parolayla girebiliyor mu?
+    func isPostgresOpen(_ version: String) async -> Bool {
+        let port = services.first { $0.id == "postgresql@\(version)" }?.port ?? 5432
+        return await Shell.runAsync(PathConfig.pgBin(version: version), arguments: [
+            "-w", "-h", "127.0.0.1", "-p", "\(port)", "-U", "postgres", "-d", "postgres", "-Atc", "SELECT 1"], timeout: 10).output == "1"
+    }
+
+    func configurePGInitial(version: String) {
+        guard requireBrew(forKey: "log.op.pgConfigure", [version]) else { return }
+        Task { await runInInstallWindow(title: "PostgreSQL \(version) Başlangıç Yapılandırması") { await configurePostgres(version) } }
+    }
+
+    /// Kurulan MariaDB'yi başlatır, root'u boş parolayla açar. Eski verinin root parolasına dokunulmaz.
+    private func prepareMariaDB() async -> Bool {
+        installationLog += "\n▶️ MariaDB başlatılıyor, root girişi açılıyor...\n"
+        switch await configureMariaDBRoot(keepsRunning: true) {
+        case .open:                installationLog += "✅ MariaDB hazır: root, boş parola, port 3306\n"
+        case .hasPassword:         installationLog += "ℹ️ root'un parolası var, dokunulmadı\n"
+        case .failed(let message): installationLog += "❌ root ayarlanamadı: \(message)\n"; return false
+        }
+        return true
+    }
+
+    /// PostgreSQL'i kullanıma hazırlar; kurulumdan sonra kendiliğinden, sonra da düğmeyle çalışır:
     /// 1. pg_hba.conf → trust auth (yerel şifresiz erişim)
     /// 2. postgres superuser oluştur (boş şifre)
     /// 3. test veritabanı oluştur
-    func configurePGInitial(version: String) {
-        guard requireBrew(forKey: "log.op.pgConfigure", [version]) else { return }
+    private func configurePostgres(_ version: String) async -> Bool {
         let pgPort      = services.first(where: { $0.id == "postgresql@\(version)" })?.port ?? 5432
         let dataDir     = PathConfig.pgDataDir(version: version)
         let currentUser = NSUserName()
@@ -1404,163 +1427,171 @@ class ServiceManager: BaseManager {
         let initdbBin   = "\(pgBin)/initdb"
         let psqlBin     = "\(pgBin)/psql"
 
-        isInstalling      = true
-        installationTitle = "PostgreSQL \(version) Başlangıç Yapılandırması"
-        installationLog   = "🔧 PostgreSQL \(version) yapılandırılıyor...\n\n"
+        installationLog += "\n🔧 PostgreSQL \(version) yapılandırılıyor...\n\n"
         log(key: "log.svc.pgInitialConfigStarted", args: [version], type: .command)
 
-        Task {
-            // 1. Servis çalışıyor mu? — versiyona özgü pg_isready kullan
-            installationLog += "▶️ Bağlantı kontrol ediliyor (port:\(pgPort))...\n"
-            let ping = await Shell.brewBashAsync("\(pgIsReady) -h 127.0.0.1 -p \(pgPort) 2>/dev/null")
-            if !ping.isSuccess {
-                // 1a. Data dizini var mı? Yoksa versiyona özgü initdb ile oluştur
-                let pgHba = "\(dataDir)/pg_hba.conf"
-                if !FileHelper.exists(pgHba) {
-                    installationLog += "ℹ️ Veri dizini boş — initdb çalıştırılıyor (PG\(version))...\n"
-                    let initR = await Shell.brewBashAsync(
-                        "\(initdbBin) --locale=C -E UTF-8 \(dataDir) 2>&1"
-                    )
-                    installationLog += initR.isSuccess
-                        ? "✅ Veri dizini oluşturuldu\n"
-                        : "⚠️ initdb: \(initR.output.prefix(120))\n"
-                    // port'u postgresql.conf'a yaz
-                    if setPostgresPort(in: "\(dataDir)/postgresql.conf", port: pgPort) {
-                        installationLog += "✅ postgresql.conf — port \(pgPort) ayarlandı\n"
-                    }
+        // 1. Servis çalışıyor mu? — versiyona özgü pg_isready kullan
+        installationLog += "▶️ Bağlantı kontrol ediliyor (port:\(pgPort))...\n"
+        let ping = await Shell.brewBashAsync("\(pgIsReady) -h 127.0.0.1 -p \(pgPort) 2>/dev/null")
+        if !ping.isSuccess {
+            // 1a. Data dizini var mı? Yoksa versiyona özgü initdb ile oluştur
+            let pgHba = "\(dataDir)/pg_hba.conf"
+            if !FileHelper.exists(pgHba) {
+                installationLog += "ℹ️ Veri dizini boş — initdb çalıştırılıyor (PG\(version))...\n"
+                let initR = await Shell.brewBashAsync(
+                    "\(initdbBin) --locale=C -E UTF-8 \(dataDir) 2>&1"
+                )
+                installationLog += initR.isSuccess
+                    ? "✅ Veri dizini oluşturuldu\n"
+                    : "⚠️ initdb: \(initR.output.prefix(120))\n"
+                // port'u postgresql.conf'a yaz
+                if setPostgresPort(in: "\(dataDir)/postgresql.conf", port: pgPort) {
+                    installationLog += "✅ postgresql.conf — port \(pgPort) ayarlandı\n"
                 }
+            }
 
-                // 1b. brew services run dene (launchd, login'de auto-start olmaz)
-                installationLog += "ℹ️ PostgreSQL \(version) başlatılıyor (brew services)...\n"
-                let brewStart = await Shell.brewBashAsync("\(Shell.brewBin) services run postgresql@\(version) 2>&1")
-                var ready = false
+            // 1b. brew services run dene (launchd, login'de auto-start olmaz)
+            installationLog += "ℹ️ PostgreSQL \(version) başlatılıyor (brew services)...\n"
+            let brewStart = await Shell.brewBashAsync("\(Shell.brewBin) services run postgresql@\(version) 2>&1")
+            var ready = false
+            for _ in 0..<6 {
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                let c = await Shell.brewBashAsync("\(pgIsReady) -h 127.0.0.1 -p \(pgPort) 2>/dev/null")
+                if c.isSuccess { ready = true; break }
+            }
+
+            // 1c. brew services başaramadıysa pg_ctl ile doğrudan başlat
+            if !ready {
+                installationLog += "⚠️ brew services başaramadı"
+                if !brewStart.output.isEmpty { installationLog += ": \(brewStart.output.prefix(80))" }
+                installationLog += "\nℹ️ pg_ctl ile doğrudan başlatılıyor...\n"
+                let logFile = "/tmp/postgresql@\(version).log"
+                let pgctlR = await Shell.brewBashAsync(
+                    "\(pgCtlBin) -D \(dataDir) -l \(logFile) start 2>&1"
+                )
+                installationLog += pgctlR.output.isEmpty ? "" : "  \(pgctlR.output.prefix(120))\n"
                 for _ in 0..<6 {
                     try? await Task.sleep(nanoseconds: 1_200_000_000)
                     let c = await Shell.brewBashAsync("\(pgIsReady) -h 127.0.0.1 -p \(pgPort) 2>/dev/null")
                     if c.isSuccess { ready = true; break }
                 }
-
-                // 1c. brew services başaramadıysa pg_ctl ile doğrudan başlat
-                if !ready {
-                    installationLog += "⚠️ brew services başaramadı"
-                    if !brewStart.output.isEmpty { installationLog += ": \(brewStart.output.prefix(80))" }
-                    installationLog += "\nℹ️ pg_ctl ile doğrudan başlatılıyor...\n"
-                    let logFile = "/tmp/postgresql@\(version).log"
-                    let pgctlR = await Shell.brewBashAsync(
-                        "\(pgCtlBin) -D \(dataDir) -l \(logFile) start 2>&1"
-                    )
-                    installationLog += pgctlR.output.isEmpty ? "" : "  \(pgctlR.output.prefix(120))\n"
-                    for _ in 0..<6 {
-                        try? await Task.sleep(nanoseconds: 1_200_000_000)
-                        let c = await Shell.brewBashAsync("\(pgIsReady) -h 127.0.0.1 -p \(pgPort) 2>/dev/null")
-                        if c.isSuccess { ready = true; break }
-                    }
-                }
-
-                if !ready {
-                    installationLog += "❌ PostgreSQL başlatılamadı — yapılandırma durduruluyor\n"
-                    installationLog += "💡 İpucu: Terminalde çalıştırın:\n"
-                    installationLog += "   brew services stop postgresql@\(version) 2>/dev/null; brew services run postgresql@\(version)\n"
-                    lastRunSucceeded = false  // İPTAL edilen akış başarı değildir; başlık yeşil tik gösteriyordu.
-                    isInstalling = false
-                    log(key: "log.svc.pgStartFailed", args: [version], type: .error)
-                    return
-                }
-                installationLog += "✅ PostgreSQL \(version) başlatıldı\n"
-            } else {
-                installationLog += "✅ PostgreSQL \(version) hazır\n"
             }
 
-            // 2. pg_hba.conf — trust auth
-            installationLog += "\n▶️ pg_hba.conf — trust auth yapılandırılıyor...\n"
-            let hbaPath = "\(dataDir)/pg_hba.conf"
-            var hbaAlreadyTrusted = false
-            // Dosyanın ÖZGÜN kodlaması korunur; okunamıyorsa üzerine YAZILMAZ.
-            let hbaResult = ConfigFileEditor.patch(hbaPath) { hba in
-                guard !hba.contains("# BRAMPP local dev") else { hbaAlreadyTrusted = true; return hba }
-                let trustBlock =
-                    "# BRAMPP local dev — trust auth (şifresiz yerel erişim)\n" +
-                    "local   all             all                                     trust\n" +
-                    "host    all             all             127.0.0.1/32            trust\n" +
-                    "host    all             all             ::1/128                 trust\n\n"
-                let lines = hba.components(separatedBy: .newlines).map { line -> String in
-                    let t = line.trimmingCharacters(in: .whitespaces)
-                    guard !t.hasPrefix("#"), !t.isEmpty, t.hasPrefix("local") || t.hasPrefix("host") else { return line }
-                    return "# " + line
-                }
-                return trustBlock + lines.joined(separator: "\n")
+            if !ready {
+                installationLog += "❌ PostgreSQL başlatılamadı — yapılandırma durduruluyor\n"
+                installationLog += "💡 İpucu: Terminalde çalıştırın:\n"
+                installationLog += "   brew services stop postgresql@\(version) 2>/dev/null; brew services run postgresql@\(version)\n"
+                log(key: "log.svc.pgStartFailed", args: [version], type: .error)
+                return false
             }
-
-            if hbaAlreadyTrusted {
-                installationLog += "ℹ️ pg_hba.conf zaten trust auth içeriyor\n"
-            } else {
-                switch hbaResult {
-                case .written:
-                    installationLog += "✅ pg_hba.conf güncellendi (trust auth aktif)\n"
-                    // pg_reload_conf — versiyona özgü psql kullan
-                    _ = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c 'SELECT pg_reload_conf();' 2>/dev/null")
-                    try? await Task.sleep(nanoseconds: 600_000_000)
-                    installationLog += "✅ PostgreSQL yapılandırması yeniden yüklendi\n"
-                case .writeFailed:
-                    installationLog += "❌ pg_hba.conf yazılamadı\n"
-                case .missing:
-                    installationLog += "⚠️ pg_hba.conf bulunamadı: \(hbaPath)\n"
-                case .unreadable:
-                    installationLog += "⚠️ pg_hba.conf okunamadı (bozuk kodlama?) — dokunulmadı: \(hbaPath)\n"
-                }
-            }
-
-            // 3. postgres superuser oluştur + boş şifre
-            installationLog += "\n▶️ postgres süper kullanıcı oluşturuluyor...\n"
-            let createSQL = """
-            DO \\$\\$ BEGIN
-              IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'postgres') THEN
-                CREATE ROLE postgres SUPERUSER CREATEDB CREATEROLE LOGIN;
-              ELSE
-                ALTER ROLE postgres SUPERUSER CREATEDB CREATEROLE LOGIN;
-              END IF;
-            END \\$\\$;
-            """
-            let roleR = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c \"\(createSQL)\" 2>&1")
-            installationLog += (roleR.isSuccess || roleR.output.contains("DO"))
-                ? "✅ postgres rolü oluşturuldu/güncellendi\n"
-                : "⚠️ Rol: \(roleR.output.prefix(120))\n"
-
-            let passR = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c \"ALTER USER postgres PASSWORD '';\" 2>&1")
-            installationLog += (passR.isSuccess || passR.output.contains("ALTER"))
-                ? "✅ postgres şifresi boş olarak ayarlandı\n"
-                : "⚠️ Şifre: \(passR.output.prefix(120))\n"
-
-            // 4. test DB oluştur
-            installationLog += "\n▶️ test veritabanı kontrol ediliyor...\n"
-            let checkDB = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -tc \"SELECT 1 FROM pg_database WHERE datname='test'\" 2>/dev/null")
-            if checkDB.output.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("1") {
-                installationLog += "ℹ️ test veritabanı zaten mevcut\n"
-            } else {
-                let createDB = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c \"CREATE DATABASE test OWNER postgres;\" 2>&1")
-                installationLog += (createDB.isSuccess || createDB.output.contains("CREATE"))
-                    ? "✅ test veritabanı oluşturuldu (sahibi: postgres)\n"
-                    : "⚠️ DB: \(createDB.output.prefix(120))\n"
-            }
-
-            // Özet
-            installationLog += """
-
-            ══════════════════════════════════════════
-              🎉 PostgreSQL \(version) yapılandırması tamamlandı!
-              Host      : 127.0.0.1
-              Port      : \(pgPort)
-              Kullanıcı : postgres
-              Şifre     : (boş)
-              Veritabanı: test
-            ══════════════════════════════════════════
-            """
-
-            lastRunSucceeded = true
-            isInstalling = false
-            log(key: "log.svc.pgInitialConfigDone", args: [version], type: .success)
-            refreshStatus()
+            installationLog += "✅ PostgreSQL \(version) başlatıldı\n"
+        } else {
+            installationLog += "✅ PostgreSQL \(version) hazır\n"
         }
+
+        // 2. pg_hba.conf — trust auth
+        installationLog += "\n▶️ pg_hba.conf — trust auth yapılandırılıyor...\n"
+        let hbaPath = "\(dataDir)/pg_hba.conf"
+        var hbaAlreadyTrusted = false
+        // Dosyanın ÖZGÜN kodlaması korunur; okunamıyorsa üzerine YAZILMAZ.
+        let hbaResult = ConfigFileEditor.patch(hbaPath) { hba in
+            guard !hba.contains("# BRAMPP local dev") else { hbaAlreadyTrusted = true; return hba }
+            let trustBlock =
+                "# BRAMPP local dev — trust auth (şifresiz yerel erişim)\n" +
+                "local   all             all                                     trust\n" +
+                "host    all             all             127.0.0.1/32            trust\n" +
+                "host    all             all             ::1/128                 trust\n\n"
+            let lines = hba.components(separatedBy: .newlines).map { line -> String in
+                let t = line.trimmingCharacters(in: .whitespaces)
+                guard !t.hasPrefix("#"), !t.isEmpty, t.hasPrefix("local") || t.hasPrefix("host") else { return line }
+                return "# " + line
+            }
+            return trustBlock + lines.joined(separator: "\n")
+        }
+
+        if hbaAlreadyTrusted {
+            installationLog += "ℹ️ pg_hba.conf zaten trust auth içeriyor\n"
+        } else {
+            switch hbaResult {
+            case .written:
+                installationLog += "✅ pg_hba.conf güncellendi (trust auth aktif)\n"
+                // pg_reload_conf — versiyona özgü psql kullan
+                _ = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c 'SELECT pg_reload_conf();' 2>/dev/null")
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                installationLog += "✅ PostgreSQL yapılandırması yeniden yüklendi\n"
+            case .writeFailed:
+                installationLog += "❌ pg_hba.conf yazılamadı\n"
+            case .missing:
+                installationLog += "⚠️ pg_hba.conf bulunamadı: \(hbaPath)\n"
+            case .unreadable:
+                installationLog += "⚠️ pg_hba.conf okunamadı (bozuk kodlama?) — dokunulmadı: \(hbaPath)\n"
+            }
+        }
+
+        // 3. postgres superuser oluştur + boş şifre
+        installationLog += "\n▶️ postgres süper kullanıcı oluşturuluyor...\n"
+        let createSQL = """
+        DO \\$\\$ BEGIN
+          IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'postgres') THEN
+            CREATE ROLE postgres SUPERUSER CREATEDB CREATEROLE LOGIN;
+          ELSE
+            ALTER ROLE postgres SUPERUSER CREATEDB CREATEROLE LOGIN;
+          END IF;
+        END \\$\\$;
+        """
+        let roleR = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c \"\(createSQL)\" 2>&1")
+        installationLog += (roleR.isSuccess || roleR.output.contains("DO"))
+            ? "✅ postgres rolü oluşturuldu/güncellendi\n"
+            : "⚠️ Rol: \(roleR.output.prefix(120))\n"
+
+        let passR = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c \"ALTER USER postgres PASSWORD '';\" 2>&1")
+        installationLog += (passR.isSuccess || passR.output.contains("ALTER"))
+            ? "✅ postgres şifresi boş olarak ayarlandı\n"
+            : "⚠️ Şifre: \(passR.output.prefix(120))\n"
+
+        // 4. test DB oluştur
+        installationLog += "\n▶️ test veritabanı kontrol ediliyor...\n"
+        let checkDB = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -tc \"SELECT 1 FROM pg_database WHERE datname='test'\" 2>/dev/null")
+        if checkDB.output.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("1") {
+            installationLog += "ℹ️ test veritabanı zaten mevcut\n"
+        } else {
+            let createDB = await Shell.brewBashAsync("\(psqlBin) -U \(currentUser) -p \(pgPort) postgres -c \"CREATE DATABASE test OWNER postgres;\" 2>&1")
+            installationLog += (createDB.isSuccess || createDB.output.contains("CREATE"))
+                ? "✅ test veritabanı oluşturuldu (sahibi: postgres)\n"
+                : "⚠️ DB: \(createDB.output.prefix(120))\n"
+        }
+
+        guard await isPostgresOpen(version) else {
+            installationLog += "\n❌ postgres boş parolayla giremedi — nedeni yukarıdaki satırlarda\n"
+            log(key: "log.svc.pgStartFailed", args: [version], type: .error)
+            return false
+        }
+
+        // Özet
+        installationLog += """
+
+        ══════════════════════════════════════════
+          🎉 PostgreSQL \(version) yapılandırması tamamlandı!
+          Host      : 127.0.0.1
+          Port      : \(pgPort)
+          Kullanıcı : postgres
+          Şifre     : (boş)
+          Veritabanı: test
+        ══════════════════════════════════════════
+        """
+
+        // Çalışan PHP yeni ayarı ancak yeniden başlayınca okur.
+        let changed = PHPVersion.allCases.filter { version in
+            guard version.isInstalled, let old = FileHelper.readString(PathConfig.phpFpmConf(version: version.rawValue)),
+                  !old.contains(PHPFPMConfigManager.pgsqlFix) else { return false }
+            return PHPFPMConfigManager.normalize(for: version.rawValue)
+        }
+        if services.contains(where: { s in s.status == .running && changed.contains { $0.brewService == s.id } }) {
+            installationLog += "\nℹ️ PHP siteleriniz PostgreSQL kullanacaksa PHP'yi Servisler sekmesinden bir kez yeniden başlatın.\n"
+        }
+
+        log(key: "log.svc.pgInitialConfigDone", args: [version], type: .success)
+        return true
     }
 
     // MARK: - Install Log Streaming

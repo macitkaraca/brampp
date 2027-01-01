@@ -27,8 +27,8 @@ enum Adminer {
         """
     }
 
-    /// GÜVENLİK, `brampp.php`deki kural gevşetilmemeli. Adminer boş parolayı reddeder, BRAMPP'ın kurduğu MariaDB ve PostgreSQL ise
-    /// parolasızdır. İnternetteki bir sayfa, tarayıcıya Adminer'e istek gönderterek root olarak SQL çalıştırabiliyordu (5.5.1'de üç
+    /// GÜVENLİK, `brampp.php`deki kural gevşetilmemeli. Adminer boş parolayı reddeder, BRAMPP'ın kurduğu PostgreSQL ise
+    /// parolasızdır. MariaDB'ye hiç izin verilmez, onu phpMyAdmin yönetir. İnternetteki bir sayfa, tarayıcıya Adminer'e istek gönderterek root olarak SQL çalıştırabiliyordu (5.5.1'de üç
     /// tarayıcıda denendi). İki kural bunu kapatır:
     /// - Boş parola yalnız localhost'ta ve Adminer'in kendi isteğinde geçer. `/adminer` bütün sitelerde açılır, tarayıcı ise
     ///   `Sec-Fetch-Site`ı HTTPS olmayan siteye göndermez, localhost'a hep gönderir.

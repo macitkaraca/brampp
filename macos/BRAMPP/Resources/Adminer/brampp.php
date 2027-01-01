@@ -8,6 +8,15 @@ if (in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['cross-site', 'same-site'],
     exit;
 }
 
+// Adminer burada yalnız PostgreSQL içindir; MariaDB'yi phpMyAdmin yönetir.
+if (isset($_GET['username']) && !isset($_GET['pgsql'])) {
+    header('Location: ./', true, 303);
+    exit;
+}
+
+// libpq bağlanırken Kerberos'a bakar; macOS bunu PHP-FPM'in alt süreçlerinde çökertir ve sayfa 503 verir.
+putenv('PGGSSENCMODE=disable');
+
 /** Bu Mac'te kurulu veritabanı sunucularını listeler, onlara boş parolayla girilmesine izin verir. */
 class AdminerBrampp
 {
@@ -15,14 +24,14 @@ class AdminerBrampp
 
     function description()
     {
-        return Adminer\LANG === 'tr' ? "Bu Mac'te kurulu veritabanı sunucuları ve boş parolayla giriş" : 'Database servers installed on this Mac and login with an empty password';
+        return Adminer\LANG === 'tr' ? "Bu Mac'te kurulu PostgreSQL sunucuları ve boş parolayla giriş" : 'PostgreSQL servers installed on this Mac and login with an empty password';
     }
 
     /** GÜVENLİK, gevşetilmemeli: nedeni `Adminer.swift`te. */
     function login($login, $password)
     {
         return $password === ''
-            && in_array(Adminer\DRIVER, ['server', 'pgsql'], true)
+            && Adminer\DRIVER === 'pgsql'
             && preg_match('~^(localhost|127\.0\.0\.1|\[::1])?(:(?!:)|$)~i', Adminer\SERVER)
             && $this->isLocalhost()
             && in_array($_SERVER['HTTP_SEC_FETCH_SITE'] ?? '', ['same-origin', 'none'], true) ? true : null;
@@ -59,6 +68,24 @@ class AdminerBrampp
         }
     }
 
+    function loginFormField($name, $heading, $value)
+    {
+        return $name === 'driver' ? "$heading<select name='auth[driver]'><option value='pgsql'>PostgreSQL</select>\n" : null;
+    }
+
+    /** PostgreSQL'in kendi kayıtları listeleri doldurmasın. */
+    function databases($flush = true)
+    {
+        return array_values(array_diff(Adminer\get_databases($flush), ['template1']));
+    }
+
+    function schemas()
+    {
+        return array_values(array_filter(Adminer\schemas(), function ($name) {
+            return $name === ($_GET['ns'] ?? '') || ($name !== 'information_schema' && strpos($name, 'pg_') !== 0);
+        }));
+    }
+
     function loginForm()
     {
         $buttons = '';
@@ -92,9 +119,6 @@ class AdminerBrampp
         if ($this->servers === null) {
             $this->servers = [];
             $brew = dirname(__DIR__, 4);
-            if ($this->isLocalhost() && is_dir("$brew/opt/mariadb")) {
-                $this->add('MariaDB', 'server', 3306, 'root');
-            }
             foreach ($this->isLocalhost() ? array_reverse(glob("$brew/opt/postgresql@[0-9]*") ?: []) : [] as $folder) {
                 $version = substr(strrchr($folder, '@'), 1);
                 // Birden çok sürüm ayrı portlarda çalışır. Son tanım geçerlidir.

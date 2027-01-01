@@ -252,7 +252,6 @@ enum L10n {
         "svc.pgNotRunning":    ["tr": "PostgreSQL çalışmıyor", "en": "PostgreSQL is not running"],
 
         // DatabaseTabView — Adminer bağlantı ipuçları
-        "db.adminerHintMysql": ["tr": "Giriş ekranında MariaDB düğmesine basın ya da elle girin — Sistem: MySQL · Sunucu: 127.0.0.1:3306 · Kullanıcı: root (parola boş)", "en": "Press MariaDB on the login page, or enter — System: MySQL · Server: 127.0.0.1:3306 · User: root (empty password)"],
         "db.adminerHintPg":    ["tr": "Giriş ekranında PostgreSQL düğmesine basın ya da elle girin — Sistem: PostgreSQL · Sunucu: %@ · Kullanıcı: postgres (parola boş)", "en": "Press PostgreSQL on the login page, or enter — System: PostgreSQL · Server: %@ · User: postgres (empty password)"],
         // DatabaseTabView — hata uyarıları (dbErrorMessage)
         "db.backupFailed":  ["tr": "Yedek alınamadı: %@", "en": "Backup failed: %@"],
@@ -422,7 +421,7 @@ enum L10n {
         "svc.no":             ["tr": "Hayır (n)", "en": "No (n)"],
 
         // DatabaseTabView
-        "db.adminerDesc":     ["tr": "phpMyAdmin tarzı hafif arayüz — tek dosya, ~500 KB", "en": "phpMyAdmin-style lightweight UI — a single file, ~500 KB"],
+        "db.adminerDesc":     ["tr": "phpMyAdmin görünümünde PostgreSQL arayüzü, ~600 KB", "en": "A PostgreSQL interface that looks like phpMyAdmin, ~600 KB"],
         "db.adminerOpen":     ["tr": "Adminer Aç", "en": "Open Adminer"],
         "db.adminerUpdate":  ["tr": "%@ sürümüne güncelle", "en": "Update to %@"],
         "db.adminerOpenHelp": ["tr": "localhost/adminer adresini tarayıcıda açar", "en": "Opens localhost/adminer in the browser"],
@@ -885,7 +884,7 @@ enum L10n {
         "svc.stopped":     ["tr": "Durduruldu", "en": "Stopped"],
         "svc.installed":   ["tr": "Kurulu", "en": "Installed"],
         "svc.unknown":     ["tr": "Bilinmiyor", "en": "Unknown"],
-        "db.adminerTag":   ["tr": "tek dosya, MySQL + PostgreSQL", "en": "single file, MySQL + PostgreSQL"],
+        "db.adminerTag":   ["tr": "PostgreSQL yönetimi", "en": "manages PostgreSQL"],
         "db.adminerWeb":   ["tr": "Web Sunucusu", "en": "Web Server"],
         "svc.stoppedShort": ["tr": "Durdu", "en": "Stopped"],
         "svc.notInstalled": ["tr": "Kurulu Değil", "en": "Not Installed"],
@@ -1038,6 +1037,7 @@ enum L10n {
         "db.database":     ["tr": "Veritabanı", "en": "Database"],
         "db.pg.firstConfig": ["tr": "İlk Yapılandırma", "en": "Initial Setup"],
         "db.pg.firstConfigDesc": ["tr": "trust auth, postgres superuser, boş şifre, test DB", "en": "trust auth, postgres superuser, empty password, test DB"],
+        "db.pg.ready":    ["tr": "Hazır: postgres, boş parolayla giriyor", "en": "Ready: postgres logs in with an empty password"],
         "db.configure":    ["tr": "Yapılandır", "en": "Configure"],
         "db.databases":    ["tr": "Veritabanları", "en": "Databases"],
         "db.restore":      ["tr": "Geri Yükle…", "en": "Restore…"],
