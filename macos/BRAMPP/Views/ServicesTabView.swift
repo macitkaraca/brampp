@@ -293,11 +293,7 @@ struct ServiceRowView: View {
                 .tint(.orange)
                 .help(loc.t("svc.cf.stopAllHelp"))
             }
-            // MariaDB satırında phpMyAdmin + Adminer butonları
-            if service.id == "mariadb" {
-                phpMyAdminButton
-                adminerButton
-            }
+            if service.id == "mariadb" { phpMyAdminButton }
             // Mailpit satırında web arayüzü — SMTP portu 1025, arayüz 8025
             if service.id == "mailpit", service.status == .running {
                 Button(action: {
@@ -506,8 +502,7 @@ struct ServiceRowView: View {
 
     // MARK: - Adminer Button
 
-    /// Adminer tek dosyayla hem MySQL/MariaDB hem PostgreSQL yönettiğinden
-    /// her iki veritabanı satırında da gösterilir.
+    /// Yalnız PostgreSQL satırlarında: MariaDB'yi phpMyAdmin yönetir.
     @ViewBuilder
     private var adminerButton: some View {
         if isAdminerInstalled {
@@ -521,7 +516,7 @@ struct ServiceRowView: View {
             .disabled(service.status != .running)
             .help(service.status == .running
                   ? loc.t("db.adminerOpenHelp")
-                  : (service.id == "mariadb" ? loc.t("svc.mariadbNotRunning") : loc.t("svc.pgNotRunning")))
+                  : loc.t("svc.pgNotRunning"))
         } else {
             Button(action: { serviceManager.installAdminer() }) {
                 Label(loc.t("db.adminerInstall"), systemImage: "arrow.down.circle")

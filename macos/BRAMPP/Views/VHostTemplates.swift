@@ -927,7 +927,7 @@ struct VHostTemplates {
         """
         # ═══════════════════════════════════════════════════════════════════
         # Adminer — tek dosyalı web veritabanı yöneticisi
-        # Erişim: https://localhost/adminer  (MySQL/MariaDB + PostgreSQL)
+        # Erişim: https://localhost/adminer  (PostgreSQL)
         # Yalnızca bu Mac'in tarayıcısından açılır.
         # ═══════════════════════════════════════════════════════════════════
 

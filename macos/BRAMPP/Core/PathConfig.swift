@@ -236,7 +236,7 @@ struct PathConfig {
     static var mariadbOwnConf: String     { "\(mariadbConfDir)/zz-brampp.cnf" }
     static let redisConf: String          = "\(brewBase)/etc/redis.conf"
 
-    // MARK: - Adminer (tek dosyalı web DB yöneticisi — MySQL + PostgreSQL + SQLite)
+    // MARK: - Adminer (PostgreSQL yöneticisi)
     /// brew'un standart web köküne kurulur (boşluksuz yol — Apache/Nginx config'leri sade kalır)
     static let adminerDir: String   = "\(brewBase)/var/www/adminer"
     static let adminerFile: String  = "\(adminerDir)/index.php"

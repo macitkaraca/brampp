@@ -210,13 +210,13 @@ struct DatabaseTabView: View {
         dbErrorMessage = message
     }
 
-    // MARK: - Adminer Bölümü (her iki panelde ortak)
+    // MARK: - Adminer Bölümü
 
     private var isAdminerInstalled: Bool { PathConfig.isAdminerInstalled }
     private var isAdminerApacheConfigured: Bool { FileHelper.exists(PathConfig.adminerConf) }
     private var isAdminerNginxConfigured: Bool { NginxConfigManager.isAdminerConfigured }
 
-    /// Adminer: tek dosyalık, hem MySQL/MariaDB hem PostgreSQL yöneten hafif web arayüzü.
+    /// PostgreSQL'in web arayüzü.
     /// Her iki veritabanı panelinde de gösterilir (iki motoru da tek yerden yönetir).
     private var adminerSection: some View {
         GroupBox {

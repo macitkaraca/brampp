@@ -198,7 +198,7 @@ enum NginxConfigManager {
 
         let adminerBlock = adminerAvailable ? """
 
-        # ─── Adminer (tek dosyalı DB yöneticisi — MySQL + PostgreSQL) ─────
+        # ─── Adminer (PostgreSQL yöneticisi) ─────
         location /adminer {
             \(localBrowserOnly)
             alias \(PathConfig.adminerDir);
