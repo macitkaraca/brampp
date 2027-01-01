@@ -5,6 +5,28 @@
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
+<section id="v213">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 Ocak 2027</span>
+      <h2>2.13</h2>
+      <p class="lede">PostgreSQL kullanan sayfalar artık 503 hatası vermiyor. Adminer yalnızca PostgreSQL için, MariaDB'yi phpMyAdmin yönetiyor. Kurulan veritabanı kendiliğinden yapılandırılıyor.</p>
+    </div>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>PostgreSQL'e bağlanan sayfalar 503 hatası verebiliyordu.</b> Adminer'in PostgreSQL sayfası da bu yüzden açılmıyordu: macOS, bağlanan PHP sürecini çökertiyordu. Adminer güncellemeden sonra hemen açılır. Siteleriniz PostgreSQL kullanıyorsa PHP'yi Servisler sekmesinden bir kez yeniden başlatın.</li>
+    </ul>
+
+    <h3 class="sub-h">Değişti</h3>
+    <ul class="bullets">
+      <li><b>Adminer yalnızca PostgreSQL için.</b> MariaDB'yi phpMyAdmin yönetiyor. Adminer'in giriş ekranında ve sol listesinde artık yalnızca kurulu PostgreSQL sürümleri var; <code>information_schema</code> gibi sistem kayıtları gizli.</li>
+      <li><b>PostgreSQL ve MariaDB kurulunca kendiliğinden yapılandırılıyor.</b> Kurulum bitince sunucu başlatılıyor ve boş parolayla giriş açılıyor. Önceki kurulumdan kalan root parolasına dokunulmuyor.</li>
+      <li><b>“Yapılandır” düğmesi yalnızca gerektiğinde görünüyor.</b> PostgreSQL hazırsa yerinde yeşil “Hazır” yazısı var.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v212">
   <div class="wrap">
     <div class="shead">

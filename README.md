@@ -26,7 +26,7 @@ BRAMPP is a free, open-source Mac app for web developers. It installs, starts an
 - **Services.** Start, stop and restart Apache, Nginx, PHP-FPM, MariaDB, PostgreSQL and Redis from a window or the menu bar. Newer versions are shown before anything is upgraded.
 - **Local domains with HTTPS.** Type `myproject.test`; BRAMPP creates the site folder and a certificate your Mac trusts (mkcert), and writes the virtual host and the `/etc/hosts` lines.
 - **A PHP version for each site.** PHP 8.2, 8.3, 8.4, 8.5 and 8.6 run side by side. Upload size, memory and running time can be set per site.
-- **Databases.** Create, back up and restore MariaDB and PostgreSQL databases. phpMyAdmin and Adminer install from the app; both accept SQL files of up to 2 GB.
+- **Databases.** Create, back up and restore MariaDB and PostgreSQL databases. phpMyAdmin (MariaDB) and Adminer (PostgreSQL) install from the app; both accept SQL files of up to 2 GB.
 - **Node.js, Python and ASP.NET Core.** BRAMPP starts the services the app needs, runs the app behind Apache or Nginx and restarts it if it crashes.
 - **Sharing.** BRAMPP opens a temporary public address through a Cloudflare quick tunnel, with a QR code and, if you want, a password and a time limit. No Cloudflare account is needed.
 - **Checks before a restart.** If the configuration of Apache or Nginx has a mistake, the running server is left alone and BRAMPP names the file and the line.

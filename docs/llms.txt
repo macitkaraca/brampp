@@ -9,7 +9,7 @@
 - How it works: the app contains no web or database servers. It manages the Homebrew packages on the Mac, so the app, Terminal and `brew upgrade` work with the same packages
 - Web servers: Apache, Nginx or both at once; you choose one for each site
 - PHP: 8.2, 8.3, 8.4, 8.5 and 8.6 at the same time; each site has its own version, upload size, memory limit and running time
-- Databases: MariaDB, also for projects that use MySQL, and PostgreSQL (create, back up and restore) and Redis; phpMyAdmin and Adminer, both with SQL files of up to 2 GB
+- Databases: MariaDB, also for projects that use MySQL, and PostgreSQL (create, back up and restore) and Redis; phpMyAdmin for MariaDB and Adminer for PostgreSQL, both with SQL files of up to 2 GB
 - Other platforms: Node.js, Python (FastAPI, Django, Flask), ASP.NET Core and static sites behind Apache or Nginx
 - HTTPS: mkcert certificates for .test addresses, HTTP to HTTPS redirect
 - Sharing: temporary public address through a Cloudflare quick tunnel with a QR code, optional user name and password, optional limit of 1, 4, 8 or 24 hours; no Cloudflare account

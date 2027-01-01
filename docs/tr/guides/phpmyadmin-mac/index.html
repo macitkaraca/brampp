@@ -25,7 +25,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BRAMPP: üç raf birimi açık, yerel site HTTPS ile çalışıyor">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Mac'e phpMyAdmin kurulumu (Homebrew ile)","description":"Mac'te Homebrew ile phpMyAdmin kurun, Apache ya da Nginx'te açın, MariaDB'nin “Access denied for user 'root'@'localhost'” (1698) hatasını çözün.","inLanguage":"tr","datePublished":"2026-12-31","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Mac'e phpMyAdmin kurulumu (Homebrew ile)","description":"Mac'te Homebrew ile phpMyAdmin kurun, Apache ya da Nginx'te açın, MariaDB'nin “Access denied for user 'root'@'localhost'” (1698) hatasını çözün.","inLanguage":"tr","datePublished":"2026-12-31","dateModified":"2027-01-01","image":"https://macitkaraca.github.io/brampp/assets/og-tr.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/tr/"},{"@type":"ListItem","position":2,"name":"Rehberler","item":"https://macitkaraca.github.io/brampp/tr/guides/"},{"@type":"ListItem","position":3,"name":"Mac'e phpMyAdmin kurulumu (Homebrew ile)","item":"https://macitkaraca.github.io/brampp/tr/guides/phpmyadmin-mac/"}]}</script>
 <style>
 :root{
@@ -313,7 +313,7 @@ html{scroll-behavior:auto}
 <h1>Mac'e Homebrew ile phpMyAdmin kurulumu ve MariaDB'ye giriş</h1>
 <p class="lede">phpMyAdmin'i <code>brew install phpmyadmin</code> ile kurun, <code>/opt/homebrew/share/phpmyadmin</code> klasörünü Apache'ye ya da Nginx'e tanıtın, PHP dosyalarını 9000 portundaki PHP-FPM'e yönlendirin ve <code>http://localhost:8080/phpmyadmin/</code> adresini açın. <code>root</code> ile giriş 1698 hatasıyla reddedilir (“Access denied for user 'root'@'localhost'”), çünkü Homebrew'un kurduğu MariaDB'de root'un geçerli bir parolası yoktur. Terminal'de <code>mariadb</code> yazın, parolalı ayrı bir kullanıcı (örneğin <code>yonetici</code>) oluşturun ve onunla girin.</p>
 <p class="meta">Denendi: phpMyAdmin 5.2.3, MariaDB 13.1.2, PHP 8.3.38, 8.4.29, 8.5.14 ve 8.6.1, Apache 2.4.72, Nginx 1.31.11; hepsi Homebrew'dan, macOS 27.2.1 yüklü, Apple Silicon işlemcili bir Mac'te</p>
-  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2026-12-31">Son güncelleme: 31 Aralık 2026</time></p>
+  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2027-01-01">Son güncelleme: 1 Ocak 2027</time></p>
 </div>
 <div class="guide">
 <h2>Homebrew ile phpMyAdmin kurulumu</h2>
@@ -437,7 +437,7 @@ GRANT ALL PRIVILEGES ON *.* TO 'yonetici'@'localhost' WITH GRANT OPTION;</code><
 <p>“phpMyAdmin yapılandırma depolaması tamamiyle yapılandırılmadı” bildirimi, isteğe bağlı ek özelliklerle ilgilidir; içindeki “Nedenini bulun” bağlantısı bu özellikler için <code>phpmyadmin</code> adında bir veritabanı oluşturmayı önerir.</p>
 
 <h2>BRAMPP bunu nasıl yapıyor</h2>
-<p><a href="../../../tr/">BRAMPP</a>, phpMyAdmin'i ya da Adminer'i Veritabanı sekmesinden kurar, Apache bloğunu yazar ve phpMyAdmin'in çerezleri için 32 karakterlik rastgele bir anahtar belirler. Hazırladığı <code>nginx.conf</code> dosyasında Nginx bloğu da vardır. Bir site paylaşılırken de iki blok yalnızca bu Mac'in tarayıcısına yanıt verir. Giriş için başka bir yol izler: <code>root@localhost</code> hesabını TCP üzerinden boş parolayla açar; böylece phpMyAdmin, projeleriniz ve bu Mac'teki diğer bütün programlar parolasız bağlanabilir. <code>root</code>'un zaten parolası varsa BRAMPP ona dokunmaz, yalnızca siz onaylarsanız kaldırır.</p>
+<p><a href="../../../tr/">BRAMPP</a>, phpMyAdmin'i Veritabanı sekmesinden kurar, Apache bloğunu yazar ve phpMyAdmin'in çerezleri için 32 karakterlik rastgele bir anahtar belirler. Hazırladığı <code>nginx.conf</code> dosyasında Nginx bloğu da vardır. Bir site paylaşılırken de iki blok yalnızca bu Mac'in tarayıcısına yanıt verir. Giriş için başka bir yol izler: <code>root@localhost</code> hesabını TCP üzerinden boş parolayla açar; böylece phpMyAdmin, projeleriniz ve bu Mac'teki diğer bütün programlar parolasız bağlanabilir. <code>root</code>'un zaten parolası varsa BRAMPP ona dokunmaz, yalnızca siz onaylarsanız kaldırır.</p>
 <a class="backlink" href="../../../tr/guides/">← Bütün rehberler</a>
 </div>
 </main>

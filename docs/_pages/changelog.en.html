@@ -5,6 +5,28 @@
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
+<section id="v213">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 January 2027</span>
+      <h2>2.13</h2>
+      <p class="lede">Pages that use PostgreSQL no longer answer with error 503. Adminer is now for PostgreSQL only, and phpMyAdmin manages MariaDB. A database is set up by itself after you install it.</p>
+    </div>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>Pages that connect to PostgreSQL could answer with error 503.</b> This also kept the PostgreSQL page of Adminer from opening: macOS crashed the PHP process that connected. Adminer works right after the update. If your sites use PostgreSQL, restart PHP once on the Services tab.</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b>Adminer is for PostgreSQL only.</b> phpMyAdmin manages MariaDB. The login page and the left side of Adminer now show only the installed PostgreSQL versions; system entries such as <code>information_schema</code> are hidden.</li>
+      <li><b>PostgreSQL and MariaDB are set up by themselves after installation.</b> The server starts and accepts a login with an empty password. A root password left from an earlier installation is not changed.</li>
+      <li><b>The “Configure” button appears only when it is needed.</b> If PostgreSQL is ready, a green “Ready” label is shown instead.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v212">
   <div class="wrap">
     <div class="shead">

@@ -314,7 +314,29 @@ html{scroll-behavior:auto}
   <h1>Sürüm sürüm ne değişti</h1>
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
-<nav class="wrap" aria-label="Sürüme git"><p class="ver"><a href="#v212">2.12</a><a href="#v211">2.11</a><a href="#v210">2.10</a><a href="#v209">2.09</a><a href="#v208">2.08</a><a href="#v207">2.07</a><a href="#v206">2.06</a><a href="#v205">2.05</a><a href="#v204">2.04</a><a href="#v203">2.03</a><a href="#v202">2.02</a><a href="#v201">2.01</a><a href="#v20">2.0</a><a href="#v19">1.9</a><a href="#v18">1.8</a><a href="#v17">1.7</a><a href="#v16">1.6</a><a href="#v15">1.5</a><a href="#v14">1.4</a><a href="#v13">1.3</a><a href="#v12">1.2</a></p></nav>
+<nav class="wrap" aria-label="Sürüme git"><p class="ver"><a href="#v213">2.13</a><a href="#v212">2.12</a><a href="#v211">2.11</a><a href="#v210">2.10</a><a href="#v209">2.09</a><a href="#v208">2.08</a><a href="#v207">2.07</a><a href="#v206">2.06</a><a href="#v205">2.05</a><a href="#v204">2.04</a><a href="#v203">2.03</a><a href="#v202">2.02</a><a href="#v201">2.01</a><a href="#v20">2.0</a><a href="#v19">1.9</a><a href="#v18">1.8</a><a href="#v17">1.7</a><a href="#v16">1.6</a><a href="#v15">1.5</a><a href="#v14">1.4</a><a href="#v13">1.3</a><a href="#v12">1.2</a></p></nav>
+
+<section id="v213">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 Ocak 2027</span>
+      <h2>2.13</h2>
+      <p class="lede">PostgreSQL kullanan sayfalar artık 503 hatası vermiyor. Adminer yalnızca PostgreSQL için, MariaDB'yi phpMyAdmin yönetiyor. Kurulan veritabanı kendiliğinden yapılandırılıyor.</p>
+    </div>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>PostgreSQL'e bağlanan sayfalar 503 hatası verebiliyordu.</b> Adminer'in PostgreSQL sayfası da bu yüzden açılmıyordu: macOS, bağlanan PHP sürecini çökertiyordu. Adminer güncellemeden sonra hemen açılır. Siteleriniz PostgreSQL kullanıyorsa PHP'yi Servisler sekmesinden bir kez yeniden başlatın.</li>
+    </ul>
+
+    <h3 class="sub-h">Değişti</h3>
+    <ul class="bullets">
+      <li><b>Adminer yalnızca PostgreSQL için.</b> MariaDB'yi phpMyAdmin yönetiyor. Adminer'in giriş ekranında ve sol listesinde artık yalnızca kurulu PostgreSQL sürümleri var; <code>information_schema</code> gibi sistem kayıtları gizli.</li>
+      <li><b>PostgreSQL ve MariaDB kurulunca kendiliğinden yapılandırılıyor.</b> Kurulum bitince sunucu başlatılıyor ve boş parolayla giriş açılıyor. Önceki kurulumdan kalan root parolasına dokunulmuyor.</li>
+      <li><b>“Yapılandır” düğmesi yalnızca gerektiğinde görünüyor.</b> PostgreSQL hazırsa yerinde yeşil “Hazır” yazısı var.</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v212">
   <div class="wrap">

@@ -25,7 +25,7 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="BRAMPP: three rack units switched on, a local site running over HTTPS">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Install phpMyAdmin on a Mac with Homebrew","description":"Install phpMyAdmin on a Mac with Homebrew, open it with Apache or Nginx, and fix MariaDB's “Access denied for user 'root'@'localhost'” (1698) at sign-in.","inLanguage":"en","datePublished":"2026-12-31","dateModified":"2026-12-31","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/guides/phpmyadmin-mac/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle","headline":"Install phpMyAdmin on a Mac with Homebrew","description":"Install phpMyAdmin on a Mac with Homebrew, open it with Apache or Nginx, and fix MariaDB's “Access denied for user 'root'@'localhost'” (1698) at sign-in.","inLanguage":"en","datePublished":"2026-12-31","dateModified":"2027-01-01","image":"https://macitkaraca.github.io/brampp/assets/og-en.jpg","mainEntityOfPage":"https://macitkaraca.github.io/brampp/guides/phpmyadmin-mac/","author":{"@type":"Person","name":"Macit Karaca","url":"https://github.com/macitkaraca"},"publisher":{"@type":"Organization","name":"Karaca Teknoloji","url":"https://karacatechnology.com"}}</script>
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"BRAMPP","item":"https://macitkaraca.github.io/brampp/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://macitkaraca.github.io/brampp/guides/"},{"@type":"ListItem","position":3,"name":"Install phpMyAdmin on a Mac with Homebrew","item":"https://macitkaraca.github.io/brampp/guides/phpmyadmin-mac/"}]}</script>
 <style>
 :root{
@@ -313,7 +313,7 @@ html{scroll-behavior:auto}
 <h1>Install phpMyAdmin on a Mac with Homebrew and sign in to MariaDB</h1>
 <p class="lede">Run <code>brew install phpmyadmin</code>, serve <code>/opt/homebrew/share/phpmyadmin</code> through Apache or Nginx with PHP-FPM on port 9000, and open <code>http://localhost:8080/phpmyadmin/</code>. Signing in as <code>root</code> ends with error 1698, “Access denied for user 'root'@'localhost'”, because root has no valid password in Homebrew's MariaDB. Type <code>mariadb</code> in Terminal, create a separate user with a password, for example <code>dbadmin</code>, and sign in as that user.</p>
 <p class="meta">Tested with: phpMyAdmin 5.2.3, MariaDB 13.1.2, PHP 8.3.38, 8.4.29, 8.5.14 and 8.6.1, Apache 2.4.72 and Nginx 1.31.11, all from Homebrew, on macOS 27.2.1 with Apple Silicon</p>
-  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2026-12-31">Last updated: 31 December 2026</time></p>
+  <p class="meta"><a rel="author" href="https://github.com/macitkaraca">Macit Karaca</a> · <time datetime="2027-01-01">Last updated: 1 January 2027</time></p>
 </div>
 <div class="guide">
 <h2>Install phpMyAdmin with Homebrew</h2>
@@ -436,7 +436,7 @@ GRANT ALL PRIVILEGES ON *.* TO 'dbadmin'@'localhost' WITH GRANT OPTION;</code></
 <p>The notice “The phpMyAdmin configuration storage is not completely configured” is about optional extra features; its link “Find out why” offers to create a database named <code>phpmyadmin</code> for them.</p>
 
 <h2>How BRAMPP does it</h2>
-<p><a href="../../">BRAMPP</a> installs phpMyAdmin or Adminer from its Database tab, writes the Apache block and sets a random key of 32 characters for phpMyAdmin's cookies. The <code>nginx.conf</code> that it prepares contains the Nginx block. Both blocks answer only this Mac's browser, even while a site is shared. For the sign-in it takes another route: it opens <code>root@localhost</code> over TCP with an empty password, so phpMyAdmin, your projects and every other program on this Mac can connect without one. If <code>root</code> already has a password, BRAMPP leaves it alone and removes it only after you confirm.</p>
+<p><a href="../../">BRAMPP</a> installs phpMyAdmin from its Database tab, writes the Apache block and sets a random key of 32 characters for phpMyAdmin's cookies. The <code>nginx.conf</code> that it prepares contains the Nginx block. Both blocks answer only this Mac's browser, even while a site is shared. For the sign-in it takes another route: it opens <code>root@localhost</code> over TCP with an empty password, so phpMyAdmin, your projects and every other program on this Mac can connect without one. If <code>root</code> already has a password, BRAMPP leaves it alone and removes it only after you confirm.</p>
 <a class="backlink" href="../../guides/">← All guides</a>
 </div>
 </main>

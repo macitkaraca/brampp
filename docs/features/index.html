@@ -397,7 +397,7 @@ html{scroll-behavior:auto}
       <li><b>Create and delete</b> MariaDB and PostgreSQL databases on the Database tab.</li>
       <li><b>Back up a database as a <code>.sql</code> file.</b> BRAMPP uses <code>mysqldump</code> and <code>pg_dump</code>. MariaDB backups include stored routines and triggers. If a backup fails, the incomplete file is deleted.</li>
       <li><b>Restore a <code>.sql</code> file.</b> If the database does not exist, BRAMPP creates it.</li>
-      <li><b>phpMyAdmin and Adminer</b> are installed from the app. They accept SQL files of up to 2 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared. Adminer lists the installed MariaDB and PostgreSQL servers; click one to log in.</li>
+      <li><b>phpMyAdmin and Adminer</b> are installed from the app. They accept SQL files of up to 2 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared. phpMyAdmin manages MariaDB and Adminer manages PostgreSQL; Adminer lists the installed PostgreSQL versions, click one to log in.</li>
       <li><b>Change settings</b> of MariaDB, PostgreSQL and Redis in the app. MariaDB's values go into a file of their own, so your <code>my.cnf</code> stays as it is. BRAMPP saves a copy of <code>postgresql.conf</code> and <code>redis.conf</code> before it changes them.</li>
       <li><b>Redis with live figures:</b> uptime, connected clients, memory, commands, hit rate and the number of keys in each database.</li>
     </ul>
