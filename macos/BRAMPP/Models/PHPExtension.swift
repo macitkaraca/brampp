@@ -239,7 +239,8 @@ extension PHPExtension {
         PHPExtension(
             name: "soap",
             description: "SOAP client/server",
-            category: .network
+            category: .network,
+            isBuiltIn: true
         ),
         PHPExtension(
             name: "sockets",
@@ -272,70 +273,41 @@ extension PHPExtension {
 
 // MARK: - PHP INI Settings
 
+/// php.ini'nin pencerede gösterilen bir ayarı. Dosyada yoksa `currentValue`, PHP'nin gerçekten kullandığı değerdir.
 struct PHPIniSetting: Identifiable {
-    let id: String
     let name: String
+    /// Açıklamanın katalog anahtarı
     let description: String
     let options: [String]
+    let recommended: String
     var currentValue: String
-    /// Direktif php.ini'de GERÇEKTEN tanımlı mı? `false` iken `currentValue`
-    /// yalnızca varsayılandır — panel onu dosyadaki değermiş gibi gösteriyordu.
-    var isDefined: Bool = false
 
-    init(name: String, description: String, options: [String], defaultValue: String) {
-        self.id = name
+    var id: String { name }
+
+    init(_ name: String, _ description: String, _ options: [String], builtIn: String, recommended: String) {
         self.name = name
         self.description = description
         self.options = options
-        self.currentValue = defaultValue
+        self.recommended = recommended
+        currentValue = builtIn
     }
-}
 
-extension PHPIniSetting {
-    
-    /// Yaygın php.ini ayarları
+    /// Önerilenler ölçülerek seçildi (M4 Pro, PHP 8.5, aynı PHP'yi paylaşan 8 büyük site): OPcache'in 128 MB'lık yeri dolunca sayfa
+    /// 74 ms, 512 MB'ta 1,2 ms. Yer yalnızca kullanıldıkça ayrılır. JIT ve `realpath_cache` bir şey kazandırmadı, yazılmaz; JIT ayrıca
+    /// Xdebug ile çalışmaz. `post_max_size` dosya sınırından büyük olmalı: eşitse tam sınırdaki dosya reddedilir.
     static let commonSettings: [PHPIniSetting] = [
-        PHPIniSetting(
-            name: "memory_limit",
-            description: "Maksimum bellek kullanımı",
-            options: ["128M", "256M", "512M", "1G", "2G"],
-            defaultValue: "256M"
-        ),
-        PHPIniSetting(
-            name: "max_execution_time",
-            description: "Maksimum çalışma süresi (saniye)",
-            options: ["30", "60", "120", "300", "0"],
-            defaultValue: "30"
-        ),
-        PHPIniSetting(
-            name: "upload_max_filesize",
-            description: "Maksimum dosya yükleme boyutu",
-            options: ["2M", "32M", "64M", "128M", "512M"],
-            defaultValue: "64M"
-        ),
-        PHPIniSetting(
-            name: "post_max_size",
-            description: "Maksimum POST boyutu",
-            options: ["8M", "32M", "64M", "128M", "512M"],
-            defaultValue: "64M"
-        ),
-        PHPIniSetting(
-            name: "display_errors",
-            description: "Hataları göster (Development)",
-            options: ["On", "Off"],
-            defaultValue: "On"
-        ),
-        PHPIniSetting(
-            name: "error_reporting",
-            description: "Hata raporlama seviyesi",
-            options: ["E_ALL", "E_ALL & ~E_NOTICE", "E_ALL & ~E_NOTICE & ~E_DEPRECATED"],
-            defaultValue: "E_ALL"
-        ),
-        PHPIniSetting(
-            name: "date.timezone",
-            description: "Varsayılan zaman dilimi",
-            options: ["Europe/Istanbul", "UTC", "Europe/London", "America/New_York"],
-            defaultValue: "Europe/Istanbul"
-        ),
+        PHPIniSetting("opcache.memory_consumption", "ini.opcacheMemory", ["128", "256", "512", "1024"], builtIn: "128", recommended: "512"),
+        PHPIniSetting("opcache.max_accelerated_files", "ini.opcacheFiles", ["10000", "30000", "60000"], builtIn: "10000", recommended: "30000"),
+        PHPIniSetting("opcache.interned_strings_buffer", "ini.opcacheStrings", ["8", "16", "32", "64"], builtIn: "8", recommended: "32"),
+        PHPIniSetting("memory_limit", "ini.memory", ["128M", "256M", "512M", "1G", "2G"], builtIn: "128M", recommended: "512M"),
+        PHPIniSetting("max_execution_time", "ini.time", ["30", "60", "120", "300", "0"], builtIn: "30", recommended: "120"),
+        PHPIniSetting("upload_max_filesize", "ini.upload", ["2M", "32M", "64M", "128M", "512M"], builtIn: "2M", recommended: "128M"),
+        PHPIniSetting("post_max_size", "ini.post", ["8M", "32M", "64M", "160M", "544M"], builtIn: "8M", recommended: "160M"),
+        PHPIniSetting("max_input_vars", "ini.inputVars", ["1000", "3000", "5000", "10000"], builtIn: "1000", recommended: "5000"),
+        PHPIniSetting("display_errors", "ini.displayErrors", ["On", "Off"], builtIn: "On", recommended: "On"),
+        PHPIniSetting("error_reporting", "ini.errorReporting", ["E_ALL", "E_ALL & ~E_NOTICE", "E_ALL & ~E_NOTICE & ~E_DEPRECATED"],
+                      builtIn: "E_ALL", recommended: "E_ALL"),
+        PHPIniSetting("date.timezone", "ini.timezone", ["UTC", "Europe/Istanbul", "Europe/London", "America/New_York"],
+                      builtIn: "UTC", recommended: TimeZone.current.identifier),
     ]
 }

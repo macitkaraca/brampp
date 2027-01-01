@@ -501,10 +501,7 @@ class PHPExtensionManager: BaseManager {
         }
 
         for i in 0..<fresh.count {
-            if let v = Self.iniValue(fresh[i].name, in: content) {
-                fresh[i].currentValue = v
-                fresh[i].isDefined = true
-            }
+            if let v = Self.iniValue(fresh[i].name, in: content) { fresh[i].currentValue = v }
         }
         phpIniSettings = fresh
     }
@@ -539,6 +536,13 @@ class PHPExtensionManager: BaseManager {
         return ([PathConfig.phpIni(version: version.rawValue)] + extra).compactMap(FileHelper.readString).joined(separator: "\n")
     }
     
+    /// Yeni kurulan PHP önerilen ayarlarla açılır. Var olan php.ini'ye dokunulmaz, orada öneriyi kullanıcı seçer.
+    static func applyRecommended(_ version: PHPVersion) -> Bool {
+        ConfigFileEditor.patch(PathConfig.phpIni(version: version.rawValue)) { content in
+            PHPIniSetting.commonSettings.reduce(content) { setting($1.name, to: $1.recommended, in: $0) }
+        } == .written
+    }
+
     /// Birden çok direktifi TEK dosya yazımı ve TEK FPM yeniden başlatmasıyla uygular.
     ///
     /// Eskiden her direktif için ayrı çağrı yapılıyordu ve her biri kendi

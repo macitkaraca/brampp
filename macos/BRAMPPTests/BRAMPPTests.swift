@@ -3341,6 +3341,28 @@ final class BRAMPPTests: XCTestCase {
         for kept in ["etc/php/8.5", "lib/php/pecl/20250925", "share/pear@8.5"] { XCTAssertTrue(fm.fileExists(atPath: "\(base)/\(kept)"), kept) }
     }
 
+    /// Python'un klasöründe başka paketlerin bağlantıları da durur; silinince yeniden bağlanırlar.
+    func testUninstallPython_RelinksPackagesThatUseIt() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("brampp py \(UUID().uuidString.prefix(6))").path, fm = FileManager.default
+        defer { try? fm.removeItem(atPath: base) }
+        for folder in ["bin", "lib/python3.14/site-packages", "Cellar/numpy", "var/homebrew/linked"] { try fm.createDirectory(atPath: "\(base)/\(folder)", withIntermediateDirectories: true) }
+        try fm.createSymbolicLink(atPath: "\(base)/var/homebrew/linked/numpy", withDestinationPath: "\(base)/Cellar/numpy")
+        XCTAssertTrue(FileHelper.write("x", to: "\(base)/lib/python3.14/site-packages/kendi.py"))
+        try """
+            #!/bin/bash
+            b="$(cd "$(dirname "$0")/.." && pwd)"
+            case "$1" in
+              uses) echo numpy; echo bagli-olmayan ;;
+              list) exit 1 ;;
+              link) mkdir -p "$b/lib/python3.14/site-packages"; ln -s "$b/Cellar/$2" "$b/lib/python3.14/site-packages/$2" ;;
+            esac
+            """.write(toFile: "\(base)/bin/brew", atomically: true, encoding: .utf8)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(base)/bin/brew")
+        let r = await Shell.bashAsync(ServiceManager.uninstallScript(serviceID: "python@3.14", serviceName: "Python 3.14", brewName: "python@3.14", brewPrefix: base))
+        XCTAssertTrue(r.isSuccess, r.output + r.error)
+        XCTAssertEqual(try fm.contentsOfDirectory(atPath: "\(base)/lib/python3.14/site-packages"), ["numpy"])
+    }
+
     func testUninstall_ListsPackagesThatUseTheService() {
         var plan = ServiceManager.uninstallPlan(forServiceID: "php@8.6", brewPrefix: "/brewtest")
         XCTAssertFalse(plan.confirmationMessage { $0 }.contains("svc.uninstall.dependents"))
@@ -3383,6 +3405,33 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(value(.redis, redis, "maxmemory-policy"), "allkeys-lru")
         XCTAssertEqual(value(.redis, redis, "maxmemory"), "0")
         XCTAssertEqual(edit(.redis, redis, ["maxmemory": "256mb", "timeout": "30"]), "maxmemory 256mb\nmaxmemory-policy allkeys-lru\ntimeout 30\n")
+    }
+
+    func testPHPIniSettings_RecommendedValuesAreConsistent() throws {
+        let all = PHPIniSetting.commonSettings
+        func bytes(_ name: String) throws -> Int { try XCTUnwrap(all.first { $0.name == name }.flatMap { Domain.bytes($0.recommended) }) }
+        XCTAssertGreaterThan(try bytes("post_max_size"), try bytes("upload_max_filesize"))
+        XCTAssertGreaterThan(try bytes("memory_limit"), try bytes("post_max_size"))
+        for setting in all {
+            if setting.name != "date.timezone" { XCTAssertTrue(setting.options.contains(setting.recommended) && setting.options.contains(setting.currentValue), setting.name) }
+            XCTAssertNotNil(L10n.catalog[setting.description], setting.description)
+        }
+        // Gerçek PHP kabul ediyor mu? Dosyada yorumda duran satırların yerine girer.
+        let text = all.reduce(";opcache.memory_consumption=128\nmemory_limit = 128M\n") { PHPExtensionManager.setting($1.name, to: $1.recommended, in: $0) }
+        XCTAssertEqual(text.components(separatedBy: "memory_limit").count, 2)
+        guard let php = PHPVersion.allCases.map({ PathConfig.phpBin(version: $0.rawValue) }).last(where: FileHelper.exists) else { throw XCTSkip("PHP kurulu değil") }
+        let file = NSTemporaryDirectory() + "brampp-\(UUID().uuidString).ini"; defer { FileHelper.remove(file) }
+        XCTAssertTrue(FileHelper.write(text, to: file))
+        for setting in all where !setting.name.hasPrefix("opcache") && !["display_errors", "error_reporting", "max_execution_time"].contains(setting.name) {
+            XCTAssertEqual(Shell.run(php, arguments: ["-c", file, "-r", "echo ini_get('\(setting.name)');"]).output, setting.recommended, setting.name)
+        }
+    }
+
+    /// Homebrew'un PHP'sinde gömülü olan eklenti ayrıca yüklenemez: soap öyle işaretli değildi, açınca PHP her açılışta uyarı veriyordu.
+    func testExtensions_BuiltInFlagMatchesHomebrewPHP() throws {
+        guard PHPVersion.standard.isInstalled else { throw XCTSkip("PHP kurulu değil") }
+        let builtIn = Set(Shell.run(PathConfig.phpBin(version: PHPVersion.standard.rawValue), arguments: ["-n", "-m"]).output.lowercased().components(separatedBy: "\n"))
+        for ext in PHPExtension.popularExtensions where ext.name != "opcache" { XCTAssertEqual(ext.isBuiltIn, builtIn.contains(ext.name), ext.name) }
     }
 
     func testPeclReason_HasNoColorCodes() {

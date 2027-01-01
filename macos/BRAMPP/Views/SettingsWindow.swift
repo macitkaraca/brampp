@@ -118,25 +118,29 @@ struct PHPIniSheet: View {
     }
 
     var body: some View {
-        SettingsWindow(title: loc.t("ext.iniSettings"), subtitle: manager.selectedPHPVersion.displayName, icon: "slider.horizontal.3",
+        SettingsWindow(title: loc.t("ext.iniSettings"), subtitle: manager.selectedPHPVersion.displayName, icon: "gearshape",
                        note: loc.t("php.set.note"), canSave: !changes.isEmpty, save: { manager.updatePHPIniSettings(changes) }) {
             VStack(alignment: .leading, spacing: 14) {
+                HStack(spacing: 12) {
+                    Text(loc.t("ini.recommendedHint")).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(loc.t("ini.recommended")) { for i in draft.indices { draft[i].currentValue = draft[i].recommended } }
+                        .disabled(draft.allSatisfy { $0.currentValue == $0.recommended })
+                }
+                Divider()
                 ForEach($draft) { $setting in
-                    SettingRow(name: setting.name, description: setting.description) {
+                    SettingRow(name: setting.name, description: loc.t(setting.description)) {
                         Picker(setting.name, selection: $setting.currentValue) {
                             // Dosyada listede olmayan bir değer yazabilir; kutu boş görünmesin.
                             ForEach(setting.options.contains(setting.currentValue) ? setting.options : [setting.currentValue] + setting.options, id: \.self) { Text($0) }
                         }
                     }
                 }
-                Button(loc.t("ext.resetDefaults")) {
-                    for i in draft.indices {
-                        if let value = PHPIniSetting.commonSettings.first(where: { $0.id == draft[i].id })?.currentValue { draft[i].currentValue = value }
-                    }
-                }
-                .controlSize(.small)
             }
         }
-        .onAppear { draft = manager.phpIniSettings }
+        .onAppear {
+            manager.loadPHPIniSettings()        // dosya bu arada elle ya da yeni kurulumla değişmiş olabilir
+            draft = manager.phpIniSettings
+        }
     }
 }

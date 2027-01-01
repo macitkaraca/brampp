@@ -85,7 +85,7 @@ struct PHPExtensionsTabView: View {
                 }
             }
 
-            Button { showIniSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+            Button { showIniSettings = true } label: { Image(systemName: "gearshape") }
                 .buttonStyle(.bordered)
                 .disabled(installedPHPVersions.isEmpty)
                 .help(loc.t("ext.iniSettings")).accessibilityLabel(loc.t("ext.iniSettings"))

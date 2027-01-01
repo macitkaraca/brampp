@@ -1010,10 +1010,12 @@ class ServiceManager: BaseManager {
         installationLog   = "🚀 \(title) kurulum başlatılıyor...\n\(command)\n\n"
         log(key: "log.svc.installing", args: [title], type: .command)
 
+        let missing = Self.versionsWithoutIni()
         let r = await streamInstallLog(command)
         lastRunSucceeded = r.isSuccess
         isInstalling = false
 
+        tuneNewPHP(missing)
         if r.isSuccess {
             installationLog += "\n✅ Kurulum başarıyla tamamlandı!\n"
             log(key: "log.svc.installed", args: [title], type: .success)
@@ -1024,6 +1026,17 @@ class ServiceManager: BaseManager {
         }
         refreshStatus()
         return r.isSuccess
+    }
+
+    private static func versionsWithoutIni() -> [PHPVersion] {
+        PHPVersion.allCases.filter { !FileHelper.exists(PathConfig.phpIni(version: $0.rawValue)) }
+    }
+
+    /// Bu kurulumla gelen PHP'lere önerilen ayarları yazar.
+    private func tuneNewPHP(_ missing: [PHPVersion]) {
+        for version in missing where FileHelper.exists(PathConfig.phpIni(version: version.rawValue)) && PHPExtensionManager.applyRecommended(version) {
+            installationLog += "✅ \(version.displayName) — önerilen hız ayarları yazıldı\n"
+        }
     }
 
     /// Çok adımlı bir işi kurulum penceresinde yürütür. Pencere TEKİLDİR: başka bir iş sürüyorsa
@@ -1075,6 +1088,7 @@ class ServiceManager: BaseManager {
 
         Task {
             // Komutu gerçek zamanlı çalıştır — progress barları da canlı güncellenir
+            let missing = Self.versionsWithoutIni()
             let r = await streamInstallLog(cmd)
 
             if r.isSuccess {
@@ -1085,6 +1099,7 @@ class ServiceManager: BaseManager {
                 if !r.error.isEmpty { installationLog += r.error + "\n" }
                 log(key: "log.svc.installFailed", args: [service.name, r.error], type: .error)
             }
+            tuneNewPHP(missing)     // kurulum sonunda hata verse de PHP gelmiş olabilir
             // Veritabanı, pencere kapanmadan kullanıma hazır olur: çalışır ve boş parolayla girilir.
             var isReady = true
             if r.isSuccess, service.id.hasPrefix("postgresql@"), let port = service.port {
@@ -1817,6 +1832,23 @@ class ServiceManager: BaseManager {
             phpmyadminExtra = ""
         }
 
+        // `lib/pythonX.Y`de başka paketlerin (numpy) modül bağlantıları da durur. Klasör silinince onlar yeniden bağlanır, yoksa
+        // Python geri kurulduğunda da bulunamazlardı.
+        let isPython = serviceID.hasPrefix("python@")
+        let findLinked = !isPython ? "" : """
+
+        LINKED=""
+        for user in $(brew uses --installed --recursive --formula \(brewName) 2>/dev/null); do
+            [ -L "\(base)/var/homebrew/linked/$user" ] && LINKED="$LINKED $user"
+        done
+"""
+        let relink = !isPython ? "" : """
+
+        for user in $LINKED; do
+            brew unlink "$user" >/dev/null 2>&1; brew link "$user" >/dev/null 2>&1 && echo "🔗 $user yeniden bağlandı"
+        done
+"""
+
         // Terminal'deki `php` bu sürümse onunla birlikte gider; composer da onu kullanır. Yerine kurulu bir PHP bağlanır.
         let others = serviceID.hasPrefix("php@") ? ([PHPVersion.standard] + PHPVersion.allCases.reversed()).map(\.brewService).filter { $0 != serviceID } : []
         let phpLink = others.isEmpty ? "" : """
@@ -1865,6 +1897,7 @@ class ServiceManager: BaseManager {
         echo ""
 
         [ -e "\(base)/bin/php" ] && HAD_PHP=1
+        \(findLinked)
         echo "🛑 Servis durduruluyor..."
         \(stopCmd)
         echo ""
@@ -1893,6 +1926,7 @@ class ServiceManager: BaseManager {
         \(preservedNote)
         \(phpmyadminExtra)
         \(phpLink)
+        \(relink)
         if [ "$CLEANUP_FAILED" = "1" ]; then
             echo "⚠️  \(serviceName) kaldırıldı ama YUKARIDA ❌ ile işaretli yollar silinemedi."
             echo "   O dosyalar diskte duruyor; elle silmeniz gerekebilir."

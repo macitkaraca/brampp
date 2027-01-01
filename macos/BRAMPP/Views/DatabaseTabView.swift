@@ -1182,11 +1182,12 @@ struct PGSetting: Identifiable {
         PGSetting(id: "listen_addresses", name: "listen_addresses", description: "dbset.listenAddr", value: "'localhost'"),
     ]
 
+    /// MariaDB 13.1'in kendi değerleri: dosyada yazmayan ayar sunucuda böyledir.
     static let mariadbDefaults: [PGSetting] = [
         PGSetting(id: "max_connections", name: "max_connections", description: "dbset.maxConn", value: "151"),
         PGSetting(id: "innodb_buffer_pool_size", name: "innodb_buffer_pool_size", description: "dbset.innodbPool", value: "128M"),
-        PGSetting(id: "max_allowed_packet", name: "max_allowed_packet", description: "dbset.maxPacket", value: "64M"),
-        PGSetting(id: "innodb_log_file_size", name: "innodb_log_file_size", description: "dbset.innodbLog", value: "48M"),
+        PGSetting(id: "max_allowed_packet", name: "max_allowed_packet", description: "dbset.maxPacket", value: "16M"),
+        PGSetting(id: "innodb_log_file_size", name: "innodb_log_file_size", description: "dbset.innodbLog", value: "96M"),
         PGSetting(id: "character-set-server", name: "character-set-server", description: "dbset.charset", value: "utf8mb4"),
     ]
 
