@@ -17,11 +17,14 @@ class AdminerTopLinks extends Adminer\Plugin {
 
 	function head($dark = null) {
 		$level = "";
-		if (isset($_GET["username"])) {
+		if (isset($_GET["username"]) && Adminer\connection()) { // giriş başarısızsa bağlantı yoktur
+			$buffers = ob_get_level();
 			try {
 				$level = $this->levelLinks();
 			} catch (\Throwable $e) {
-				// bez odkazu urovne - lista bude mit jen odkazy z leveho panelu
+				while (ob_get_level() > $buffers) {
+					ob_end_clean();
+				}
 			}
 		}
 		echo Adminer\script("document.addEventListener('DOMContentLoaded', function () {

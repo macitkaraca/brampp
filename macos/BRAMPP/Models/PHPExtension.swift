@@ -89,7 +89,9 @@ struct PHPExtension: Identifiable {
         for tool in \(tools.joined(separator: " ")); do
           [ -d "$brew/opt/$tool" ] || "$brew/bin/brew" install "$tool" || exit 1
         done
-        "$brew/opt/php@\(php)/bin/pecl" install\(options.isEmpty ? "" : " -D \"\(options)\"") \(name) </dev/null
+        pecl="$brew/opt/php@\(php)/bin/pecl"
+        "$pecl" uninstall -r \(name) >/dev/null 2>&1      # yalnız kaydı siler: silinip yeniden kurulan PHP'de eski kayıt kalıyor
+        "$pecl" install\(options.isEmpty ? "" : " -D \"\(options)\"") \(name) </dev/null
         """
     }
 }

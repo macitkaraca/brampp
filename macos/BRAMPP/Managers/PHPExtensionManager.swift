@@ -265,7 +265,9 @@ class PHPExtensionManager: BaseManager {
     /// pecl nedeni STANDART ÇIKTIYA yazar: "pecl/xdebug requires PHP (version >= 8.0.0, version <= 8.5.99), installed
     /// version is 8.6.1". Yalnız `error` gösterilince satır nedensiz kalıyordu.
     static func peclReason(_ r: Shell.Result) -> String {
-        let lines = r.output.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+        var screen = TerminalScreen()       // renk kodları görünmesin
+        screen.write(r.output)
+        let lines = screen.text.components(separatedBy: .newlines).filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
         return lines.first { $0.contains("requires PHP") } ?? (r.error.isEmpty ? lines.last ?? "\(r.exitCode)" : r.error)
     }
 

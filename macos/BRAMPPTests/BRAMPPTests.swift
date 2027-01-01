@@ -3310,6 +3310,11 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(yaml, "brew install libyaml\n[install]\n[-D]\n[with-yaml=\"\(base)/opt/libyaml\"]\n[yaml]")
     }
 
+    func testPeclReason_HasNoColorCodes() {
+        let r = Shell.Result(output: "==> Downloading\r\n\u{1B}[31mError:\u{1B}[0m No such formula\r\n", error: "", exitCode: 1)
+        XCTAssertEqual(PHPExtensionManager.peclReason(r), "Error: No such formula")
+    }
+
     /// Mac yalnızca yayında paylaşım varken uyanık tutulur.
     func testTunnel_KeepsMacAwakeOnlyWhileLive() {
         let manager = TunnelManager(consoleStore: ConsoleStore())
