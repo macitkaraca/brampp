@@ -133,24 +133,25 @@ class PHPExtensionManager: BaseManager {
 
     /// Profilleyiciyi açar/kapatır. `php.ini` yazıldıktan sonra PHP-FPM'in yeniden
     /// başlatılması gerekir — aksi halde ayar yalnızca CLI'da geçerli olur.
-    func setProfiler(enabled: Bool, alwaysOn: Bool) {
-        guard requireBrew(forKey: "log.op.phpIniUpdate") else { return }
+    @discardableResult
+    func setProfiler(enabled: Bool, alwaysOn: Bool) -> Bool {
+        guard requireBrew(forKey: "log.op.phpIniUpdate") else { return false }
         let ini = PathConfig.phpIni(version: selectedPHPVersion.rawValue)
         guard let content = FileHelper.readString(ini) else {
-            log(key: "log.php.iniNotFound", type: .error); return
+            log(key: "log.php.iniNotFound", type: .error); return false
         }
         // Yazmadan önce yedek: php.ini bozulursa o sürüm hiç çalışmaz.
         // YEDEK ALINAMIYORSA ASIL YAZIMA HİÇ GİRİLMEZ. Sonuç yok sayılıyordu: kullanıcı
         // "yedek alındı" varsayımıyla devam ediyor, oysa geri dönecek dosya yoktu.
         guard FileHelper.write(content, to: ini + ".brampp.bak") else {
-            log(key: "log.php.iniBackupFailed", args: [ini], type: .error); return
+            log(key: "log.php.iniBackupFailed", args: [ini], type: .error); return false
         }
 
         _ = FileHelper.createDirectory(PHPProfiler.outputDir)
         let updated = enabled ? PHPProfiler.applying(to: content, alwaysOn: alwaysOn)
                               : PHPProfiler.removing(from: content)
         guard FileHelper.write(updated, to: ini) else {
-            log(key: "log.php.iniWriteFailed", type: .error); return
+            log(key: "log.php.iniWriteFailed", type: .error); return false
         }
         log(key: enabled ? (alwaysOn ? "log.php.profilerAlways" : "log.php.profilerTrigger")
                          : "log.php.profilerOff",
@@ -162,6 +163,7 @@ class PHPExtensionManager: BaseManager {
         // profilleyici AÇIKKEN çiziliyordu — kapatma anında hiç görünmüyordu.
         restartBrewService(selectedPHPVersion.brewService, displayName: "PHP-FPM")
         refreshProfiler()
+        return true
     }
 
     func deleteProfile(_ file: PHPProfiler.ProfileFile) {
@@ -537,11 +539,6 @@ class PHPExtensionManager: BaseManager {
         return ([PathConfig.phpIni(version: version.rawValue)] + extra).compactMap(FileHelper.readString).joined(separator: "\n")
     }
     
-    /// Tek direktif — toplu yola indirgenir ki iki ayrı yazma/restart mantığı olmasın.
-    func updatePHPIniSetting(_ setting: PHPIniSetting, value: String) {
-        updatePHPIniSettings([(setting, value)])
-    }
-
     /// Birden çok direktifi TEK dosya yazımı ve TEK FPM yeniden başlatmasıyla uygular.
     ///
     /// Eskiden her direktif için ayrı çağrı yapılıyordu ve her biri kendi
@@ -549,21 +546,22 @@ class PHPExtensionManager: BaseManager {
     /// basmak ÜÇ bağımsız `brew services stop` + `run` çifti demekti. Bunlar gerçekten
     /// eşzamanlı koşuyor, Homebrew'un servis kilidi çakışıyor ve kilidi kaçıran `run`
     /// sessizce düşerse PHP-FPM DURMUŞ kalıyordu.
-    func updatePHPIniSettings(_ changes: [(setting: PHPIniSetting, value: String)]) {
-        guard requireBrew(forKey: "log.op.phpIniUpdate"), !changes.isEmpty else { return }
+    @discardableResult
+    func updatePHPIniSettings(_ changes: [(setting: PHPIniSetting, value: String)]) -> Bool {
+        guard requireBrew(forKey: "log.op.phpIniUpdate"), !changes.isEmpty else { return false }
 
         let iniPath = PathConfig.phpIni(version: selectedPHPVersion.rawValue)
         guard var content = FileHelper.readString(iniPath) else {
-            log(key: "log.php.iniNotFound", type: .error); return
+            log(key: "log.php.iniNotFound", type: .error); return false
         }
         guard FileHelper.write(content, to: iniPath + ".brampp.bak") else {
-            log(key: "log.php.iniBackupFailed", args: [iniPath], type: .error); return
+            log(key: "log.php.iniBackupFailed", args: [iniPath], type: .error); return false
         }
 
         for c in changes { content = Self.setting(c.setting.name, to: c.value, in: content) }
 
         guard FileHelper.write(content, to: iniPath) else {
-            log(key: "log.php.iniUpdateFailed", type: .error); return
+            log(key: "log.php.iniUpdateFailed", type: .error); return false
         }
         for c in changes {
             if let idx = phpIniSettings.firstIndex(where: { $0.id == c.setting.id }) {
@@ -576,6 +574,7 @@ class PHPExtensionManager: BaseManager {
             await onIniChange?()
             restartBrewService(version.brewService, displayName: "PHP-FPM")
         }
+        return true
     }
     /// Siteye özel havuzlar php.ini'deki `post_max_size`a göre yazılır. PHP yeniden başlamadan önce tazelenirler.
     var onIniChange: (() async -> Void)?

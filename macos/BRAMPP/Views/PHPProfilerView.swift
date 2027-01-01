@@ -1,53 +1,39 @@
 import SwiftUI
 import AppKit
 
-/// PHP profilleyici paneli — Xdebug'ın profil kipini yönetir, çıktıları listeler.
+/// PHP profilleyici penceresi — Xdebug'ın profil kipini yönetir, çıktıları listeler.
 struct PHPProfilerView: View {
     @EnvironmentObject var loc: Localizer
     @EnvironmentObject var phpExtensionManager: PHPExtensionManager
 
     @State private var showClearAlert = false
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
+    @State private var isOn = false
+    @State private var isAlways = false
 
-            if !phpExtensionManager.isXdebugReady {
-                needsXdebug
-            } else {
-                controls
-                if phpExtensionManager.profilerEnabled { activeNote }
+    var body: some View {
+        SettingsWindow(title: loc.t("php.prof.title"), subtitle: "Xdebug · " + phpExtensionManager.selectedPHPVersion.displayName, icon: "ladybug",
+                       note: phpExtensionManager.isXdebugReady ? loc.t("php.set.note") : nil,
+                       canSave: isOn != phpExtensionManager.profilerEnabled || isOn && isAlways != phpExtensionManager.profilerAlwaysOn,
+                       save: { phpExtensionManager.setProfiler(enabled: isOn, alwaysOn: isAlways) }) {
+            VStack(alignment: .leading, spacing: 12) {
+                // Açık kalmışsa Xdebug kapalıyken de kapatılabilsin
+                if phpExtensionManager.isXdebugReady || phpExtensionManager.profilerEnabled {
+                    controls
+                } else {
+                    Label(loc.t("php.prof.needsXdebug"), systemImage: "info.circle")
+                        .font(.callout).foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Divider()
                 profileList
             }
         }
-        .padding(14)
-        .background(Color(NSColor.controlBackgroundColor).opacity(0.35))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .onAppear { phpExtensionManager.refreshProfiler() }
-    }
-
-    private var header: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "gauge.with.needle").foregroundColor(.orange)
-            Text(loc.t("php.prof.title")).font(.headline)
-            Spacer()
-            if phpExtensionManager.profilerEnabled {
-                Text(loc.t("php.prof.on"))
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Color.orange.opacity(0.18))
-                    .foregroundColor(.orange)
-                    .clipShape(Capsule())
-            }
+        .onAppear {
+            phpExtensionManager.refreshProfiler()
+            isOn = phpExtensionManager.profilerEnabled
+            isAlways = phpExtensionManager.profilerAlwaysOn
         }
-    }
-
-    /// Profilleyici Xdebug'a bağlı — o etkin değilse ayar yazmanın anlamı yok.
-    private var needsXdebug: some View {
-        Label(loc.t("php.prof.needsXdebug"), systemImage: "info.circle")
-            .font(.callout).foregroundColor(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var controls: some View {
@@ -55,44 +41,17 @@ struct PHPProfilerView: View {
             Text(loc.t("php.prof.desc"))
                 .font(.callout).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-
-            Toggle(loc.t("php.prof.enable"), isOn: Binding(
-                get: { phpExtensionManager.profilerEnabled },
-                set: { on in
-                    phpExtensionManager.setProfiler(
-                        enabled: on, alwaysOn: phpExtensionManager.profilerAlwaysOn)
-                }))
-
-            Toggle(loc.t("php.prof.always"), isOn: Binding(
-                get: { phpExtensionManager.profilerAlwaysOn },
-                set: { always in
-                    phpExtensionManager.setProfiler(
-                        enabled: phpExtensionManager.profilerEnabled, alwaysOn: always)
-                }))
-                .disabled(!phpExtensionManager.profilerEnabled)
+            Toggle(loc.t("php.prof.enable"), isOn: $isOn)
+            Toggle(loc.t("php.prof.always"), isOn: $isAlways).disabled(!isOn)
             Text(loc.t("php.prof.alwaysNote"))
                 .font(.caption).foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    /// Ayar `php.ini`'ye yazılıyor; PHP-FPM yeniden başlatılmadan web isteklerine
-    /// yansımıyor. Bunu söylemezsek kullanıcı "açtım ama dosya üretmiyor" diyor.
-    private var activeNote: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(loc.t("php.prof.restart"), systemImage: "exclamationmark.triangle.fill")
-                .font(.callout).foregroundColor(.orange)
-                .fixedSize(horizontal: false, vertical: true)
-            if !phpExtensionManager.profilerAlwaysOn {
+            if isOn, !isAlways {
                 Text(loc.t("php.prof.howTrigger"))
-                    .font(.caption).foregroundColor(.secondary)
-                    .textSelection(.enabled)
+                    .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(10)
-        .background(Color.orange.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
     private var profileList: some View {

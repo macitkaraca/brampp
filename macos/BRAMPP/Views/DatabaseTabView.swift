@@ -23,14 +23,7 @@ struct DatabaseTabView: View {
     @State private var isPGOpen: Bool?
     // Kritik DB hataları — konsol kapalı olabileceğinden alert ile de gösterilir
     @State private var dbErrorMessage: String? = nil
-    @State private var pgSettings: [PGSetting] = PGSetting.defaults
-    @State private var myCnfSettings: [PGSetting] = PGSetting.mariadbDefaults
-    /// Yüklenirken okunan değerler. Kayıtta YALNIZCA bunlardan farklı olanlar yazılır:
-    /// BRAMPP'ın dosyası ana `my.cnf`ten SONRA include ediliyor, yani buraya yazılan her
-    /// direktif kullanıcının kendi ayarını EZER. Tek bir alanı değiştirip Kaydet'e basmak,
-    /// dokunulmamış dört direktifi de BRAMPP varsayılanına çeviriyordu.
-    @State private var myCnfBaseline: [String: String] = [:]
-    @State private var redisSettings: [PGSetting] = PGSetting.redisDefaults
+    @State private var showSettings = false
     // Redis canlı durumu — talep üzerine `redis-cli INFO` ile okunur.
     // Otomatik yenileme YOK: sekme açık dururken saniyede bir kabuk çağırmak
     // pil ve CPU açısından bedelli, üstelik veri o hızda değişmiyor.
@@ -80,6 +73,14 @@ struct DatabaseTabView: View {
         }
     }
 
+    private var settingsFile: DatabaseConfig {
+        switch selectedDB {
+        case .mariadb:    .mariadb
+        case .postgresql: .postgresql(pgVersion)
+        case .redis:      .redis
+        }
+    }
+
     private var isDBRunning: Bool {
         dbService?.status == .running
     }
@@ -122,6 +123,11 @@ struct DatabaseTabView: View {
                             Text(verbatim: ":\(port)").font(.caption).foregroundColor(.secondary)
                         }
                     }
+                    if svc.status != .notInstalled {
+                        Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                            .help(String(format: loc.t("db.set.title"), svc.name))
+                            .accessibilityLabel(String(format: loc.t("db.set.title"), svc.name))
+                    }
                 }
             }
             .padding()
@@ -152,9 +158,6 @@ struct DatabaseTabView: View {
         }
         .onChange(of: selectedPGVersion) {
             loadDatabases()
-            // Sürüm değişince ayarları da yeniden yükle — aksi halde eski sürümün
-            // değerleri yeni sürümün postgresql.conf'una yazılırdı.
-            if !pgVersion.isEmpty { loadPGSettings(version: pgVersion) }
         }
         .onAppear {
             selectedPGVersion = availablePGVersions.first ?? ""
@@ -177,6 +180,9 @@ struct DatabaseTabView: View {
             loadDatabases()
             // Servis durumu değişince root@localhost TCP erişimi de yeniden ölçülmeli
             Task { await checkMariaDBRootTCP() }
+        }
+        .sheet(isPresented: $showSettings) {
+            if let svc = dbService { DatabaseSettingsSheet(service: svc, config: settingsFile) }
         }
         .sheet(isPresented: $showInstallLog) {
             InstallationProgressSheet(serviceManager: serviceManager, isPresented: $showInstallLog)
@@ -489,36 +495,6 @@ struct DatabaseTabView: View {
                     .padding(8)
                 }
 
-                // PostgreSQL Ayarları
-                if !pgVersion.isEmpty {
-                    GroupBox("postgresql.conf") {
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach($pgSettings) { $setting in
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(setting.name)
-                                            .font(.system(.body, design: .monospaced))
-                                        Text(loc.t(setting.description))
-                                            .font(.caption)
-                                            .foregroundColor(.secondary)
-                                    }
-                                    Spacer()
-                                    TextField("", text: $setting.value)
-                                        .textFieldStyle(.roundedBorder)
-                                        .frame(width: 120)
-                                }
-                            }
-
-                            Button(loc.t("db.saveSettings")) {
-                                savePGSettings(version: pgVersion)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.small)
-                        }
-                        .padding(8)
-                    }
-                    .onAppear { loadPGSettings(version: pgVersion) }
-                }
             }
             .padding()
         }
@@ -692,33 +668,6 @@ struct DatabaseTabView: View {
                 }
                 .sheet(isPresented: $showCreateSheet) { createDatabaseSheet }
                 .sheet(isPresented: $showRestoreSheet) { restoreDatabaseSheet }
-
-                // my.cnf ayar paneli (PostgreSQL postgresql.conf paneliyle simetrik).
-                // Homebrew my.cnf `!includedir my.cnf.d` kullandığından ayarlar KENDİ
-                // dosyamıza (my.cnf.d/zz-brampp.cnf) yazılır — kullanıcının my.cnf'i korunur.
-                GroupBox("my.cnf (MariaDB)") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach($myCnfSettings) { $setting in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(setting.name).font(.system(.body, design: .monospaced))
-                                    Text(loc.t(setting.description)).font(.caption).foregroundColor(.secondary)
-                                }
-                                Spacer()
-                                TextField("", text: $setting.value)
-                                    .textFieldStyle(.roundedBorder).frame(width: 120)
-                            }
-                        }
-                        HStack {
-                            Button(loc.t("db.saveSettings")) { saveMyCnfSettings() }
-                                .buttonStyle(.borderedProminent).controlSize(.small)
-                            Text(loc.t("db.myCnfNote"))
-                                .font(.caption2).foregroundColor(.secondary)
-                        }
-                    }
-                    .padding(8)
-                }
-                .onAppear { loadMyCnfSettings() }
             }
             .padding()
         }
@@ -796,29 +745,6 @@ struct DatabaseTabView: View {
                     .padding(8)
                 }
 
-                GroupBox("redis.conf") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach($redisSettings) { $setting in
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(setting.name).font(.system(.body, design: .monospaced))
-                                    Text(loc.t(setting.description)).font(.caption).foregroundColor(.secondary)
-                                }
-                                Spacer()
-                                TextField("", text: $setting.value)
-                                    .textFieldStyle(.roundedBorder).frame(width: 150)
-                            }
-                        }
-                        HStack {
-                            Button(loc.t("db.saveSettings")) { saveRedisSettings() }
-                                .buttonStyle(.borderedProminent).controlSize(.small)
-                            Text(loc.t("db.redisNote"))
-                                .font(.caption2).foregroundColor(.secondary)
-                        }
-                    }
-                    .padding(8)
-                }
-
                 GroupBox {
                     HStack {
                         Image(systemName: "info.circle").foregroundColor(.secondary)
@@ -830,7 +756,6 @@ struct DatabaseTabView: View {
             }
             .padding()
         }
-        .onAppear { loadRedisSettings() }
     }
 
     // MARK: - Create DB Sheet
@@ -1226,142 +1151,6 @@ struct DatabaseTabView: View {
     }
 
 
-    // MARK: - PG Settings
-
-    private func loadPGSettings(version: String) {
-        let confPath = PathConfig.pgConf(version: version)
-        guard let content = FileHelper.readString(confPath) else { return }
-
-        for i in 0..<pgSettings.count {
-            for line in content.components(separatedBy: .newlines) {
-                let trimmed = line.trimmingCharacters(in: .whitespaces)
-                guard !trimmed.hasPrefix("#"), trimmed.hasPrefix(pgSettings[i].name) else { continue }
-                if let value = trimmed.components(separatedBy: "=").last?.trimmingCharacters(in: .whitespaces) {
-                    // Yorum kısmını kes
-                    pgSettings[i].value = value.components(separatedBy: "#").first?.trimmingCharacters(in: .whitespaces) ?? value
-                }
-            }
-        }
-    }
-
-    /// Yazmadan önce zaman damgalı yedek. Bu dosyalar sunucunun BAŞLAMASINI
-    /// engelleyebiliyor ve arayüzdeki tek geri bildirim gecikmeli bir uyarı; kullanıcının
-    /// elinde dönebileceği bir kopya olmadan serbest metin alanı yazdırmak, ortamı
-    /// kurtarmayı terminal işine çeviriyordu.
-    @discardableResult
-    private func backupConfig(_ path: String) -> String? {
-        guard FileHelper.exists(path), let current = FileHelper.readString(path) else { return nil }
-        let backup = path + ".brampp.bak"
-        return FileHelper.write(current, to: backup) ? backup : nil
-    }
-
-    private func savePGSettings(version: String) {
-        let confPath = PathConfig.pgConf(version: version)
-        if backupConfig(confPath) == nil, FileHelper.exists(confPath) {
-            reportDBError("postgresql.conf yedeklenemedi — dosyaya dokunulmadı")
-            return
-        }
-        guard var content = FileHelper.readString(confPath) else {
-            consoleStore.log(key: "log.db.pgConfReadFailed", type: .error)
-            return
-        }
-
-        for setting in pgSettings {
-            // Boş değeri ASLA yazma: "shared_buffers = " gibi eksik değerli bir satır
-            // PostgreSQL için FATAL sözdizimi hatasıdır — aşağıdaki restart sunucuyu
-            // durdurur ve bir daha başlatamaz. (my.cnf/redis kaydedicileri de böyle korur.)
-            let v = setting.value.trimmingCharacters(in: .whitespaces)
-            guard !v.isEmpty else { continue }
-
-            let pattern = "^\\s*#?\\s*\(NSRegularExpression.escapedPattern(for: setting.name))\\s*=.*$"
-            if let regex = try? NSRegularExpression(pattern: pattern, options: .anchorsMatchLines),
-               let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-               let range = Range(match.range, in: content) {
-                content.replaceSubrange(range, with: "\(setting.name) = \(v)")
-            } else {
-                // Parametre dosyada HİÇ yoksa (budanmış postgresql.conf) eskiden sessizce
-                // atlanır ama yine de "kaydedildi" denirdi. Sona ekle — PostgreSQL bir
-                // anahtarın SON geçtiği satırı kullanır, bu yüzden eklemek güvenlidir.
-                if !content.hasSuffix("\n") { content += "\n" }
-                content += "\(setting.name) = \(v)\n"
-            }
-        }
-
-        if FileHelper.write(content, to: confPath) {
-            consoleStore.log(key: "log.db.pgSettingsSaved", type: .success)
-            // PostgreSQL yeniden başlat
-            if let svc = dbService {
-                serviceManager.restartService(svc)
-            }
-        } else {
-            consoleStore.log(key: "log.db.pgConfWriteFailed", type: .error)
-        }
-    }
-
-    // MARK: - my.cnf (MariaDB) Ayarları
-
-    /// Ayarlar KENDİ dosyamızdan (my.cnf.d/zz-brampp.cnf) okunur; yoksa varsayılan kalır.
-    private func loadMyCnfSettings() {
-        myCnfBaseline = [:]
-        guard let content = FileHelper.readString(PathConfig.mariadbOwnConf) else { return }
-        for i in 0..<myCnfSettings.count {
-            for line in content.components(separatedBy: .newlines) {
-                let t = line.trimmingCharacters(in: .whitespaces)
-                guard !t.hasPrefix("#"), t.hasPrefix(myCnfSettings[i].name) else { continue }
-                if let v = t.components(separatedBy: "=").last?.trimmingCharacters(in: .whitespaces) {
-                    myCnfSettings[i].value = v
-                    myCnfBaseline[myCnfSettings[i].name] = v
-                }
-            }
-        }
-    }
-
-    /// Tüm ayarları [mariadbd] bölümüyle KENDİ dosyamıza yazar (kullanıcının my.cnf'i korunur).
-    private func saveMyCnfSettings() {
-        FileHelper.createDirectory(PathConfig.mariadbConfDir)
-        // Yazmadan önce yedek: bu dosya MariaDB'nin başlamasını engelleyebilir.
-        if FileHelper.exists(PathConfig.mariadbOwnConf),
-           let cur = FileHelper.readString(PathConfig.mariadbOwnConf) {
-            _ = FileHelper.write(cur, to: PathConfig.mariadbOwnConf + ".brampp.bak")
-        }
-        var lines = ["# BRAMPP tarafından yönetilir — elle düzenlemeyin.", "[mariadbd]"]
-        for s in myCnfSettings {
-            let v = s.value.trimmingCharacters(in: .whitespaces)
-            guard !v.isEmpty else { continue }
-            // DEĞİŞMEYEN direktif YAZILMAZ. Bu dosya ana `my.cnf`ten sonra include
-            // edildiği için buraya yazılan her satır kullanıcının kendi ayarını ezer;
-            // tek bir alanı değiştirmek dokunulmamış diğerlerini de BRAMPP
-            // varsayılanına çeviriyordu.
-            guard myCnfBaseline[s.name] != v else { continue }
-            lines.append("\(s.name) = \(v)")
-        }
-        guard lines.count > 2 else {
-            consoleStore.log(key: "log.db.myCnfNoChange", type: .info); return
-        }
-        if FileHelper.write(lines.joined(separator: "\n") + "\n", to: PathConfig.mariadbOwnConf) {
-            consoleStore.log(key: "log.db.myCnfSaved", type: .success)
-            if let svc = dbService { serviceManager.restartService(svc) }
-        } else {
-            reportDBError(String(format: loc.t("db.myCnfWriteFailed"), PathConfig.mariadbOwnConf))
-        }
-    }
-
-    // MARK: - redis.conf Ayarları
-
-    private func loadRedisSettings() {
-        guard let content = FileHelper.readString(PathConfig.redisConf) else { return }
-        for i in 0..<redisSettings.count {
-            for line in content.components(separatedBy: .newlines) {
-                let t = line.trimmingCharacters(in: .whitespaces)
-                // redis.conf formatı: "directive value" (= yok)
-                guard !t.hasPrefix("#"), t.hasPrefix(redisSettings[i].name + " ") else { continue }
-                let v = String(t.dropFirst(redisSettings[i].name.count)).trimmingCharacters(in: .whitespaces)
-                if !v.isEmpty { redisSettings[i].value = v }
-            }
-        }
-    }
-
-    /// redis.conf'ta ilgili direktifi günceller (varsa değiştir, yoksa ekle). "directive value" formatı.
     /// `redis-cli INFO` çıktısını okuyup panele yansıtır.
     /// Redis kapalıysa komut hata döner; bu durumda istatistik gösterilmez ve
     /// kullanıcıya "çalışmıyor" denir — boş/sıfır değerler göstermek yanıltıcı olurdu.
@@ -1373,36 +1162,6 @@ struct DatabaseTabView: View {
                 ? RedisStats.parse(r.output)
                 : nil
             redisLoading = false
-        }
-    }
-
-    private func saveRedisSettings() {
-        if backupConfig(PathConfig.redisConf) == nil, FileHelper.exists(PathConfig.redisConf) {
-            reportDBError("redis.conf yedeklenemedi — dosyaya dokunulmadı")
-            return
-        }
-        guard var content = FileHelper.readString(PathConfig.redisConf) else {
-            reportDBError(String(format: loc.t("db.redisReadFailed"), PathConfig.redisConf))
-            return
-        }
-        for s in redisSettings {
-            let v = s.value.trimmingCharacters(in: .whitespaces)
-            guard !v.isEmpty else { continue }
-            let pattern = "^\\s*#?\\s*\(NSRegularExpression.escapedPattern(for: s.name))\\s+.*$"
-            let replacement = "\(s.name) \(v)"
-            if let regex = try? NSRegularExpression(pattern: pattern, options: .anchorsMatchLines),
-               let match = regex.firstMatch(in: content, range: NSRange(content.startIndex..., in: content)),
-               let range = Range(match.range, in: content) {
-                content.replaceSubrange(range, with: replacement)
-            } else {
-                content += "\n\(replacement)\n"   // yönerge yoksa sona ekle
-            }
-        }
-        if FileHelper.write(content, to: PathConfig.redisConf) {
-            consoleStore.log(key: "log.db.redisSaved", type: .success)
-            if let svc = dbService { serviceManager.restartService(svc) }
-        } else {
-            reportDBError(loc.t("db.redisWriteFailed"))
         }
     }
 }

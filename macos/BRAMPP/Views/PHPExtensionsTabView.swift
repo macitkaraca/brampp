@@ -7,8 +7,8 @@ struct PHPExtensionsTabView: View {
     
     @EnvironmentObject var phpExtensionManager: PHPExtensionManager
     @EnvironmentObject var serviceManager: ServiceManager
-    @State private var showIniSettings: Bool = false
-    @State private var draftIniSettings: [PHPIniSetting] = []
+    @State private var showIniSettings = false
+    @State private var showProfiler = false
     
     var body: some View {
         VStack(spacing: 0) {
@@ -33,18 +33,7 @@ struct PHPExtensionsTabView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .padding()
             } else {
-                HSplitView {
-                    // Extensions List
-                    extensionsList
-                        .frame(minWidth: 400)
-
-                    // php.ini Settings
-                    if showIniSettings {
-                        PHPProfilerView()
-                        phpIniSettingsView
-                            .frame(minWidth: 330, maxWidth: 360)
-                    }
-                }
+                extensionsList
             }
         }
         .onAppear {
@@ -54,11 +43,9 @@ struct PHPExtensionsTabView: View {
                 let firstInstalled = installedPHPVersions[0]
                 phpExtensionManager.changePHPVersion(to: firstInstalled)
             }
-            draftIniSettings = phpExtensionManager.phpIniSettings
         }
-        .onReceive(phpExtensionManager.$phpIniSettings) { settings in
-            draftIniSettings = settings
-        }
+        .sheet(isPresented: $showIniSettings) { PHPIniSheet() }
+        .sheet(isPresented: $showProfiler) { PHPProfilerView() }
         .showsInstallation(of: serviceManager)
     }
     
@@ -95,15 +82,21 @@ struct PHPExtensionsTabView: View {
                 .frame(width: 120)
                 .onChange(of: phpExtensionManager.selectedPHPVersion) { _, version in
                     phpExtensionManager.changePHPVersion(to: version)
-                    draftIniSettings = phpExtensionManager.phpIniSettings
                 }
             }
 
-            Button(action: { showIniSettings.toggle() }) {
-                Image(systemName: showIniSettings ? "slider.horizontal.3" : "slider.horizontal.3")
+            Button { showIniSettings = true } label: { Image(systemName: "slider.horizontal.3") }
+                .buttonStyle(.bordered)
+                .disabled(installedPHPVersions.isEmpty)
+                .help(loc.t("ext.iniSettings")).accessibilityLabel(loc.t("ext.iniSettings"))
+            // Açık kalan profilleyici siteyi yavaşlatır: simgesi renkli durur.
+            Button { showProfiler = true } label: {
+                Image(systemName: phpExtensionManager.profilerEnabled ? "ladybug.fill" : "ladybug")
+                    .foregroundColor(phpExtensionManager.profilerEnabled ? .orange : nil)
             }
             .buttonStyle(.bordered)
-            .help(loc.t("ext.iniSettings"))
+            .disabled(installedPHPVersions.isEmpty)
+            .help(loc.t("php.prof.title")).accessibilityLabel(loc.t("php.prof.title"))
 
             Button(action: { phpExtensionManager.loadExtensions() }) {
                 Image(systemName: "arrow.clockwise")
@@ -126,74 +119,6 @@ struct PHPExtensionsTabView: View {
                 }
             }
             .padding()
-        }
-    }
-    
-    // MARK: - php.ini Settings
-    
-    private var phpIniSettingsView: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            HStack {
-                Text(loc.t("ext.iniSettings"))
-                    .font(.headline)
-                
-                Spacer()
-                
-                Button(loc.t("ext.resetDefaults")) {
-                    resetIniSettingsToDefaults()
-                }
-                .buttonStyle(.bordered)
-                .disabled(!hasIniChanges)
-                
-                Button(loc.t("ext.save")) {
-                    saveIniSettings()
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!hasIniChanges)
-            }
-            .padding()
-            
-            Divider()
-            
-            ScrollView {
-                VStack(spacing: 12) {
-                    ForEach($draftIniSettings) { $setting in
-                        PHPIniSettingRow(setting: $setting)
-                    }
-                }
-                .padding()
-            }
-        }
-        .background(Color(NSColor.controlBackgroundColor))
-    }
-
-    private var hasIniChanges: Bool {
-        guard draftIniSettings.count == phpExtensionManager.phpIniSettings.count else { return false }
-        
-        return zip(draftIniSettings, phpExtensionManager.phpIniSettings).contains {
-            $0.currentValue != $1.currentValue
-        }
-    }
-    
-    private func saveIniSettings() {
-        // TEK çağrı: her direktif için ayrı çağrı, her biri kendi PHP-FPM yeniden
-        // başlatmasını tetikliyordu.
-        let changes = draftIniSettings.compactMap { draft -> (PHPIniSetting, String)? in
-            guard let original = phpExtensionManager.phpIniSettings.first(where: { $0.id == draft.id }),
-                  original.currentValue != draft.currentValue else { return nil }
-            return (draft, draft.currentValue)
-        }
-        phpExtensionManager.updatePHPIniSettings(changes)
-    }
-    
-    private func resetIniSettingsToDefaults() {
-        let defaultSettingsByID = Dictionary(uniqueKeysWithValues: PHPIniSetting.commonSettings.map { ($0.id, $0) })
-        
-        draftIniSettings = draftIniSettings.map { current in
-            guard let defaultSetting = defaultSettingsByID[current.id] else { return current }
-            var updated = current
-            updated.currentValue = defaultSetting.currentValue
-            return updated
         }
     }
 }
@@ -340,41 +265,6 @@ struct ExtensionRowView: View {
             _ = FileHelper.write(stub, to: path)
         }
         NSWorkspace.shared.open(URL(fileURLWithPath: path))
-    }
-}
-
-// MARK: - PHP INI Setting Row
-
-struct PHPIniSettingRow: View {
-    
-    @Binding var setting: PHPIniSetting
-    
-    var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(setting.name)
-                    .font(.caption)
-                    .fontWeight(.semibold)
-                
-                Text(setting.description)
-                    .font(.caption2)
-                    .foregroundColor(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            
-            Picker("", selection: $setting.currentValue) {
-                ForEach(setting.options, id: \.self) { option in
-                    Text(option).tag(option)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(width: 120)
-        }
-        .padding(12)
-        .background(Color(NSColor.textBackgroundColor))
-        .cornerRadius(8)
     }
 }
 

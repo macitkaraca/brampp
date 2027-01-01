@@ -3358,6 +3358,33 @@ final class BRAMPPTests: XCTestCase {
         }
     }
 
+    /// my.cnf her kayıtta baştan yazılıyordu: bir ayarı değiştirmek önceden kaydedilenleri siliyordu.
+    func testDatabaseConfig_ChangesOnlyWhatWasEdited() {
+        func edit(_ config: DatabaseConfig, _ content: String, _ changes: [String: String]) -> String {
+            let shown = config.settings(in: content)
+            return config.updated(content, with: shown.map { var s = $0; s.value = changes[s.name] ?? s.value; return s }, shown: shown)
+        }
+        func value(_ config: DatabaseConfig, _ content: String, _ name: String) -> String? { config.settings(in: content).first { $0.name == name }?.value }
+
+        let first = edit(.mariadb, "", ["max_connections": "300"])
+        XCTAssertTrue(first.hasSuffix("[mariadbd]\nmax_connections = 300\n"), first)
+        let second = edit(.mariadb, first, ["max_allowed_packet": "256M"])
+        XCTAssertEqual(second, first + "max_allowed_packet = 256M\n", "önceki ayar durmalı")
+        XCTAssertEqual(edit(.mariadb, second, [:]), second)
+        XCTAssertEqual(edit(.mariadb, second, ["max_connections": " "]), second, "boş değer yazılmaz")
+
+        let pg = "#work_mem = 4MB\t\t# min 64kB\nshared_buffers = 128MB\t# açıklama\nshared_buffers = 1GB\n#maintenance_work_mem = 64MB\nlisten_addresses = 'localhost'"
+        XCTAssertEqual(value(.postgresql("18"), pg, "shared_buffers"), "1GB", "son tanım geçerlidir")
+        XCTAssertEqual(value(.postgresql("18"), pg, "listen_addresses"), "'localhost'")
+        XCTAssertEqual(edit(.postgresql("18"), pg, ["work_mem": "16MB", "shared_buffers": "2GB", "max_connections": "50"]),
+                       "work_mem = 16MB\nshared_buffers = 128MB\t# açıklama\nshared_buffers = 2GB\n#maintenance_work_mem = 64MB\nlisten_addresses = 'localhost'\nmax_connections = 50\n")
+
+        let redis = "# maxmemory <bytes>\nmaxmemory-policy allkeys-lru\ntimeout 0\n"
+        XCTAssertEqual(value(.redis, redis, "maxmemory-policy"), "allkeys-lru")
+        XCTAssertEqual(value(.redis, redis, "maxmemory"), "0")
+        XCTAssertEqual(edit(.redis, redis, ["maxmemory": "256mb", "timeout": "30"]), "maxmemory 256mb\nmaxmemory-policy allkeys-lru\ntimeout 30\n")
+    }
+
     func testPeclReason_HasNoColorCodes() {
         let r = Shell.Result(output: "==> Downloading\r\n\u{1B}[31mError:\u{1B}[0m No such formula\r\n", error: "", exitCode: 1)
         XCTAssertEqual(PHPExtensionManager.peclReason(r), "Error: No such formula")

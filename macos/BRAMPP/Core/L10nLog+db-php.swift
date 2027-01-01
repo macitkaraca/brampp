@@ -17,6 +17,12 @@ extension L10n {
     static let logCatalog_dbPHP: [String: [String: String]] = [
 
         // ── log.db.* — Veritabanı işlemleri ─────────────────────────────────
+        "log.db.confSaved":
+            ["tr": "%@ kaydedildi",
+             "en": "%@ saved"],
+        "log.db.confFailed":
+            ["tr": "Ayarlar yazılamadı, dosyaya dokunulmadı: %@",
+             "en": "Could not write the settings, the file was not touched: %@"],
         "log.db.unsupportedName":
             ["tr": "Bu veritabanı adı desteklenmiyor: %@",
              "en": "This database name is not supported: %@"],
@@ -53,21 +59,6 @@ extension L10n {
 
 
         // ── log.db.* — Ayar dosyaları (postgresql.conf / my.cnf / redis.conf) ─
-        "log.db.pgConfReadFailed":
-            ["tr": "postgresql.conf okunamadı",
-             "en": "Could not read postgresql.conf"],
-        "log.db.pgSettingsSaved":
-            ["tr": "PostgreSQL ayarları kaydedildi",
-             "en": "PostgreSQL settings saved"],
-        "log.db.pgConfWriteFailed":
-            ["tr": "postgresql.conf yazılamadı",
-             "en": "Could not write postgresql.conf"],
-        "log.db.myCnfSaved":
-            ["tr": "my.cnf ayarları kaydedildi (my.cnf.d/zz-brampp.cnf)",
-             "en": "my.cnf settings saved (my.cnf.d/zz-brampp.cnf)"],
-        "log.db.redisSaved":
-            ["tr": "redis.conf ayarları kaydedildi",
-             "en": "redis.conf settings saved"],
 
         // ── log.php.* — Eklenti listesi ──────────────────────────────────────
         "log.php.profilerTrigger":

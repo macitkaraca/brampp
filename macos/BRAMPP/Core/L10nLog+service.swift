@@ -20,9 +20,6 @@ extension L10n {
         // %@ = php.ini yolu
         // %@ = uzantı adı
         // %@ = süren işin başlığı
-        "log.db.myCnfNoChange":
-            ["tr": "Değişen ayar yok — my.cnf'e dokunulmadı",
-             "en": "Nothing changed — my.cnf was left alone"],
         // %@1 = PHP sürümü, %@2 = eski port, %@3 = yeni port
         "log.svc.phpPortReconciled":
             ["tr": "PHP %@ portu %@ → %@ olarak düzeltildi ve servis yeniden başlatıldı",
