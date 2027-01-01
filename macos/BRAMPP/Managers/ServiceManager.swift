@@ -54,6 +54,8 @@ struct UninstallPlan {
     let editedPaths: [String]
     /// KASITLI olarak dokunulmayan kullanıcı verisi (vhost'lar) — diyalogda da söylenir.
     let preservedPaths: [String]
+    /// Bu pakete bağlı kurulu paketler. Kalırlar ama çalışmayabilirler; kaldırmadan önce söylenir.
+    var dependents: [String] = []
 
     var allPaths: [String]           { paths.map(\.path) }
     var configurationPaths: [String] { paths.filter { $0.kind == .configuration }.map(\.path) }
@@ -93,6 +95,9 @@ struct UninstallPlan {
         }
         if !preservedPaths.isEmpty {
             parts.append(block("svc.uninstall.preserved", preservedPaths))
+        }
+        if !dependents.isEmpty {
+            parts.append(block("svc.uninstall.dependents", dependents) + (serviceID.hasPrefix("php@") ? "\n" + t("svc.uninstall.dependentsPHP") : ""))
         }
         parts.append(t("svc.uninstall.confirm"))
         return parts.joined(separator: "\n\n")
@@ -1656,6 +1661,13 @@ class ServiceManager: BaseManager {
 
     // MARK: - Uninstallation
 
+    /// Bu hizmetin paketine bağlı kurulu paketler.
+    func dependents(of service: Service) async -> [String] {
+        guard Shell.isBrewInstalled else { return [] }
+        let r = await Shell.runAsync(Shell.brewBin, arguments: ["uses", "--installed", "--recursive", "--formula", Shell.formula(service.brewName ?? service.id)], timeout: 30)
+        return r.isSuccess ? r.output.split(whereSeparator: \.isWhitespace).map(String.init).sorted() : []
+    }
+
     func uninstallService(_ service: Service) {
         guard requireBrew(forKey: "log.op.serviceUninstall", [service.name]) else { return }
         // Kurulum durumu (isInstalling / installationLog / terminal) TEKİLDİR.
@@ -1777,7 +1789,8 @@ class ServiceManager: BaseManager {
         echo "   ✓ durdu"
 """ } ?? ""
         let stopCmd = "brew services stop \(brewName) 2>/dev/null || true" + portGuard
-        let uninstallCmd   = "brew uninstall --force \(brewName)"
+        // Başka bir paket (composer) bunu istiyorsa Homebrew reddederdi. Hangileri olduğu onay penceresinde yazıyor.
+        let uninstallCmd   = "brew uninstall --force \(brewName) --ignore-dependencies"
         let packageLabel   = "Paket   : \(brewName)"
         // ─────────────────────────────────────────────────────────────────
 
@@ -1803,6 +1816,19 @@ class ServiceManager: BaseManager {
         } else {
             phpmyadminExtra = ""
         }
+
+        // Terminal'deki `php` bu sürümse onunla birlikte gider; composer da onu kullanır. Yerine kurulu bir PHP bağlanır.
+        let others = serviceID.hasPrefix("php@") ? ([PHPVersion.standard] + PHPVersion.allCases.reversed()).map(\.brewService).filter { $0 != serviceID } : []
+        let phpLink = others.isEmpty ? "" : """
+
+        if [ -n "$HAD_PHP" ] && [ ! -e "\(base)/bin/php" ]; then
+            for other in \(others.joined(separator: " ")); do
+                [ -x "\(base)/opt/$other/bin/php" ] || continue
+                brew link --force "$other" >/dev/null 2>&1 && echo "🔗 Terminal'deki php komutu artık $other" && echo ""
+                break
+            done
+        fi
+"""
 
         // Node.js: npm global cache; Python: pip cache
         let runtimeExtra: String
@@ -1838,6 +1864,7 @@ class ServiceManager: BaseManager {
         \(pathEchos)
         echo ""
 
+        [ -e "\(base)/bin/php" ] && HAD_PHP=1
         echo "🛑 Servis durduruluyor..."
         \(stopCmd)
         echo ""
@@ -1865,6 +1892,7 @@ class ServiceManager: BaseManager {
         echo ""
         \(preservedNote)
         \(phpmyadminExtra)
+        \(phpLink)
         if [ "$CLEANUP_FAILED" = "1" ]; then
             echo "⚠️  \(serviceName) kaldırıldı ama YUKARIDA ❌ ile işaretli yollar silinemedi."
             echo "   O dosyalar diskte duruyor; elle silmeniz gerekebilir."
@@ -1941,7 +1969,10 @@ class ServiceManager: BaseManager {
         default:
             if id.hasPrefix("php@") {
                 let ver = id.replacingOccurrences(of: "php@", with: "")
-                return plan([.config("\(base)/etc/php/\(ver)")])
+                // Eklentiler yalnız bu sürüm için derlenmiştir. PEAR kaydı da gider: kalırsa yeniden kurulan PHP'de "zaten kurulu" denir.
+                // `php@8.6` takma addır, kaydı adsız klasördedir.
+                let extensions = PHPVersion(rawValue: ver).map { [UninstallPath.config("\(base)/lib/php/pecl/\($0.extensionFolder)")] } ?? []
+                return plan([.config("\(base)/etc/php/\(ver)")] + extensions + [.config("\(base)/share/pear\(ver == "8.6" ? "" : "@" + ver)")])
             }
             if id.hasPrefix("postgresql@") {
                 let ver = id.replacingOccurrences(of: "postgresql@", with: "")

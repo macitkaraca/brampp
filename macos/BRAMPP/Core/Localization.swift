@@ -909,6 +909,8 @@ enum L10n {
         // Silinmeyen ama DÜZENLENEN dosyalar (httpd.conf'tan include satırı çıkarılır)
         "svc.uninstall.editedHeader":["tr": "Düzenlenecek dosyalar (ilgili satırlar çıkarılır, dosya silinmez):",
                                      "en": "Files to be edited (matching lines removed, file kept):"],
+        "svc.uninstall.dependents": ["tr": "Bunu kullanan paketler (silinmez, ama çalışmayabilir):", "en": "Packages that use it (kept, but may stop working):"],
+        "svc.uninstall.dependentsPHP": ["tr": "Başka bir PHP kuruluysa Terminal'deki php komutu ona bağlanır. Homebrew bu paketleri güncellerken kaldırdığınız sürümü yeniden kurabilir.", "en": "If another PHP is installed, the php command in Terminal switches to it. Homebrew may install the removed version again when it updates these packages."],
         "svc.uninstall.preserved":   ["tr": "Korunacak (silinmez):", "en": "Kept (not removed):"],
         "svc.uninstall.dataWarn.databases": ["tr": "Bu dizindeki TÜM veritabanlarınız silinir. Silmeden önce Veritabanı sekmesinden dışa aktarın.",
                                              "en": "ALL of your databases in that directory are deleted. Export them from the Databases tab first."],

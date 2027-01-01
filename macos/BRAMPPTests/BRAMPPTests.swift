@@ -3312,6 +3312,52 @@ final class BRAMPPTests: XCTestCase {
         XCTAssertEqual(yaml, "brew install libyaml\n[install]\n[-D]\n[with-yaml=\"\(base)/opt/libyaml\"]\n[yaml]")
     }
 
+    /// composer PHP 8.6'ya bağlı olduğu için kaldırma reddediliyordu. Betik sahte brew ile gerçekten koşar.
+    func testUninstallPHP_WorksWithDependentsAndRemovesItsExtensions() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("brampp php \(UUID().uuidString.prefix(6))").path, fm = FileManager.default
+        defer { try? fm.removeItem(atPath: base) }
+        for folder in ["bin", "etc/php/8.6", "etc/php/8.5", "lib/php/pecl/20261112", "lib/php/pecl/20250925", "share/pear", "share/pear@8.5", "opt/php@8.5/bin", "opt/php@8.4/bin"] {
+            try fm.createDirectory(atPath: "\(base)/\(folder)", withIntermediateDirectories: true)
+        }
+        func program(_ path: String, _ text: String) throws {
+            try text.write(toFile: "\(base)/\(path)", atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(base)/\(path)")
+        }
+        try program("bin/php", "86"); try program("opt/php@8.5/bin/php", "85"); try program("opt/php@8.4/bin/php", "84")
+        try program("bin/brew", """
+            #!/bin/bash
+            b="$(dirname "$0")"
+            case "$1" in
+              uninstall) [[ "$*" == *--ignore-dependencies* ]] || { echo "Refusing: required by composer"; exit 1; }; rm "$b/php" ;;
+              list) exit 1 ;;
+              link) cp "$b/../opt/$3/bin/php" "$b/php" ;;
+            esac
+            """)
+        let script = ServiceManager.uninstallScript(serviceID: "php@8.6", serviceName: "PHP 8.6", brewName: "php", brewPrefix: base)
+        let r = await Shell.bashAsync(script)
+        XCTAssertTrue(r.isSuccess, r.output + r.error)
+        XCTAssertEqual(FileHelper.readString("\(base)/bin/php"), "85", "composer çalışsın diye php komutu 8.5'e bağlanır")
+        for gone in ["etc/php/8.6", "lib/php/pecl/20261112", "share/pear"] { XCTAssertFalse(fm.fileExists(atPath: "\(base)/\(gone)"), gone) }
+        for kept in ["etc/php/8.5", "lib/php/pecl/20250925", "share/pear@8.5"] { XCTAssertTrue(fm.fileExists(atPath: "\(base)/\(kept)"), kept) }
+    }
+
+    func testUninstall_ListsPackagesThatUseTheService() {
+        var plan = ServiceManager.uninstallPlan(forServiceID: "php@8.6", brewPrefix: "/brewtest")
+        XCTAssertFalse(plan.confirmationMessage { $0 }.contains("svc.uninstall.dependents"))
+        plan.dependents = ["composer"]
+        XCTAssertTrue(plan.confirmationMessage { $0 }.contains("svc.uninstall.dependents\n• composer"))
+        XCTAssertFalse(plan.destroysData)
+    }
+
+    /// Kurulu PHP'ler klasör adını doğrular: yanlış ad başka bir sürümün eklentilerini silerdi.
+    func testExtensionFolder_MatchesInstalledPHP() {
+        XCTAssertEqual(Set(PHPVersion.allCases.map(\.extensionFolder)).count, PHPVersion.allCases.count)
+        for version in PHPVersion.allCases where version.isInstalled {
+            let folder = Shell.run("\(PathConfig.phpOpt)/php@\(version.rawValue)/bin/php-config", arguments: ["--extension-dir"]).output
+            XCTAssertEqual((folder as NSString).lastPathComponent, version.extensionFolder, version.rawValue)
+        }
+    }
+
     func testPeclReason_HasNoColorCodes() {
         let r = Shell.Result(output: "==> Downloading\r\n\u{1B}[31mError:\u{1B}[0m No such formula\r\n", error: "", exitCode: 1)
         XCTAssertEqual(PHPExtensionManager.peclReason(r), "Error: No such formula")

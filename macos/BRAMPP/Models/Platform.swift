@@ -94,6 +94,18 @@ enum PHPVersion: String, Codable, CaseIterable, Identifiable, RuntimeVersion {
 
     var port: Int { PathConfig.Ports.phpPort(version: rawValue) }
 
+    /// `lib/php/pecl` altında bu sürüm için derlenmiş eklentilerin klasörü
+    var extensionFolder: String {
+        switch self {
+        case .v81: "20210902"
+        case .v82: "20220829"
+        case .v83: "20230831"
+        case .v84: "20240924"
+        case .v85: "20250925"
+        case .v86: "20261112"
+        }
+    }
+
     var brewService: String { "php@\(rawValue)" }
 
     var brewPackage: String { brewService }

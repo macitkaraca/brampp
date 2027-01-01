@@ -223,6 +223,7 @@ struct ServiceRowView: View {
     @State private var showNginxConfig     = false
     /// Veri SİLMEYEN servisler için iki düğmeli basit uyarı.
     @State private var showUninstallAlert  = false
+    @State private var dependents: [String] = []
     /// Veri SİLEN servisler için yazarak onay penceresi (sheet — bkz. uninstallConfirmSheet).
     @State private var showUninstallSheet  = false
 
@@ -425,7 +426,9 @@ struct ServiceRowView: View {
 
     /// Bu servisi kaldırmanın neyi sileceği — betikle ORTAK kaynak (ServiceManager).
     private var uninstallPlan: UninstallPlan {
-        ServiceManager.uninstallPlan(forServiceID: service.id)
+        var plan = ServiceManager.uninstallPlan(forServiceID: service.id)
+        plan.dependents = dependents
+        return plan
     }
 
     /// Veri silmeyen kaldırmanın uyarı başlığı.
@@ -435,9 +438,12 @@ struct ServiceRowView: View {
 
     /// Kaldır düğmesi: veri siliniyorsa yazarak onay penceresi, silinmiyorsa basit uyarı.
     private func requestUninstall() {
-        switch ServiceRowView.confirmationStyle(for: uninstallPlan) {
-        case .typedConfirmationSheet: showUninstallSheet = true
-        case .simpleAlert:            showUninstallAlert = true
+        Task {
+            dependents = await serviceManager.dependents(of: service)
+            switch ServiceRowView.confirmationStyle(for: uninstallPlan) {
+            case .typedConfirmationSheet: showUninstallSheet = true
+            case .simpleAlert:            showUninstallAlert = true
+            }
         }
     }
 
