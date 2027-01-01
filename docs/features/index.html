@@ -397,7 +397,7 @@ html{scroll-behavior:auto}
       <li><b>Create and delete</b> MariaDB and PostgreSQL databases on the Database tab.</li>
       <li><b>Back up a database as a <code>.sql</code> file.</b> BRAMPP uses <code>mysqldump</code> and <code>pg_dump</code>. MariaDB backups include stored routines and triggers. If a backup fails, the incomplete file is deleted.</li>
       <li><b>Restore a <code>.sql</code> file.</b> If the database does not exist, BRAMPP creates it.</li>
-      <li><b>phpMyAdmin and Adminer</b> are installed from the app. They accept SQL files of up to 2 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared.</li>
+      <li><b>phpMyAdmin and Adminer</b> are installed from the app. They accept SQL files of up to 2 GB, and an import can run for up to an hour. Your <code>php.ini</code> stays as it is. Both open only in the browser of this Mac, even while a site is shared. Adminer lists the installed MariaDB and PostgreSQL servers; click one to log in.</li>
       <li><b>Change settings</b> of MariaDB, PostgreSQL and Redis in the app. MariaDB's values go into a file of their own, so your <code>my.cnf</code> stays as it is. BRAMPP saves a copy of <code>postgresql.conf</code> and <code>redis.conf</code> before it changes them.</li>
       <li><b>Redis with live figures:</b> uptime, connected clients, memory, commands, hit rate and the number of keys in each database.</li>
     </ul>
@@ -418,7 +418,7 @@ html{scroll-behavior:auto}
       <li><b>Share a port.</b> For a development server that has no domain in BRAMPP, press <b>Share a port</b> on the Domains tab and enter its port, for example 5173. A port can have a time limit, but no password. The default ports of MariaDB, PostgreSQL, Redis, Memcached and MongoDB are refused.</li>
       <li><b>Checks before the start.</b> BRAMPP does not share a site that is disabled or whose web server or app is not running.</li>
     </ul>
-    <p class="para">All shares close when BRAMPP quits, even if it crashes. If the Mac sleeps for long or the network is down, Cloudflare removes the address; BRAMPP closes that share and sends a notification. The next share gets a new address. Cloudflare offers these tunnels for testing and development and does not guarantee uptime.</p>
+    <p class="para">All shares close when BRAMPP quits, even if it crashes. The Mac does not go to sleep on its own while a site is shared. If you close the lid for long or the network is down, Cloudflare removes the address; BRAMPP closes that share and sends a notification. The next share gets a new address. Cloudflare offers these tunnels for testing and development and does not guarantee uptime.</p>
   </div>
 </section>
 

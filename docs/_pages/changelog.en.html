@@ -5,6 +5,36 @@
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
 
+<section id="v212">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 January 2027</span>
+      <h2>2.12</h2>
+      <p class="lede">The install window now shows download progress live, and PHP extensions are installed in it too. Adminer is now version 6.3.4: it lists the database servers you have installed on the left and logs in with one click. While a site is shared, the Mac no longer goes to sleep on its own.</p>
+    </div>
+
+    <h3 class="sub-h">New</h3>
+    <ul class="bullets">
+      <li><b>The install window shows download progress live.</b> Until now it showed nothing until a package had arrived. Packages that download at the same time each have their own bar and percentage.</li>
+      <li><b>PHP extensions are installed in the same window.</b> Press “Install” to see the download and the build, and the reason if it fails. imagick no longer opens a Terminal window, and cloudflared, which sharing needs, is installed in this window too.</li>
+      <li><b>Adminer lists the installed database servers.</b> The left side and the login page show only the MariaDB and PostgreSQL versions that are installed. Click one to log in without typing the system, address and user; a stopped server is dimmed. This works only at <code>localhost/adminer</code> and with an empty password; if root has a password, Adminer asks for it.</li>
+      <li><b>While a site is shared, the Mac does not go to sleep on its own.</b> During a long sleep Cloudflare removed the address of the share. The display may still turn off, and closing the lid still puts the Mac to sleep.</li>
+    </ul>
+
+    <h3 class="sub-h">Changed</h3>
+    <ul class="bullets">
+      <li><b>BRAMPP installs Adminer 6.3.4, with a look similar to phpMyAdmin.</b> It has a tree of databases and tables on the left and tabs at the top. If you have Adminer 5, press “Update to 6.3.4” on the Database tab; your logins and databases are not affected. SQL files of up to 2 GB still work, but 6.3.4 is slower with large files than before: for very large files use “Restore” on the Database tab. The look is adapted from <a href="https://github.com/oubrecht-com/Adminer-phpMyAdmin-Style">Adminer phpMyAdmin Style</a> (Apache 2.0).</li>
+      <li><b>Uninstalling a service leaves unrelated packages alone.</b> Packages that Homebrew considers unused were removed along with it. To remove them yourself, run <code>brew autoremove</code> in Terminal.</li>
+    </ul>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>The Memcached and YAML extensions could not be installed.</b> The build of Memcached did not find what it needs, and the library that YAML needs was not installed.</li>
+      <li><b>After PHP was removed and installed again, its extensions could fail to install.</b> An old record remained and caused the error “already installed”.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v211">
   <div class="wrap">
     <div class="shead">
