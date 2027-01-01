@@ -5,6 +5,31 @@
   <p class="lede">Güncellemenin değip değmeyeceğine karar verenler için yazıldı. Düzeltmeler neyin bozuk olduğunu söylüyor, "çeşitli iyileştirmeler" demiyor — bir hata size bir öğleden sonraya mal olduysa gittiğini bilmeyi hak edersiniz.</p>
 </div>
 
+<section id="v214">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 Ocak 2027</span>
+      <h2>2.14</h2>
+      <p class="lede">Veritabanı, php.ini ve profilleyici ayarları kendi pencerelerinde açılıyor. PHP için ölçülerek seçilmiş önerilen ayarlar var. Başka paketlerin kullandığı hizmetler de artık kaldırılabiliyor.</p>
+    </div>
+
+    <h3 class="sub-h">Yeni</h3>
+    <ul class="bullets">
+      <li><b>PHP için önerilen ayarlar.</b> php.ini penceresindeki “Önerilen ayarlar” düğmesi değerleri doldurur, Kaydet'e basınca uygulanır. OPcache, yani derlenmiş sayfaların tutulduğu bellek 512 MB olur: aynı PHP'yi paylaşan sekiz büyük siteyle yaptığımız denemede 128 MB dolunca sayfalar 74 ms, 512 MB'ta 1,2 ms sürdü. Bellek kullanıldıkça ayrılır. BRAMPP'ten yeni kurulan PHP bu ayarlarla açılır, kurulu PHP'lerinize siz seçmeden dokunulmaz.</li>
+      <li><b>Ayarlar ayrı pencerelerde.</b> Veritabanı sekmesinde sağ üstteki ayarlar simgesi my.cnf, postgresql.conf ya da redis.conf ayarlarını açıyor; sunucu kapalıyken de çalışıyor. PHP Ext. sekmesinde php.ini ve profilleyici için birer simge var. Değişiklik yalnızca Kaydet'e basınca uygulanıyor.</li>
+    </ul>
+
+    <h3 class="sub-h">Düzeltildi</h3>
+    <ul class="bullets">
+      <li><b>Başka bir paketin kullandığı hizmet kaldırılamıyordu.</b> Örneğin composer kuruluysa PHP 8.6 kaldırılmıyordu. Artık onay penceresi o paketleri yazıyor ve kaldırma tamamlanıyor. Terminal'deki <code>php</code> komutu kurulu başka bir PHP'ye geçiyor, composer çalışmaya devam ediyor.</li>
+      <li><b>Kaldırılan PHP'nin eklentileri diskte kalıyordu.</b> Artık o sürüm için derlenmiş eklentiler de siliniyor, öbür sürümlere dokunulmuyor.</li>
+      <li><b>MariaDB'de bir ayarı kaydetmek öncekileri silebiliyordu.</b> Artık yalnızca değiştirdiğiniz satır değişiyor.</li>
+      <li><b>Ayar pencereleri bazı değerleri yanlış gösteriyordu.</b> Dosyada yazmayan ayarda sunucunun gerçekten kullandığı değer görünüyor; PHP'nin saat dilimi bunlardan biriydi.</li>
+      <li><b>soap eklentisi PHP'nin her açılışında uyarı verebiliyordu.</b> PHP'nin içinde hazır geldiği hâlde ayrı bir eklenti sayılıyordu.</li>
+    </ul>
+  </div>
+</section>
+
 <section id="v213">
   <div class="wrap">
     <div class="shead">

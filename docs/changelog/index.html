@@ -314,7 +314,32 @@ html{scroll-behavior:auto}
   <h1>What changed, release by release</h1>
   <p class="lede">Written for people deciding whether an upgrade is worth it. Fixes say what was actually broken, not "various improvements" — if a bug cost you an afternoon, you deserve to know it is gone.</p>
 </div>
-<nav class="wrap" aria-label="Jump to a version"><p class="ver"><a href="#v213">2.13</a><a href="#v212">2.12</a><a href="#v211">2.11</a><a href="#v210">2.10</a><a href="#v209">2.09</a><a href="#v208">2.08</a><a href="#v207">2.07</a><a href="#v206">2.06</a><a href="#v205">2.05</a><a href="#v204">2.04</a><a href="#v203">2.03</a><a href="#v202">2.02</a><a href="#v201">2.01</a><a href="#v20">2.0</a><a href="#v19">1.9</a><a href="#v18">1.8</a><a href="#v17">1.7</a><a href="#v16">1.6</a><a href="#v15">1.5</a><a href="#v14">1.4</a><a href="#v13">1.3</a><a href="#v12">1.2</a></p></nav>
+<nav class="wrap" aria-label="Jump to a version"><p class="ver"><a href="#v214">2.14</a><a href="#v213">2.13</a><a href="#v212">2.12</a><a href="#v211">2.11</a><a href="#v210">2.10</a><a href="#v209">2.09</a><a href="#v208">2.08</a><a href="#v207">2.07</a><a href="#v206">2.06</a><a href="#v205">2.05</a><a href="#v204">2.04</a><a href="#v203">2.03</a><a href="#v202">2.02</a><a href="#v201">2.01</a><a href="#v20">2.0</a><a href="#v19">1.9</a><a href="#v18">1.8</a><a href="#v17">1.7</a><a href="#v16">1.6</a><a href="#v15">1.5</a><a href="#v14">1.4</a><a href="#v13">1.3</a><a href="#v12">1.2</a></p></nav>
+
+<section id="v214">
+  <div class="wrap">
+    <div class="shead">
+      <span class="eyebrow">1 January 2027</span>
+      <h2>2.14</h2>
+      <p class="lede">Database, php.ini and profiler settings now open in their own windows. There are recommended PHP settings, chosen by measurement. Services that other packages use can now be uninstalled too.</p>
+    </div>
+
+    <h3 class="sub-h">New</h3>
+    <ul class="bullets">
+      <li><b>Recommended settings for PHP.</b> “Recommended settings” in the php.ini window fills in the values, and Save applies them. OPcache, the memory that holds compiled pages, becomes 512 MB: in our test with eight large sites on one PHP version, pages took 74 ms once 128 MB was full and 1.2 ms with 512 MB. The memory is taken only as it is used. PHP versions you install from BRAMPP start with these settings; the ones you already have are not changed unless you choose to.</li>
+      <li><b>Settings have their own windows.</b> The gear at the top right of the Database tab opens the settings of my.cnf, postgresql.conf or redis.conf, also while the server is stopped. The PHP Ext. tab has one icon for php.ini and one for the profiler. Changes apply only when you press Save.</li>
+    </ul>
+
+    <h3 class="sub-h">Fixed</h3>
+    <ul class="bullets">
+      <li><b>A service that another package uses could not be uninstalled.</b> With composer installed, for example, PHP 8.6 could not be removed. The confirmation now names those packages and the removal completes. The <code>php</code> command in Terminal switches to another installed PHP, so composer keeps working.</li>
+      <li><b>Extensions of an uninstalled PHP stayed on the disk.</b> The extensions built for that version are now removed too; other versions are not touched.</li>
+      <li><b>Saving one MariaDB setting could drop the ones saved before it.</b> Now only the line you edited changes.</li>
+      <li><b>The settings windows showed some wrong values.</b> A setting that is not in the file now shows the value the server really uses; the time zone of PHP was one of them.</li>
+      <li><b>The soap extension could cause a warning at every start of PHP.</b> It comes with PHP but was treated as a separate extension.</li>
+    </ul>
+  </div>
+</section>
 
 <section id="v213">
   <div class="wrap">
