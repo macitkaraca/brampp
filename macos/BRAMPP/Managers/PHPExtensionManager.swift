@@ -227,72 +227,38 @@ class PHPExtensionManager: BaseManager {
     
     // MARK: - Install
 
-    /// Kurulumu SÜREN uzantılar. İkinci tıklama ikinci bir `pecl` derlemesi ve ikinci
-    /// bir Terminal penceresi açıyordu; ikisi aynı dosyalara yazınca sonuç belirsiz.
-    @Published private(set) var installingExtensions: Set<String> = []
+    /// Kurulumların göründüğü pencere. Tekildir: bir kurulum sürerken ikincisi başlamaz, iki `pecl` aynı dosyalara yazmaz.
+    weak var window: ServiceManager?
 
     func installExtension(_ ext: PHPExtension) {
-        guard requireBrew(forKey: "log.op.extInstall") else { return }
-        // AYNI uzantıya ikinci kurulum başlatılmaz: iki `pecl` derlemesi aynı dosyalara
-        // yazar ve hangisinin kazandığı belirsizdir. Kilit, imagick dalından ÖNCE
-        // konur — o yol da Terminal penceresi açıyor.
-        guard !installingExtensions.contains(ext.name) else {
-            log(key: "log.php.installBusy", args: [ext.name], type: .warning); return
-        }
-        installingExtensions.insert(ext.name)
-
-        // imagick için özel kurulum süreci
-        if ext.name == "imagick" {
-            // Terminal penceresinde sürüyor: bittiğini buradan göremeyiz, o yüzden
-            // kilit hemen çözülür. Yine de değer var — arka arkaya iki tıklamada
-            // ikinci pencere açılmaz.
-            installImagick()
-            installingExtensions.remove(ext.name)
-            return
-        }
-
-        guard let i = extensions.firstIndex(where: { $0.id == ext.id }) else {
-            installingExtensions.remove(ext.name); return
-        }
-
-        extensions[i].isInstalled = false; isLoading = true
-        log(key: "log.php.installing", args: [ext.name], type: .command)
-
-        // Sürüm Task'tan ÖNCE sabitlenir. `pecl install` dakikalar sürebilir; bu sırada
-        // @MainActor serbest olduğundan kullanıcı sürüm seçicisini değiştirebilir. Sürüm
-        // askıdan SONRA okunursa uzantı YANLIŞ PHP sürümüne kurulurdu.
-        let version = selectedPHPVersion.rawValue
-        let extID   = ext.id
-
+        guard requireBrew(forKey: "log.op.extInstall"), let window else { return }
+        // Sürüm Task'tan ÖNCE sabitlenir. Derleme dakikalar sürebilir; bu sırada sürüm seçici değişirse uzantı yanlış PHP'ye kurulurdu.
+        let version = selectedPHPVersion.rawValue, service = selectedPHPVersion.brewService
+        let script = ext.name == "imagick" ? imagickScript(version) : ext.installScript(php: version, brewPrefix: Shell.brewPrefix)
         Task {
-            if let dep = ext.dependency {
-                log(key: "log.php.depInstalling", args: [dep], type: .info)
-                let dr = await Shell.brewBashAsync("brew install \(dep)")
-                if !dr.isSuccess { log(key: "log.php.depFailed", args: [dr.error], type: .error) }
-            }
-
-            let r = await Shell.runAsync(PathConfig.peclBin(version: version), arguments: ["install", ext.name])
-            if r.isSuccess {
-                log(key: "log.php.installed", args: [ext.name, version], type: .success)
-                // pecl, uzantıyı ANA php.ini'ye de ekler; conf.d/ext-*.ini ile birlikte
-                // çift yükleme uyarısı verir ve "devre dışı bırak" işlemi etkisiz kalır.
-                stripFromMainPHPIni(extension: ext.name, version: version)
-
-                // Kurulum sırasında sürüm değiştiyse otomatik etkinleştirme YAPILMAZ:
-                // enableExtension GÜNCEL seçili sürümün conf.d'sine yazacağından uzantı
-                // yanlış sürüme tanımlanırdı. Dizi de değişmiş olabilir → id ile bul.
-                if selectedPHPVersion.rawValue == version,
-                   let j = extensions.firstIndex(where: { $0.id == extID }) {
-                    extensions[j].isInstalled = true
-                    enableExtension(extensions[j])
+            await window.runInInstallWindow(title: "\(ext.name) · PHP \(version)") {
+                log(key: "log.php.installing", args: [ext.name], type: .command)
+                let r = await window.streamInstallLog(script)
+                guard r.isSuccess else {
+                    let reason = Self.peclReason(r)
+                    window.note("\n❌ " + L10n.renderLog(key: "log.php.installFailed", args: [ext.name, reason]))
+                    log(key: "log.php.installFailed", args: [ext.name, reason], type: .error)
+                    return false
                 }
-            } else {
-                log(key: "log.php.installFailed", args: [ext.name, Self.peclReason(r)], type: .error)
+                // pecl uzantıyı ANA php.ini'ye de ekler; conf.d/ext-*.ini ile birlikte çift yükleme uyarısı verir ve
+                // "devre dışı bırak" işlemi etkisiz kalır.
+                stripFromMainPHPIni(extension: ext.name, version: version)
+                let file = "\(PathConfig.phpConfD(version: version))/ext-\(ext.name).ini"
+                if !FileHelper.exists(file) {
+                    FileHelper.remove(file + ".disabled")
+                    FileHelper.write(generateConfig(for: ext), to: file)
+                }
+                restartBrewService(service, displayName: "PHP-FPM")
+                window.note("\n✅ " + L10n.renderLog(key: "log.php.installed", args: [ext.name, version]))
+                log(key: "log.php.installed", args: [ext.name, version], type: .success)
+                return true
             }
-            // Kilit BAŞARIDA DA BAŞARISIZLIKTA DA çözülür: yalnızca başarıda çözülseydi
-            // bir kez patlayan uzantı, uygulama kapanana dek yeniden denenemezdi.
-            installingExtensions.remove(ext.name)
-            isLoading = false; loadExtensions()
+            loadExtensions()
         }
     }
 
@@ -349,26 +315,15 @@ class PHPExtensionManager: BaseManager {
     /// • Mevcut imagick.so gerçekten yüklenebiliyor mu diye test edilir; PHP/ImageMagick
     ///   yükseltmesi sonrası kırılan .so otomatik yeniden derlenir.
     /// • PECL'in kopyalaması yine de başarısız olursa derlenen .so PEAR temp dizininden kurtarılır.
-    private func installImagick() {
-        guard requireBrew(forKey: "log.op.imagickInstall") else { return }
-
-        isLoading = true
-        let version = selectedPHPVersion.rawValue
-        let brewService = selectedPHPVersion.brewService
+    private func imagickScript(_ version: String) -> String {
         let brewPrefix = Shell.brewPrefix
         let isAppleSilicon = brewPrefix == "/opt/homebrew"
         let confD = PathConfig.phpConfD(version: version)
-        let markerPath = NSTemporaryDirectory() + "hy_imagick_status_\(UUID().uuidString)"
-
-        log(key: "log.php.imagickStart", type: .command)
-        log(key: "log.php.platform",
-            args: [isAppleSilicon ? "Apple Silicon (arm64)" : "Intel (x86_64)"], type: .info)
-
-        let installScript = """
+        return """
         BREW_PREFIX="\(brewPrefix)"
         PHP_VERSION="\(version)"
         CONF_D="\(confD)"
-        MARKER="\(markerPath)"
+        export HOMEBREW_NO_ASK=1
 
         # Sürüm yükseltmelerinde sabit kalan opt symlink'i üzerinden çalış
         PHP_PREFIX="$BREW_PREFIX/opt/php@$PHP_VERSION"
@@ -513,7 +468,7 @@ class PHPExtensionManager: BaseManager {
                 IMAGICK_VER=$("$PHP_BIN" -r 'echo phpversion("imagick");' 2>/dev/null)
                 echo "  ✅ imagick $IMAGICK_VER aktif"
             else
-                echo "  ❌ imagick PHP tarafından yüklenemedi — Terminal çıktısını kontrol edin"
+                echo "  ❌ imagick PHP tarafından yüklenemedi — yukarıdaki çıktıya bakın"
                 return 1
             fi
 
@@ -523,50 +478,9 @@ class PHPExtensionManager: BaseManager {
         }
 
         main
-        STATUS=$?
-        echo "$STATUS" > "$MARKER"
-        (exit $STATUS)
         """
-
-        TerminalHelper.runInNewWindowAndWait(installScript, title: "imagick Kurulumu — PHP \(version)")
-
-        Task {
-            await waitForImagickInstall(markerPath: markerPath,
-                                        brewService: brewService,
-                                        phpVersion: version)
-        }
     }
 
-    /// Terminal'deki kurulum bitene kadar marker dosyasını bekler; sonucu loglar ve PHP-FPM'i yeniden başlatır.
-    private func waitForImagickInstall(markerPath: String, brewService: String, phpVersion: String) async {
-        log(key: "log.php.imagickWaiting", type: .info)
-
-        let deadline = Date().addingTimeInterval(20 * 60)
-        var status: String?
-        while Date() < deadline {
-            try? await Task.sleep(nanoseconds: 2_000_000_000)
-            if let s = FileHelper.readString(markerPath)?.trimmingCharacters(in: .whitespacesAndNewlines),
-               !s.isEmpty {
-                status = s
-                break
-            }
-        }
-        FileHelper.remove(markerPath)
-
-        switch status {
-        case "0":
-            log(key: "log.php.imagickDone", args: [phpVersion], type: .success)
-            restartBrewService(brewService, displayName: "PHP-FPM")
-        case .some(let code):
-            log(key: "log.php.imagickFailed", args: [code], type: .error)
-        case nil:
-            log(key: "log.php.imagickTimeout", type: .warning)
-        }
-
-        isLoading = false
-        loadExtensions()
-    }
-    
     // MARK: - php.ini
     
     func loadPHPIniSettings() {

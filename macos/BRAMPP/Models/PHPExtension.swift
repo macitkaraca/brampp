@@ -75,16 +75,22 @@ struct PHPExtension: Identifiable {
         self.configFile = isBuiltIn ? nil : "ext-\(name).ini"
     }
     
-    /// Kurulum komutu
-    var installCommand: String? {
-        if isBuiltIn { return nil }
-        return "pecl install \(name)"
-    }
-    
-    /// Bağımlılık kurulum komutu
-    var dependencyInstallCommand: String? {
-        guard let dep = dependency else { return nil }
-        return "brew install \(dep)"
+    /// Bu PHP'ye kuran betik. Eksik Homebrew paketlerini de indirir, `pecl`in sorularını varsayılanlarla geçer.
+    func installScript(php: String, brewPrefix: String) -> String {
+        let tools = ["autoconf", "pkgconf"] + (dependency.map { [$0] } ?? [])
+        // pecl bu ikisinin yerini kendisi bulamaz. Homebrew'un libmemcached'i SASL'sızdır, macOS'un zlib'i SDK'nın içindedir.
+        let options = switch name {
+        case "memcached": #"with-libmemcached-dir=\"$brew/opt/libmemcached\" with-zlib-dir=\"$(xcrun --show-sdk-path)/usr\" enable-memcached-sasl=\"no\""#
+        case "yaml": #"with-yaml=\"$brew/opt/libyaml\""#
+        default: ""
+        }
+        return """
+        brew=\(Shell.quote(brewPrefix)); export HOMEBREW_NO_ASK=1
+        for tool in \(tools.joined(separator: " ")); do
+          [ -d "$brew/opt/$tool" ] || "$brew/bin/brew" install "$tool" || exit 1
+        done
+        "$brew/opt/php@\(php)/bin/pecl" install\(options.isEmpty ? "" : " -D \"\(options)\"") \(name) </dev/null
+        """
     }
 }
 
@@ -217,7 +223,8 @@ extension PHPExtension {
         PHPExtension(
             name: "yaml",
             description: "YAML parser",
-            category: .format
+            category: .format,
+            dependency: "libyaml"
         ),
         
         // Network

@@ -15,7 +15,7 @@ import Combine
 final class TunnelManager: BaseManager {
 
     /// Alan adı → tünel. Yalnızca bellekte; diske YAZILMAZ.
-    @Published private(set) var tunnels: [String: Tunnel] = [:]
+    @Published private(set) var tunnels: [String: Tunnel] = [:] { didSet { keepAwake(activeCount > 0) } }
 
     /// Son başlatma denemesinin engellenme nedeni — arayüz bunu gösterir.
     @Published private(set) var lastBlock: ShareBlock?
@@ -40,6 +40,18 @@ final class TunnelManager: BaseManager {
     }
 
     func tunnel(for domainName: String) -> Tunnel? { tunnels[domainName] }
+
+    // MARK: - Uyku
+
+    /// Açıkken Mac boşta kaldığı için uyumaz; ekran kararabilir. Uzun uykuda Cloudflare tüneli siler, gönderilen adres bir daha
+    /// açılmaz (bkz. `watchLoss`). BRAMPP kapanınca ya da çökünce macOS kendiliğinden bırakır.
+    private(set) var awake: NSObjectProtocol?
+
+    private func keepAwake(_ isSharing: Bool) {
+        guard isSharing != (awake != nil) else { return }
+        if let awake { ProcessInfo.processInfo.endActivity(awake) }
+        awake = isSharing ? ProcessInfo.processInfo.beginActivity(options: .idleSystemSleepDisabled, reason: Localizer.shared.t("dom.share.awakeReason")) : nil
+    }
 
     // MARK: - Bu sürecin sahiplendiği PID'ler
 

@@ -40,9 +40,6 @@ extension L10n {
         "log.svc.installBusy":
             ["tr": "Bir işlem zaten sürüyor (%@) — ikincisi başlatılmadı",
              "en": "An operation is already running (%@) — a second one was not started"],
-        "log.php.installBusy":
-            ["tr": "%@ için kurulum zaten sürüyor — ikinci kurulum başlatılmadı",
-             "en": "An install is already running for %@ — a second one was not started"],
         "log.php.iniBackupFailed":
             ["tr": "❌ php.ini yedeği alınamadı (%@) — değişiklik YAPILMADI",
              "en": "❌ Could not back up php.ini (%@) — nothing was changed"],
@@ -399,6 +396,9 @@ extension L10n {
         "log.svc.adminerInstalled":
             ["tr": "Adminer kuruldu — localhost/adminer",
              "en": "Adminer installed — localhost/adminer"],
+        "log.svc.adminerUpdated":
+            ["tr": "Adminer %@ sürümüne güncellendi",
+             "en": "Adminer updated to %@"],
         "log.svc.adminerWebServerConfigFailed":
             ["tr": "Adminer dosyası hazır ama Apache/Nginx yapılandırılamadı — Ayarla düğmesini deneyin",
              "en": "The Adminer file is ready but Apache/Nginx could not be configured — try the Configure button"],

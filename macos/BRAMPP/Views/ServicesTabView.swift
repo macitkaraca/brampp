@@ -869,25 +869,7 @@ struct InstallationProgressSheet: View {
 
             Divider()
 
-            // Log çıktısı — otomatik kaydırmalı
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Text(serviceManager.installationLog.isEmpty ? " " : serviceManager.installationLog)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundColor(.primary.opacity(0.85))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(12)
-                        .id("install_log_bottom")
-                }
-                .background(Color(NSColor.textBackgroundColor))
-                // Yeni satır geldiğinde otomatik aşağı kaydır
-                .onChange(of: serviceManager.installationLog) {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo("install_log_bottom", anchor: .bottom)
-                    }
-                }
-            }
+            TerminalLogView(text: serviceManager.installationLog)
 
             // Girdi çubuğu YALNIZCA gerçek bir istem beklenirken görünür. Eskiden kurulum
             // boyunca açıktı; bu, istem algılama bozukken (brew istemi `\r` ile bittiği için

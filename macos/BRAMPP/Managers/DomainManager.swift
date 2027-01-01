@@ -1321,7 +1321,7 @@ class DomainManager: BaseManager {
     func syncLocalhostPHP() async {
         let php = PHPVersion.preferred
         guard Shell.isBrewInstalled, php.isInstalled else { return }
-        PHPSitePools.syncAdminerPlugin()
+        Adminer.sync()
         switch await withConfigWriteLock({ await PHPSitePools.applyToolLimits(php) }) {
         case .applied:             log(key: "log.dom.toolLimits", type: .success)
         case .refused(let reason): log(key: "log.dom.toolLimitsRefused", args: [php.displayName, reason], type: .warning)

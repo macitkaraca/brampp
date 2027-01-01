@@ -80,6 +80,7 @@ final class Shell {
         let existing = env["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"
         env["PATH"] = "\(brewPrefix)/bin:\(brewPrefix)/sbin:\(existing)"
         env["HOMEBREW_NO_AUTO_UPDATE"] = "1"
+        env["HOMEBREW_NO_AUTOREMOVE"]  = "1"    // bir hizmeti kaldırmak ya da güncellemek ilgisiz paketleri silmesin
         env["HOMEBREW_NO_ENV_HINTS"]   = "1"    // "Disable this behaviour by…" satırları listelere karışmasın
         // Finder'dan açılan bir uygulamanın ortamında dil YOKTUR (Terminal'de vardır). Yoksa
         // `mysql` istemcisi latin1 konuşur: ş/ğ/ı "?" okunur, yazılan metin tabloya bozuk girer.
@@ -587,8 +588,7 @@ final class Shell {
     ///   terminal zanneder ve indirme yüzdesini anında yazar. Master PTY'den `read()` döngüsüyle
     ///   veri tamponlanmadan okunur.
     ///
-    /// - Parameter onProgress: `\r` ile güncellenen ara satır (aynı satırı yeniler). Main thread.
-    /// - Parameter onLine:     Tamamlanan satır (`\n` sonrası). Main thread.
+    /// - Parameter onOutput: Ham çıktı, geldiği gibi; ekrandaki karşılığını `TerminalScreen` bulur. Main thread.
     /// - Parameter controller: Dışarıdan girdi göndermek için kanal (kurulum penceresi y/n yazar).
     /// - Parameter onPrompt: brew/pip/apt bir onay istediğinde (Do you want to proceed? [y/N])
     ///   tespit edilen istem metniyle çağrılır. Main thread. UI burada girdi alanını açar;
@@ -597,8 +597,7 @@ final class Shell {
     static func streamBashPTY(
         _ command: String,
         controller: PTYController? = nil,
-        onLine: @escaping (String) -> Void,
-        onProgress: ((String) -> Void)? = nil,
+        onOutput: @escaping (String) -> Void,
         onPrompt: ((String) -> Void)? = nil
     ) async -> Result {
         await withCheckedContinuation { continuation in
@@ -621,6 +620,10 @@ final class Shell {
                     continuation.resume(returning: Result(output: "", error: "PTY slave açılamadı", exitCode: -1))
                     return
                 }
+
+                // Boyutsuz terminale ilerleme çubuğu çizilmez (bkz. `TerminalScreen`).
+                var size = winsize(ws_row: UInt16(TerminalScreen.rows), ws_col: UInt16(TerminalScreen.columns), ws_xpixel: 0, ws_ypixel: 0)
+                _ = ioctl(slaveFD, TIOCSWINSZ, &size)
 
                 // ── Process ───────────────────────────────────────────────
                 let task = Process()
@@ -652,45 +655,26 @@ final class Shell {
                     s.withCString { ptr in _ = write(masterFD, ptr, strlen(ptr)) }
                 }
 
-                // ── Çıktı işleme ──────────────────────────────────────────
-                var allOutput = ""
-                var accumBuf  = ""   // işlenmemiş PTY verisi
-
-                func flush() {
-                    // 1. \n ile tamamlanan satırları işle
-                    var lines = accumBuf.components(separatedBy: "\n")
-                    accumBuf = lines.removeLast()
-                    for line in lines {
-                        let crParts = line.components(separatedBy: "\r")
-                            .map { $0.trimmingCharacters(in: .whitespaces) }
-                            .filter { !$0.isEmpty }
-                        guard !crParts.isEmpty else { continue }
-                        if crParts.count > 1 {
-                            for part in crParts.dropLast() {
-                                DispatchQueue.main.async { onProgress?(part) }
-                            }
-                        }
-                        let last = crParts.last!
-                        DispatchQueue.main.async { onLine(last) }
-                    }
-                    // 2. Kalan buffer içinde \r → ara progress (henüz \n yok)
-                    if accumBuf.contains("\r") {
-                        let crParts = accumBuf.components(separatedBy: "\r")
-                        accumBuf = crParts.last ?? ""
-                        for part in crParts.dropLast() {
-                            let clean = part.trimmingCharacters(in: .whitespaces)
-                            if !clean.isEmpty { DispatchQueue.main.async { onProgress?(clean) } }
-                        }
-                        // Güncel (henüz tamamlanmamış) progress parçasını da göster
-                        let current = accumBuf.trimmingCharacters(in: .whitespaces)
-                        if !current.isEmpty { DispatchQueue.main.async { onProgress?(current) } }
-                    }
-                }
-
                 // ── Master PTY okuma döngüsü ──────────────────────────────
                 // read() EIO (n <= 0) döndürdüğünde child kapanmış demek.
                 // Ham baytlar `pending`'de biriktirilir; chunk sınırında bölünen
                 // çok baytlı karakterler decodeUTF8Prefix ile korunur.
+                var allOutput = ""
+                /// Son satır sonundan beri gelen metin. Soru iki okumaya bölünebilir ve satır sonuyla bitmeyebilir.
+                var line = ""
+                func deliver(_ text: String) {
+                    allOutput += text
+                    DispatchQueue.main.async { onOutput(text) }
+                    guard let onPrompt else { return }
+                    line += text
+                    let parts = line.components(separatedBy: CharacterSet(charactersIn: "\n\r"))
+                    if let prompt = parts.last(where: { Shell.containsConfirmationPrompt($0) }) {
+                        line = ""       // aynı soru yanıtlandıktan sonra yeniden bildirilmesin
+                        DispatchQueue.main.async { onPrompt(prompt) }
+                    } else {
+                        line = parts.last ?? ""
+                    }
+                }
                 var pending = Data()
                 var buf = [UInt8](repeating: 0, count: 4096)
                 while true {
@@ -698,47 +682,10 @@ final class Shell {
                     guard n > 0 else { break }
                     pending.append(contentsOf: buf.prefix(Int(n)))
                     let text = Shell.decodeUTF8Prefix(&pending)
-                    if !text.isEmpty {
-                        allOutput += text
-                        accumBuf  += text
-                        // İstem taraması flush()'TAN ÖNCE alınmalı. brew'in onay istemi
-                        // `\n` ile değil `\r` ile biter:
-                        //   \e[34m==>\e[0m \e[1m...proceed with the installation? [y/n]\e[0m\r
-                        // flush() içindeki `\r` kırpması (progress barları için DOĞRU) sondaki
-                        // \r yüzünden accumBuf'ı BOŞ bırakıyor ve istem metni yok oluyordu →
-                        // onPrompt hiç tetiklenmiyor, otomatik 'y' gönderilmiyor, kurulum
-                        // penceresi sonsuza kadar asılı kalıyordu.
-                        let promptScan = accumBuf
-                        // Önce tamamlanan satırları onLine'a gönder (flush), SONRA istem bildir —
-                        // böylece istem satırı log'a girdikten sonra girdi çubuğu açılır.
-                        flush()
-                        // promptScan = önceki tamamlanmamış kuyruk + yeni chunk. İki read()
-                        // arasında bölünen istem de bu pencerede tam hâliyle görünür. Bir sonraki
-                        // turda kuyruk sıfırlandığı için eski istem yeniden tetiklenmez.
-                        if let onPrompt, Shell.containsConfirmationPrompt(promptScan) {
-                            let promptLine = promptScan
-                                .components(separatedBy: CharacterSet(charactersIn: "\n\r"))
-                                .last(where: { Shell.containsConfirmationPrompt($0) })?
-                                .trimmingCharacters(in: .whitespaces) ?? promptScan.trimmingCharacters(in: .whitespaces)
-                            DispatchQueue.main.async { onPrompt(promptLine) }
-                        }
-                    }
+                    if !text.isEmpty { deliver(text) }
                 }
                 // Döngü bitince kalan eksik baytları da çöz (replacement ile)
-                if !pending.isEmpty {
-                    let text = String(decoding: pending, as: UTF8.self)
-                    allOutput += text
-                    accumBuf  += text
-                    flush()
-                }
-
-                // Kalan tampon — son satırı bitir
-                if !accumBuf.isEmpty {
-                    let crParts = accumBuf.components(separatedBy: "\r")
-                        .map { $0.trimmingCharacters(in: .whitespaces) }
-                        .filter { !$0.isEmpty }
-                    if let last = crParts.last { DispatchQueue.main.async { onLine(last) } }
-                }
+                if !pending.isEmpty { deliver(String(decoding: pending, as: UTF8.self)) }
 
                 // Önce controller'ı kopar (writer=nil, kilit altında) — böylece detach anında
                 // send() geçersiz/kapanmış fd'ye yazamaz — SONRA fd'yi kapat.
@@ -923,14 +870,6 @@ final class Shell {
                 ))
             }
         }
-    }
-
-    // MARK: - ANSI
-
-    /// Terminal ANSI kaçış kodlarını temizler (brew install çıktısında bulunur)
-    static func stripANSI(_ text: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"\x1B\[[0-9;]*[A-Za-z]|\x1B\(B|\r"#) else { return text }
-        return regex.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text), withTemplate: "")
     }
 
     // MARK: - Port Utility

@@ -613,6 +613,7 @@ class AppState: ObservableObject {
             guard let domainManager else { return await work() }
             await domainManager.whileRestarting(work)
         }
+        phpExtensionManager.window = serviceManager
         phpExtensionManager.onIniChange = { [weak domainManager] in await domainManager?.prunePHPPools() }
         domainManager.restartApache = { [weak serviceManager] in
             guard let serviceManager, let apache = serviceManager.services.first(where: { $0.id == "httpd" }) else { return false }

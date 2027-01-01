@@ -122,12 +122,6 @@ extension L10n {
         "log.php.installing":
             ["tr": "%@ kuruluyor...",
              "en": "Installing %@…"],
-        "log.php.depInstalling":
-            ["tr": "Bağımlılık kuruluyor: %@",
-             "en": "Installing dependency: %@"],
-        "log.php.depFailed":
-            ["tr": "Bağımlılık hatası: %@",
-             "en": "Dependency error: %@"],
         // %@1 = eklenti adı, %@2 = PHP sürümü
         "log.php.installed":
             ["tr": "%@ kuruldu (PHP %@)",
@@ -141,24 +135,6 @@ extension L10n {
              "en": "%@: removed the duplicate entry from the main php.ini"],
 
         // ── log.php.* — imagick özel kurulumu ────────────────────────────────
-        "log.php.imagickStart":
-            ["tr": "imagick kurulum süreci başlatılıyor...",
-             "en": "Starting the imagick installation process…"],
-        "log.php.platform":
-            ["tr": "Platform: %@",
-             "en": "Platform: %@"],
-        "log.php.imagickWaiting":
-            ["tr": "Kurulum Terminal penceresinde sürüyor — tamamlanması bekleniyor...",
-             "en": "Installation is running in the Terminal window — waiting for it to finish…"],
-        "log.php.imagickDone":
-            ["tr": "imagick kurulumu tamamlandı (PHP %@)",
-             "en": "imagick installation finished (PHP %@)"],
-        "log.php.imagickFailed":
-            ["tr": "imagick kurulumu başarısız (kod %@) — Terminal çıktısını kontrol edin",
-             "en": "imagick installation failed (code %@) — check the Terminal output"],
-        "log.php.imagickTimeout":
-            ["tr": "imagick kurulumu 20 dakika içinde tamamlanmadı — Terminal penceresini kontrol edin",
-             "en": "imagick installation did not finish within 20 minutes — check the Terminal window"],
 
         // ── log.php.* — php.ini ve PHP-FPM ───────────────────────────────────
         "log.php.iniNotFound":

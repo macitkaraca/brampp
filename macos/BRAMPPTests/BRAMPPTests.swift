@@ -374,7 +374,7 @@ final class BRAMPPTests: XCTestCase {
         let php = PHPVersion.allCases.map { PathConfig.phpBin(version: $0.rawValue) }.first(where: FileHelper.exists)
         guard let php else { throw XCTSkip("PHP kurulu değil") }
         let file = NSTemporaryDirectory() + "brampp-adminer-\(UUID().uuidString).php"
-        XCTAssertTrue(FileHelper.write(PHPSitePools.adminerPlugin, to: file)); defer { FileHelper.remove(file) }
+        XCTAssertTrue(FileHelper.write(try XCTUnwrap(Adminer.resource("brampp.php")), to: file)); defer { FileHelper.remove(file) }
         func login(_ server: String, _ password: String = "", driver: String = "server", site: String? = "same-origin", host: String = "localhost",
                    method: String = "POST", query: String = "") -> String {
             let code = """
@@ -405,6 +405,30 @@ final class BRAMPPTests: XCTestCase {
         }
         XCTAssertEqual(login("127.0.0.1", site: "none", method: "GET", query: "username=root"), "true", "yer iminden açılan sayfa")
         for host in ["projem.test", "localhost.ornek.test", ""] { XCTAssertEqual(login("127.0.0.1", host: host), "NULL", host) }
+    }
+
+    /// Eklentiler ve görünüm uygulamanın içinde olmalı; hepsi geçerli PHP.
+    func testAdminer_FilesAreBundled() throws {
+        for name in Adminer.plugins.map({ "\($0).php" }) + ["adminer.css", "adminer-theme-LICENSE.txt"] { XCTAssertFalse((Adminer.resource(name) ?? "").isEmpty, name) }
+        let text = (Adminer.plugins.map { "\($0).php" } + ["adminer.css"]).compactMap(Adminer.resource).joined()
+        XCTAssertFalse(text.contains("Vítejte") || text.contains("Přihlášení"), "temanın Çekçe giriş yazıları")
+    }
+
+    /// Özeti tutmayan indirme kurulu Adminer'in yerine geçmez, arkada dosya da bırakmaz.
+    func testAdminerInstall_KeepsTheOldFileWhenTheDownloadIsWrong() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("brampp adm \(UUID().uuidString.prefix(6))").path
+        XCTAssertTrue(FileHelper.createDirectory(folder)); defer { FileHelper.remove(folder) }
+        let source = "\(folder)/kaynak.php", target = "\(folder)/index.php"
+        func install(checksum: String) async -> Shell.Result {
+            await Shell.bashAsync(Adminer.installScript.replacingOccurrences(of: PathConfig.adminerFile, with: target)
+                .replacingOccurrences(of: Adminer.address, with: URL(fileURLWithPath: source).absoluteString).replacingOccurrences(of: Adminer.checksum, with: checksum))
+        }
+        XCTAssertTrue(FileHelper.write("yeni", to: source) && FileHelper.write("eski", to: target))
+        let bad = await install(checksum: Adminer.checksum)
+        XCTAssertFalse(bad.isSuccess); XCTAssertEqual(FileHelper.readString(target), "eski")
+        let good = await install(checksum: Shell.run("/usr/bin/shasum", arguments: ["-a", "256", source]).output.components(separatedBy: " ")[0])
+        XCTAssertTrue(good.isSuccess, good.error); XCTAssertEqual(FileHelper.readString(target), "yeni")
+        XCTAssertFalse(FileHelper.exists(target + ".new"))
     }
 
     /// `php@8.6`, `php` formülünün takma adıdır: ayarı kendi klasöründe durur, kaldırılırken `php` paketi kaldırılır.
@@ -3175,8 +3199,7 @@ final class BRAMPPTests: XCTestCase {
         let script = #"printf '\033[34m==>\033[0m \033[1mFetching dotnet@9\033[0m\n'; "#
                    + #"printf '\033[34m==>\033[0m \033[1mDo you want to proceed with the installation? [y/n]\033[0m\r'; sleep 1"#
 
-        _ = await Shell.streamBashPTY(script, onLine: { _ in }, onProgress: nil,
-                                      onPrompt: { box.set($0) })
+        _ = await Shell.streamBashPTY(script, onOutput: { _ in }, onPrompt: { box.set($0) })
 
         XCTAssertNotNil(box.value, "brew istemi tespit edilmedi — otomatik onay hiç çalışmaz")
         XCTAssertTrue(Shell.containsConfirmationPrompt(box.value ?? ""),
@@ -3190,6 +3213,117 @@ final class BRAMPPTests: XCTestCase {
         // Yanlış pozitif olmamalı
         XCTAssertFalse(Shell.containsConfirmationPrompt("==> Downloading https://ghcr.io/v2/homebrew/core"))
         XCTAssertFalse(Shell.containsConfirmationPrompt("Already downloaded: /Users/x/Library/Caches"))
+    }
+
+    /// Kaldırılan hizmetin dışındaki paketlere dokunulmaz; Homebrew bunu `uninstall` ve `cleanup`ta kendiliğinden de yapar.
+    func testUninstall_LeavesUnrelatedPackages() async {
+        for service in Service.defaultServices {
+            let script = ServiceManager.uninstallScript(serviceID: service.id, serviceName: service.name, brewName: service.id, brewPrefix: "/brewtest", port: service.port)
+            XCTAssertFalse(script.contains("autoremove"), service.id)
+        }
+        let window = await Shell.streamBashPTY("echo $HOMEBREW_NO_AUTOREMOVE", onOutput: { _ in }), plain = await Shell.bashAsync("echo $HOMEBREW_NO_AUTOREMOVE")
+        XCTAssertEqual([window.output, plain.output], ["1", "1"])
+    }
+
+    // MARK: - Kurulum penceresinin terminali
+
+    private func screen(_ parts: String...) -> String {
+        var s = TerminalScreen()
+        parts.forEach { s.write($0) }
+        return s.text
+    }
+
+    /// Homebrew iki paketi aynı anda böyle çizer (ölçülen çıktı): satırlar yerinde yenilenmeli, çoğalmamalı.
+    func testTerminalScreen_RedrawsParallelDownloadsInPlace() {
+        func frame(_ a: String, _ b: String) -> String {
+            "\u{1B}[?2026h\r\u{1B}[34m⠋\u{1B}[0m \(a)\u{1B}[K\r\n\r\u{1B}[34m⠋\u{1B}[0m \(b)\u{1B}[K\u{1B}[1F\u{1B}[?2026l"
+        }
+        let done = "\u{1B}[?2026h\r\u{1B}[32m✔︎\u{1B}[0m icu4c\u{1B}[K\r\n\u{1B}[K\r\u{1B}[34m⠙\u{1B}[0m postgresql\u{1B}[K\u{1B}[0G\u{1B}[?2026l"
+        XCTAssertEqual(screen("==> Fetching\r\n", frame("icu4c ##", "postgresql #"), frame("icu4c ####", "postgresql ##"), done),
+                       "==> Fetching\n✔︎ icu4c\n⠙ postgresql")
+    }
+
+    func testTerminalScreen_Basics() {
+        XCTAssertEqual(screen("uzun satır\rkısa"), "kısa satır", "satır başına dönmek silmez, üstüne yazar")
+        XCTAssertEqual(screen("uzun satır\rkısa\u{1B}[K"), "kısa")
+        XCTAssertEqual(screen("a\n  girinti\n\nb\n"), "a\n  girinti\n\nb\n", "girinti ve boş satır korunur")
+        XCTAssertEqual(screen("x\u{1B}[3", "2mye", "şil\u{1B}[0", "m"), "xyeşil", "iki okumaya bölünen renk kodu görünmez")
+        XCTAssertEqual(screen("\u{1B}]0;başlık\u{07}a\u{1B}]8;;http://x\u{1B}\\b"), "ab")
+        XCTAssertEqual(screen("\u{2714}", "\u{FE0E} tamam\r✘"), "✘ tamam", "iki parçalı işaret tek hücredir")
+        XCTAssertEqual(screen("a\nb\nc\u{1B}[2A\r\u{1B}[J"), "")
+        // Bozuk ve aşırı değerler çökertmemeli
+        XCTAssertEqual(screen("a\u{1B}[99999A\u{1B}[99999B\u{1B}[99999D\u{1B}[;H\u{1B}[0;0Hb"), "b")
+    }
+
+    /// Ekranın üstünden çıkan satır değişmez; metin iki parçada da eksiksizdir.
+    func testTerminalScreen_SettledLinesKeepEveryLine() {
+        var s = TerminalScreen(), settled = ""
+        for i in 1...200 { s.write("satır \(i)\r\n"); settled += s.takeSettled() }
+        XCTAssertEqual(settled + s.text, (1...200).map { "satır \($0)\n" }.joined())
+        s.write("\u{1B}[500F\u{1B}[Küst")
+        XCTAssertFalse(settled.isEmpty)
+        XCTAssertTrue(s.text.hasPrefix("üst\n"), "imleç ekranın üstüne çıkamaz")
+    }
+
+    func testDownloadProgress_AddsPercent() {
+        func percent(_ line: String) -> String { String(DownloadProgress.withPercent(line).dropFirst(line.count)).filter { !" %".contains($0) } }
+        XCTAssertEqual(percent("⠙ Bottle postgresql@18 (18.7)   ####   Downloading  12.3MB/ 21.3MB"), "58")
+        XCTAssertEqual(percent("⠙ Bottle x   Downloading 107.0KB/  1.0MB"), "11", "farklı birimler")
+        XCTAssertEqual(percent("⠙ Bottle x   Downloading  21.3MB/ 21.3MB"), "100")
+        for line in ["⠙ Bottle x   Downloading  16.4KB/-------", "✔︎ Bottle x   Downloaded   21.3MB/ 21.3MB", "==> Downloading https://ghcr.io/v2/a", ""] {
+            XCTAssertEqual(DownloadProgress.withPercent(line), line)
+        }
+    }
+
+    /// 0×0 terminale Homebrew ilerleme çubuğu çizmiyordu.
+    func testPTY_HasASize() async {
+        let r = await Shell.streamBashPTY("stty size", onOutput: { _ in })
+        XCTAssertEqual(r.output, "\(TerminalScreen.rows) \(TerminalScreen.columns)")
+    }
+
+    func testTerminalLog_AppendsAndShowsAnswer() async {
+        var text = ""
+        let log = TerminalLog(after: "başlık\n") { text = $0 }
+        let r = await log.run(#"stty -echo; printf 'Proceed? [y/n] '; read a; echo "cevap=$a"; printf 'son'"#) { _ in log.answer("y") }
+        XCTAssertTrue(r.isSuccess)
+        XCTAssertEqual(text, "başlık\nProceed? [y/n]\n> y\ncevap=y\nson\n")
+    }
+
+    /// Betik gerçek kabukta koşar; sahte pecl kendisine verilenleri yazar.
+    func testExtensionInstallScript_PassesOptions() async throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("brampp test \(UUID().uuidString.prefix(6))").path
+        defer { try? FileManager.default.removeItem(atPath: base) }
+        let fm = FileManager.default
+        for folder in ["bin", "opt/autoconf", "opt/pkgconf", "opt/php@8.5/bin"] { try fm.createDirectory(atPath: "\(base)/\(folder)", withIntermediateDirectories: true) }
+        for (file, text) in [("bin/brew", "#!/bin/bash\necho \"brew $*\"\n"), ("opt/php@8.5/bin/pecl", "#!/bin/bash\nfor a in \"$@\"; do echo \"[$a]\"; done\n")] {
+            try text.write(toFile: "\(base)/\(file)", atomically: true, encoding: .utf8)
+            try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: "\(base)/\(file)")
+        }
+        func run(_ name: String) async throws -> String {
+            let ext = try XCTUnwrap(PHPExtension.popularExtensions.first { $0.name == name })
+            return await Shell.bashAsync(ext.installScript(php: "8.5", brewPrefix: base)).output
+        }
+        let redis = try await run("redis"), memcached = try await run("memcached"), yaml = try await run("yaml")
+        XCTAssertEqual(redis, "[install]\n[redis]")
+        XCTAssertTrue(memcached.hasPrefix("brew install libmemcached\n[install]\n[-D]\n[with-libmemcached-dir=\"\(base)/opt/libmemcached\" with-zlib-dir=\"/"), memcached)
+        XCTAssertTrue(memcached.hasSuffix("/usr\" enable-memcached-sasl=\"no\"]\n[memcached]"), memcached)
+        XCTAssertEqual(yaml, "brew install libyaml\n[install]\n[-D]\n[with-yaml=\"\(base)/opt/libyaml\"]\n[yaml]")
+    }
+
+    /// Mac yalnızca yayında paylaşım varken uyanık tutulur.
+    func testTunnel_KeepsMacAwakeOnlyWhileLive() {
+        let manager = TunnelManager(consoleStore: ConsoleStore())
+        func tunnel(_ state: Tunnel.State) -> [String: Tunnel] {
+            ["magaza.test": Tunnel(domainName: "magaza.test", origin: "https://127.0.0.1", publicURL: "https://a.trycloudflare.com", pid: 1, startedAt: Date(), state: state)]
+        }
+        XCTAssertNil(manager.awake)
+        manager.setTunnelsForTesting(tunnel(.starting)); XCTAssertNil(manager.awake)
+        manager.setTunnelsForTesting(tunnel(.active)); XCTAssertNotNil(manager.awake)
+        let first = manager.awake
+        manager.setTunnelsForTesting(tunnel(.active)); XCTAssertTrue(manager.awake === first, "her değişiklikte yenisi alınmaz")
+        manager.setTunnelsForTesting(tunnel(.failed("x"))); XCTAssertNil(manager.awake)
+        manager.setTunnelsForTesting(tunnel(.active))
+        manager.setTunnelsForTesting([:]); XCTAssertNil(manager.awake)
     }
 
     // MARK: - Servis bağımlılık sırası

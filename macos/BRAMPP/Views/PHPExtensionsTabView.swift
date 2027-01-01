@@ -6,6 +6,7 @@ struct PHPExtensionsTabView: View {
     @EnvironmentObject var loc: Localizer
     
     @EnvironmentObject var phpExtensionManager: PHPExtensionManager
+    @EnvironmentObject var serviceManager: ServiceManager
     @State private var showIniSettings: Bool = false
     @State private var draftIniSettings: [PHPIniSetting] = []
     
@@ -58,6 +59,7 @@ struct PHPExtensionsTabView: View {
         .onReceive(phpExtensionManager.$phpIniSettings) { settings in
             draftIniSettings = settings
         }
+        .showsInstallation(of: serviceManager)
     }
     
     // MARK: - Toolbar
@@ -379,5 +381,6 @@ struct PHPIniSettingRow: View {
 #Preview {
     PHPExtensionsTabView()
         .environmentObject(PHPExtensionManager(consoleStore: ConsoleStore()))
+        .environmentObject(ServiceManager(consoleStore: ConsoleStore()))
         .environmentObject(Localizer.shared)
 }

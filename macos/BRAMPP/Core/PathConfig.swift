@@ -240,8 +240,6 @@ struct PathConfig {
     /// brew'un standart web köküne kurulur (boşluksuz yol — Apache/Nginx config'leri sade kalır)
     static let adminerDir: String   = "\(brewBase)/var/www/adminer"
     static let adminerFile: String  = "\(adminerDir)/index.php"
-    /// Adminer bu klasördeki eklentileri kendisi yükler.
-    static let adminerPlugin: String = "\(adminerDir)/adminer-plugins/brampp.php"
     static let adminerConf: String  = Brew.adminerConf(brewBase)     // Apache include
     static var isAdminerInstalled: Bool { FileHelper.exists(adminerFile) }
 

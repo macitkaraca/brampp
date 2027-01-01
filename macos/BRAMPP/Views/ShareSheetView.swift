@@ -10,12 +10,12 @@ import AppKit
 struct ShareSheetView: View {
     @EnvironmentObject var loc: Localizer
     @EnvironmentObject var tunnelManager: TunnelManager
+    @EnvironmentObject var serviceManager: ServiceManager
     @Environment(\.dismiss) private var dismiss
 
     let domain: Domain
 
     @State private var isWorking = false
-    @State private var isInstalling = false
     /// Önkoşul denetimi: sayfa açılır açılmaz koşar, düğme buna göre kilitlenir.
     @State private var block: TunnelManager.ShareBlock?
     @State private var isChecking = true
@@ -83,6 +83,7 @@ struct ShareSheetView: View {
         .interactiveDismissDisabled(isStarting)     // Esc ve ⌘. pencereyi kapatmasın, İptal'e gitsin: site arkada açılırdı
         .task { await recheck() }       // sayfa başına bir kez: onay ekranında dursaydı her dönüşte engelin nedenini silerdi
         .closesWhenShareEnds(tunnel, dismiss)
+        .showsInstallation(of: serviceManager)
     }
 
     // MARK: - Durumlar
@@ -195,14 +196,10 @@ struct ShareSheetView: View {
             HStack {
                 Button(loc.t("common.cancel")) { dismiss() }
                 Spacer()
-                Button(loc.t(isInstalling ? "common.installing" : "dom.share.install")) {
-                    Task {
-                        isInstalling = true
-                        _ = await Shell.bashAsync("\(PathConfig.brew) install cloudflared")
-                        isInstalling = false
-                    }
+                Button(loc.t(serviceManager.isInstalling ? "common.installing" : "dom.share.install")) {
+                    Task { await serviceManager.installPackage(title: "cloudflared", command: "\(PathConfig.brew) install cloudflared") }
                 }
-                .disabled(isInstalling)
+                .disabled(serviceManager.isInstalling)
             }
         }
     }
@@ -370,6 +367,7 @@ struct LiveShareView: View {
             }
 
             ending
+            Text(loc.t("dom.share.awake")).font(.caption).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             buttons
         }

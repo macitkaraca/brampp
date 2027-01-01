@@ -94,9 +94,8 @@ class MkcertManager: ObservableObject {
 
         logger?("mkcert kuruluyor...", .command)
 
-        let r = await Shell.streamBash("brew install mkcert nss") { [weak self] line in
-            self?.installLog += ServiceManager.stripANSI(line) + "\n"
-        }
+        // Bu pencerede soruya yanıt verilecek yer yok: Homebrew sormadan kursun.
+        let r = await TerminalLog(after: installLog) { [weak self] in self?.installLog = $0 }.run("HOMEBREW_NO_ASK=1 brew install mkcert nss")
 
         await checkStatus()
 

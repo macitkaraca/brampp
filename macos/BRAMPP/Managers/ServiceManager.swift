@@ -141,8 +141,8 @@ class ServiceManager: BaseManager {
     @Published var currentPrompt: String = ""
     /// Otomatik "y" gönderilene kadar kalan saniye (0 = otomatik onay kapalı)
     @Published var autoConfirmCountdown: Int = 0
-    /// Çalışan kuruluma girdi göndermek için PTY kanalı
-    private var ptyController: Shell.PTYController?
+    /// Süren komutun terminali
+    private var terminal: TerminalLog?
     /// Zaman aşımı geri sayım görevi
     private var autoConfirmTask: Task<Void, Never>?
 
@@ -156,8 +156,6 @@ class ServiceManager: BaseManager {
     private var workspaceObservers: [NSObjectProtocol] = []
     /// Önceki durum — çöküş tespiti için
     private var previousStatuses: [String: ServiceStatus] = [:]
-    /// \r-tabanlı progress satırının log'daki güncel içeriği — streamInstallLog tarafından yönetilir
-    private var _installProgressLine: String = ""
     /// Tam durum kontrolü yapılıp yapılmadığını belirtir.
     /// MenuBar bu flag'i kontrol ederek "yükleniyor" durumunu gösterir.
     private(set) var hasRunFullCheck: Bool = false
@@ -1053,7 +1051,7 @@ class ServiceManager: BaseManager {
     func installService(_ service: Service) {
         guard requireBrew(forKey: "log.op.serviceInstall", [service.name]) else { return }
         if let problem = installObstacle(service) { refuse("log.svc.installFailed", service, problem); return }
-        // Kurulum durumu (isInstalling / installationLog / ptyController) TEKİLDİR.
+        // Kurulum durumu (isInstalling / installationLog / terminal) TEKİLDİR.
         // İkinci bir akış aynı alanları ezer ve ilkini istemine yanıtsız bırakır.
         guard !isInstalling else {
             log(key: "log.svc.installBusy", args: [installationTitle], type: .warning); return
@@ -1129,7 +1127,7 @@ class ServiceManager: BaseManager {
     /// phpMyAdmin'i ServicesTab'daki İlerleme Penceresi'nde kurar; config sağ konsolda gösterilir.
     func installPhpMyAdmin() {
         guard requireBrew(forKey: "log.op.phpmyadminInstall") else { return }
-        // Kurulum durumu (isInstalling / installationLog / ptyController) TEKİLDİR.
+        // Kurulum durumu (isInstalling / installationLog / terminal) TEKİLDİR.
         // İkinci bir akış aynı alanları ezer ve ilkini istemine yanıtsız bırakır.
         guard !isInstalling else {
             log(key: "log.svc.installBusy", args: [installationTitle], type: .warning); return
@@ -1261,10 +1259,10 @@ class ServiceManager: BaseManager {
 
     // MARK: - Adminer (tek dosyalı web DB yöneticisi)
 
-    /// Adminer'i indirir (tek PHP dosyası, ~500 KB) ve HEM Apache HEM Nginx için
+    /// Adminer'i indirir ya da günceller (tek PHP dosyası); ilk kurulumda HEM Apache HEM Nginx için
     /// yapılandırır. MySQL/MariaDB + PostgreSQL'i aynı arayüzden yönetir.
     func installAdminer() {
-        // Kurulum durumu (isInstalling / installationLog / ptyController) TEKİLDİR.
+        // Kurulum durumu (isInstalling / installationLog / terminal) TEKİLDİR.
         // İkinci bir akış aynı alanları ezer ve ilkini istemine yanıtsız bırakır.
         guard !isInstalling else {
             log(key: "log.svc.installBusy", args: [installationTitle], type: .warning); return
@@ -1275,23 +1273,16 @@ class ServiceManager: BaseManager {
             return
         }
         isInstalling      = true
-        installationTitle = "Adminer Kuruluyor"
-        installationLog   = "🚀 Adminer indiriliyor (tek dosya, ~500 KB)...\n\n"
+        let isUpdate = PathConfig.isAdminerInstalled
+        installationTitle = "Adminer \(Adminer.version)"
+        installationLog   = "🚀 Adminer \(Adminer.version) indiriliyor...\n\n"
         log(key: "log.svc.adminerInstalling", type: .command)
 
         Task {
             FileHelper.createDirectory(PathConfig.adminerDir)
-            // adminer.org/latest.php → her zaman güncel tam sürüme (tüm sürücüler +
-            // Türkçe dahil tüm diller) yönlenir. -f: HTTP hatasında dosya yazma.
-            let r = await streamInstallLog(
-                "curl -fSL -o \(Shell.quote(PathConfig.adminerFile)) https://www.adminer.org/latest.php 2>&1 && " +
-                "echo '✅ İndirildi:' $(ls -lh \(Shell.quote(PathConfig.adminerFile)) | awk '{print $5}')"
-            )
-            // curl -f başarısızsa yarım/boş dosya bırakmış olabilir → SİL, aksi halde
-            // isAdminerInstalled yanlışlıkla true olur ve bozuk kurulum "kurulu" görünür.
-            guard r.isSuccess, FileHelper.exists(PathConfig.adminerFile) else {
-                FileHelper.remove(PathConfig.adminerFile)
-                lastRunSucceeded = false  // İndirme başarısız — yarım dosya silindi.
+            let r = await streamInstallLog(Adminer.installScript)
+            guard r.isSuccess else {
+                lastRunSucceeded = false
                 isInstalling = false
                 installationLog += "\n❌ İndirme başarısız — internet bağlantınızı kontrol edin.\n"
                 log(key: "log.svc.adminerDownloadFailed", type: .error)
@@ -1299,7 +1290,14 @@ class ServiceManager: BaseManager {
                 return
             }
 
-            PHPSitePools.syncAdminerPlugin()
+            Adminer.sync()
+            // Güncellemede sunucu ayarları zaten yerindedir.
+            if isUpdate {
+                lastRunSucceeded = true
+                isInstalling = false
+                log(key: "log.svc.adminerUpdated", args: [Adminer.version], type: .success)
+                return
+            }
             installationLog += "\n🔧 Web sunucuları yapılandırılıyor...\n"
             let apacheOK = await configureAdminerForApache()
             let nginxOK  = PathConfig.isNginxInstalled ? await configureAdminerForNginx() : true
@@ -1567,65 +1565,14 @@ class ServiceManager: BaseManager {
 
     // MARK: - Install Log Streaming
 
-    /// PTY komutunu çalıştırır; çıktıyı `installationLog`'a gerçek zamanlı yazar.
-    ///
-    /// **Progress satırı desteği:** brew/curl `\r` (carriage return) ile aynı satırı
-    /// sürekli günceller (indirme yüzdesi, `########` barı).
-    /// `onProgress` callback'i bu ara güncellemeleri alır ve son log satırını yerine
-    /// değiştirerek "canlı progress" efekti sağlar.
-    /// `onLine` callback'i ise progress dizisinin son halini (100%) ve diğer tüm
-    /// normal satırları alarak bunları kalıcı log satırı olarak ekler.
-    ///
-    /// - Parameter command: Çalıştırılacak kabuk komutu (zaten PTY-sarmalı olmalı)
-    /// - Returns: `Shell.Result`
+    /// Komutu sahte terminalde çalıştırır; indirme yüzdeleri dahil çıktısı `installationLog`da anında görünür.
     @discardableResult
     func streamInstallLog(_ command: String) async -> Shell.Result {
-        _installProgressLine = ""
-        let controller = Shell.PTYController()
-        ptyController = controller
-
-        let r = await Shell.streamBashPTY(command, controller: controller) { [weak self] line in
-            guard let self else { return }
-            let clean = ServiceManager.stripANSI(line)
-            if !self._installProgressLine.isEmpty {
-                // Progress satırının SON hali geldi — log'daki geçici progress'i değiştir
-                self.installationLog = String(
-                    self.installationLog.dropLast(self._installProgressLine.count)
-                ) + clean + "\n"
-                self._installProgressLine = ""
-            } else if !clean.isEmpty {
-                self.installationLog += clean + "\n"
-            }
-            // Not: İstem durumu artık burada temizlenmiyor. sendInstallInput() ve otomatik
-            // onay görevi zaten clearAwaitingInput() çağırır. Buradaki temizleme, istemi açan
-            // aynı PTY parçasında gelen ÖNCEKİ satır tarafından yanlış tetiklenip kurulumu
-            // asıyordu (istem çubuğu anında kapanıyor, 'y' hiç gönderilmiyordu).
-        } onProgress: { [weak self] progress in
-            guard let self else { return }
-            // \r ile güncellenen ara progress parçası
-            let clean = ServiceManager.stripANSI(progress)
-            guard !clean.isEmpty else { return }
-            if self._installProgressLine.isEmpty {
-                // İlk progress chunk'ı — log'a ekle (henüz \n yok → satır "açık")
-                self.installationLog += clean
-            } else {
-                // Log'un sonundaki eski progress metnini yenisiyle değiştir
-                self.installationLog = String(
-                    self.installationLog.dropLast(self._installProgressLine.count)
-                ) + clean
-            }
-            self._installProgressLine = clean
-        } onPrompt: { [weak self] prompt in
-            self?.handleInstallPrompt(prompt)
-        }
-
-        // Komut bitişinde açık kalan progress satırını kapat + istem durumunu temizle
-        if !_installProgressLine.isEmpty {
-            installationLog += "\n"
-            _installProgressLine = ""
-        }
+        let terminal = TerminalLog(after: installationLog) { [weak self] in self?.installationLog = $0 }
+        self.terminal = terminal
+        let r = await terminal.run(command) { [weak self] in self?.handleInstallPrompt($0) }
         clearAwaitingInput()
-        ptyController = nil
+        self.terminal = nil
         return r
     }
 
@@ -1635,7 +1582,9 @@ class ServiceManager: BaseManager {
     private func handleInstallPrompt(_ prompt: String) {
         guard !isAwaitingInput else { return }   // aynı istem için tek sefer
         isAwaitingInput = true
-        currentPrompt = prompt
+        var screen = TerminalScreen()       // renk kodları görünmesin
+        screen.write(prompt)
+        currentPrompt = screen.text
 
         let settings = AppSettings.load()
         guard settings.installPromptAutoConfirm else {
@@ -1661,10 +1610,7 @@ class ServiceManager: BaseManager {
     /// Kullanıcı (veya zaman aşımı) tarafından kuruluma girdi gönderir.
     func sendInstallInput(_ text: String) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        ptyController?.send(trimmed.isEmpty ? "y" : trimmed)
-        if !trimmed.isEmpty {
-            installationLog += "> \(trimmed)\n"
-        }
+        terminal?.answer(trimmed.isEmpty ? "y" : trimmed)
         clearAwaitingInput()
     }
 
@@ -1677,28 +1623,11 @@ class ServiceManager: BaseManager {
         autoConfirmCountdown = 0
     }
 
-    /// ANSI / terminal kontrol kodlarını temizler.
-    /// PTY çıktısında ek sekanslar bulunur (cursor hide/show, erase-line vb.)
-    nonisolated static func stripANSI(_ text: String) -> String {
-        // CSI sekansları: ESC [ [0-9;?]* <harf>  (? → cursor hide/show gibi parametreler)
-        // Character-set: ESC ( B
-        // OSC sekansları: ESC ] ... BEL veya ESC \
-        // Backspace silme zincirleri: \x08+
-        // Carriage return: \r
-        let pattern = #"\x1B(?:\[[0-9;?]*[A-Za-z@`]|\(B|\].*?(?:\x07|\x1B\\))|\x08+|\r"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
-        return regex.stringByReplacingMatches(
-            in: text,
-            range: NSRange(text.startIndex..., in: text),
-            withTemplate: ""
-        )
-    }
-
     // MARK: - Uninstallation
 
     func uninstallService(_ service: Service) {
         guard requireBrew(forKey: "log.op.serviceUninstall", [service.name]) else { return }
-        // Kurulum durumu (isInstalling / installationLog / ptyController) TEKİLDİR.
+        // Kurulum durumu (isInstalling / installationLog / terminal) TEKİLDİR.
         // İkinci bir akış aynı alanları ezer ve ilkini istemine yanıtsız bırakır.
         guard !isInstalling else {
             log(key: "log.svc.installBusy", args: [installationTitle], type: .warning); return
@@ -1819,12 +1748,6 @@ class ServiceManager: BaseManager {
         let stopCmd = "brew services stop \(brewName) 2>/dev/null || true" + portGuard
         let uninstallCmd   = "brew uninstall --force \(brewName)"
         let packageLabel   = "Paket   : \(brewName)"
-        let autoremoveBlock = """
-
-        echo "🧹 Kullanılmayan bağımlılıklar temizleniyor..."
-        brew autoremove
-        echo ""
-        """
         // ─────────────────────────────────────────────────────────────────
 
         // MariaDB kaldırılıyorsa phpMyAdmin da kaldır. Web kökünün (`share/phpmyadmin`)
@@ -1911,7 +1834,6 @@ class ServiceManager: BaseManager {
         echo ""
         \(preservedNote)
         \(phpmyadminExtra)
-        \(autoremoveBlock)
         if [ "$CLEANUP_FAILED" = "1" ]; then
             echo "⚠️  \(serviceName) kaldırıldı ama YUKARIDA ❌ ile işaretli yollar silinemedi."
             echo "   O dosyalar diskte duruyor; elle silmeniz gerekebilir."

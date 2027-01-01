@@ -84,26 +84,53 @@ struct MkcertInstallProgressSheet: View {
 
             Divider()
 
-            ScrollViewReader { proxy in
-                ScrollView {
-                    Text(manager.installLog.isEmpty ? " " : manager.installLog)
-                        .font(.system(.caption, design: .monospaced))
-                        .foregroundColor(.primary.opacity(0.85))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(12)
-                        .id("mkcert_log_bottom")
-                }
-                .background(Color(NSColor.textBackgroundColor))
-                .onChange(of: manager.installLog) {
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo("mkcert_log_bottom", anchor: .bottom)
-                    }
-                }
+            TerminalLogView(text: manager.installLog)
+        }
+        .frame(width: 720, height: 420)
+        .interactiveDismissDisabled(manager.isInstalling)
+    }
+}
+
+// MARK: - Kurulum Günlüğü
+
+/// Kurulum pencerelerinin günlüğü. Yeni satır gelince aşağı kayar; yerinde yenilenen ilerleme satırı kaydırmaz, yoksa indirme
+/// sürerken yukarısı okunamazdı.
+struct TerminalLogView: View {
+    let text: String
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                Text(text.isEmpty ? " " : text)
+                    .font(.system(.caption, design: .monospaced))
+                    .foregroundColor(.primary.opacity(0.85))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                    .padding(12)
+                    .id("log")
+            }
+            .background(Color(NSColor.textBackgroundColor))
+            .onChange(of: text.utf8.count(where: { $0 == UInt8(ascii: "\n") })) {
+                withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo("log", anchor: .bottom) }
             }
         }
-        .frame(width: 640, height: 380)
-        .interactiveDismissDisabled(manager.isInstalling)
+    }
+}
+
+extension View {
+    /// Bu ekran açıkken başlayan kurulumu penceresinde gösterir.
+    func showsInstallation(of manager: ServiceManager) -> some View { modifier(InstallationSheet(manager: manager)) }
+}
+
+private struct InstallationSheet: ViewModifier {
+    @ObservedObject var manager: ServiceManager
+    @State private var isShown = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { isShown = manager.isInstalling }
+            .onChange(of: manager.isInstalling) { _, installing in if installing { isShown = true } }
+            .sheet(isPresented: $isShown) { InstallationProgressSheet(serviceManager: manager, isPresented: $isShown) }
     }
 }
 

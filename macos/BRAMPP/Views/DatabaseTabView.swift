@@ -222,7 +222,7 @@ struct DatabaseTabView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text("Adminer")
+                            Text(["Adminer", Adminer.installedVersion].compactMap { $0 }.joined(separator: " "))
                                 .fontWeight(.medium)
                             Text("• \(loc.t("db.adminerTag"))")
                                 .font(.caption2).foregroundColor(.secondary)
@@ -239,6 +239,13 @@ struct DatabaseTabView: View {
                     }
                     Spacer()
                     if isAdminerInstalled {
+                        if Adminer.isOutdated {
+                            Button { serviceManager.installAdminer() } label: {
+                                Label(String(format: loc.t("db.adminerUpdate"), Adminer.version), systemImage: "arrow.down.circle").font(.callout)
+                            }
+                            .buttonStyle(.bordered).tint(.orange)
+                            .disabled(serviceManager.isInstalling)
+                        }
                         Button(action: openAdminer) {
                             Label(loc.t("db.adminerOpen"), systemImage: "safari")
                                 .font(.callout)

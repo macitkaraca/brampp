@@ -131,6 +131,8 @@ enum L10n {
         "dom.share.endsIn":   ["tr": "%@ sonra kapansın", "en": "Close in %@"],
         "dom.share.endsAt":   ["tr": "Kendiliğinden kapanacak: %@", "en": "Closes by itself: %@"],
         "dom.share.endsNever":["tr": "Siz durdurana kadar açık kalır", "en": "Stays online until you stop it"],
+        "dom.share.awake":    ["tr": "Paylaşım açıkken Mac kendiliğinden uyumaz, ekran kararabilir. Kapağı kapatırsanız uyur ve adres açılmaz.", "en": "While sharing, this Mac does not go to sleep on its own; the display may turn off. Closing the lid still puts it to sleep and the address stops working."],
+        "dom.share.awakeReason": ["tr": "Bir site internette paylaşılıyor", "en": "A site is being shared on the internet"],
         "dom.share.change":   ["tr": "Değiştir", "en": "Change"],
         "dom.share.live":     ["tr": "Yayında — karekodu görmek veya durdurmak için tıklayın", "en": "Live — click to see the QR code or stop it"],
         "dom.share.off":      ["tr": "Yayın kapalı — paylaşmak için tıklayın", "en": "Not shared — click to share"],
@@ -250,8 +252,8 @@ enum L10n {
         "svc.pgNotRunning":    ["tr": "PostgreSQL çalışmıyor", "en": "PostgreSQL is not running"],
 
         // DatabaseTabView — Adminer bağlantı ipuçları
-        "db.adminerHintMysql": ["tr": "Giriş — Sistem: MySQL · Sunucu: 127.0.0.1:3306 · Kullanıcı: root (parola boş)", "en": "Login — System: MySQL · Server: 127.0.0.1:3306 · User: root (empty password)"],
-        "db.adminerHintPg":    ["tr": "Giriş — Sistem: PostgreSQL · Sunucu: %@ · Kullanıcı: postgres (parola boş)", "en": "Login — System: PostgreSQL · Server: %@ · User: postgres (empty password)"],
+        "db.adminerHintMysql": ["tr": "Giriş ekranında MariaDB düğmesine basın ya da elle girin — Sistem: MySQL · Sunucu: 127.0.0.1:3306 · Kullanıcı: root (parola boş)", "en": "Press MariaDB on the login page, or enter — System: MySQL · Server: 127.0.0.1:3306 · User: root (empty password)"],
+        "db.adminerHintPg":    ["tr": "Giriş ekranında PostgreSQL düğmesine basın ya da elle girin — Sistem: PostgreSQL · Sunucu: %@ · Kullanıcı: postgres (parola boş)", "en": "Press PostgreSQL on the login page, or enter — System: PostgreSQL · Server: %@ · User: postgres (empty password)"],
         // DatabaseTabView — hata uyarıları (dbErrorMessage)
         "db.backupFailed":  ["tr": "Yedek alınamadı: %@", "en": "Backup failed: %@"],
         "db.restoreFailed": ["tr": "Geri yükleme başarısız: %@", "en": "Restore failed: %@"],
@@ -422,6 +424,7 @@ enum L10n {
         // DatabaseTabView
         "db.adminerDesc":     ["tr": "phpMyAdmin tarzı hafif arayüz — tek dosya, ~500 KB", "en": "phpMyAdmin-style lightweight UI — a single file, ~500 KB"],
         "db.adminerOpen":     ["tr": "Adminer Aç", "en": "Open Adminer"],
+        "db.adminerUpdate":  ["tr": "%@ sürümüne güncelle", "en": "Update to %@"],
         "db.adminerOpenHelp": ["tr": "localhost/adminer adresini tarayıcıda açar", "en": "Opens localhost/adminer in the browser"],
         "db.adminerRemoveHelp": ["tr": "Adminer'i kaldır (dosya + Apache/Nginx yapılandırmaları)", "en": "Remove Adminer (file + Apache/Nginx configs)"],
         "db.adminerInstallHelp": ["tr": "Tek dosya indirilir; Apache + Nginx otomatik yapılandırılır", "en": "A single file is downloaded; Apache + Nginx are configured automatically"],
